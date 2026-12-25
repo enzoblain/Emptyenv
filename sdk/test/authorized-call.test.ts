@@ -446,6 +446,17 @@ test('a Keypair payment is unknown once its nonce may be forgotten', async () =>
   assert.equal((await failure(call.settle())).retry, 'check');
 });
 
+test('a saved Keypair payment is settled while its nonce is kept', async () => {
+  const key = Keypair.random();
+  network.payer = key.publicKey();
+  const call = await preparePayment({ ...payment(), from: key });
+  const settle = () => AuthorizedCall.restore(call.save(), connection()).settle();
+  network.ledger = call.validUntilLedger + 1;
+  assert.equal(await settle(), undefined);
+  network.ledger += 17_280;
+  assert.equal((await failure(settle())).retry, 'check');
+});
+
 test('an earlier attempt that lands late is not reported as refused', async () => {
   let first = '';
   network.onSend = [

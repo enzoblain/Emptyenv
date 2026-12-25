@@ -148,7 +148,7 @@ export class AuthorizedCall {
   readonly #request: RequestedCall;
   readonly #entry: xdr.SorobanAuthorizationEntry;
   readonly #sent: Attempt[];
-  /** Ledger before which the authorization did not exist; unknown if restored. */
+  /** Ledger before which the authorization did not exist. */
   readonly #createdAt: number | undefined;
   /** Last ledger that accepts this authorization. */
   readonly validUntilLedger: number;
@@ -228,15 +228,16 @@ export class AuthorizedCall {
    */
   static restore(saved: string, connection: Connection): AuthorizedCall {
     try {
-      const { contract, functionName, args, entry, sent } = JSON.parse(saved) as SavedCall;
+      const { contract, functionName, args, entry, createdAt, sent } = JSON.parse(saved) as SavedCall;
       const request = {
         contract,
         functionName,
         args: args.map((arg) => xdr.ScVal.fromXdr(arg, 'base64')),
       };
       const signed = xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64');
-      if (!usesToken(signed) || !isExactly(signed, request)) throw new Error();
+      if (!isExactly(signed, request)) throw new Error();
       return new AuthorizedCall(connection, request, signed, {
+        ...(typeof createdAt === 'number' && { createdAt }),
         sent: sent.map(([hash, deadline]) => ({
           hash: String(hash),
           deadline: Number(deadline),
@@ -246,7 +247,7 @@ export class AuthorizedCall {
     } catch {
       throw new EmptyenvError(
         'uncertain',
-        'This is not a saved call authorized by a server token. Look for the payment on the ledger before paying again.',
+        'This is not a saved call. Look for the payment on the ledger before paying again.',
         { retry: 'check' },
       );
     }
@@ -254,18 +255,16 @@ export class AuthorizedCall {
 
   /**
    * Text to store before `submit()`, for {@link restore}. It contains the
-   * token, which can only be used for this exact call: keep it private until
-   * the call is sent, and out of logs.
+   * token or signature, which can only be used for this exact call: keep it
+   * private until the call is sent, and out of logs.
    */
   save(): string {
-    if (!usesToken(this.#entry)) {
-      throw new TypeError('only a call authorized by a server token can be saved');
-    }
     const saved: SavedCall = {
       contract: this.#request.contract,
       functionName: this.#request.functionName,
       args: this.#request.args.map((arg) => arg.toXdr('base64')),
       entry: this.#entry.toXdr('base64'),
+      createdAt: this.#createdAt,
       sent: this.#sent.map(({ hash, deadline }) => [hash, deadline]),
     };
     return JSON.stringify(saved);
@@ -561,6 +560,7 @@ interface SavedCall {
   functionName: string;
   args: string[];
   entry: string;
+  createdAt?: number | undefined;
   sent: [hash: string, deadline: number][];
 }
 
