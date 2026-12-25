@@ -16,7 +16,7 @@ Repository: https://github.com/enzoblain/Emptyenv
 
 An app that pays from its server usually keeps the account's secret key in an environment variable. Whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
 
-In a random sample of 1,500 public Stellar repositories, 133 ask for such a key in an environment variable; few of those checked by hand are clearly a server that pays, and none showed real money. Method and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
+Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", 133 ask for such a key in an environment variable. An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check, and took few of them clearly for a server that pays. Method and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
 
 ### Solution
 

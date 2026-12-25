@@ -41,7 +41,7 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
 | T6 | README, limits, comparison with Nilkey and Vercel KMS, [submission text](submission.md). The live link moved to T4c: the site is not online | Dec 28 | T4, T5 | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ✅ without a live link |
-| T7 | Reproducible count of how common the problem is | Dec 25 | T6 | `docs/problem-count` | scripts/count/, docs/, README.md | [problem.md](problem.md) gives the queries, rule, sample, hand check and limits; one sentence in the README and the submission text links to it; the rule is tested in CI | ✅ |
+| T7 | Reproducible count of how common the problem is | Dec 25 | T6 | `docs/problem-count` | scripts/count/, docs/, README.md | [problem.md](problem.md) gives the queries, rule, sample, an AI agent's reading of matches and limits; one sentence in the README and the submission text links to it; the rule is tested in CI | ✅ |
 
 ### Sentences to update after the live run (T4c)
 
