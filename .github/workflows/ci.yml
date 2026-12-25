@@ -128,11 +128,50 @@ jobs:
       - name: Build the contract
         run: stellar contract build --locked
 
+  # Client package. Its tests use a simulated network and never reach testnet.
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install and build
+        run: npm ci
+      - name: Check types
+        run: npm run check -w sdk
+      - name: Test
+        run: npm test -w sdk
+
+  # Account creation command. The passkey page is tested in the runner's
+  # Chrome with a virtual passkey device.
+  cli:
+    runs-on: ubuntu-latest
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install and build
+        run: npm ci
+      - name: Check types
+        run: npm run check -w cli
+      - name: Test
+        run: npm test -w cli
+
   # The only required status check. Fails if any job above failed or was
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, spike, soroban]  # add every component job
+    needs: [pr-title, secrets, spike, soroban, sdk, cli]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped
