@@ -124,6 +124,14 @@ Refused in simulation during the same run, not sent:
 | With a stolen function token: more than the daily cap | 7 `OverCap` |
 | The old token on a new payment | 16 `WrongAudience` |
 
+With the daily cap full, the same day, on [another account](https://stellar.expert/explorer/testnet/contract/CD5XUJBRSH3H5DUIDVNDW645I64UUZ2CHE3X6I5XSECJDKNLSA33BASK) with a cap of 10.5. Eleven payments of 1 were authorized first, then sent together: the contract accepted ten and refused one for the cap (7 `OverCap`, in simulation). [Enough stayed under the cap](demo-site.md#the-daily-cap) for the attacks:
+
+| What | Result | Ledger, time (UTC) |
+|---|---|---|
+| Step 2: payment without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/ec782c8233c63302e6d11ce867ea1e2a41bc1c97ab0d2c183b575e006a517382) | 6437665, 15:19:44 |
+| Step 3: the latest payment, sent again as it was | [refused, 7 `OverCap`](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a): a full payment no longer fits | 6437666, 15:19:49 |
+| Step 4: a payment asked by a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/479e69f318a773924f802ab6f41952256e0adeed366edfe889bf932bbaf98c16) | 6437667, 15:19:54 |
+
 Two paths of the site that need time or Vercel were run on testnet by hand, the same day:
 
 | What | Result |
