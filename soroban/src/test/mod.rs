@@ -8,6 +8,7 @@ extern crate std;
 
 mod owner;
 mod payment;
+mod rsa_vectors;
 mod token;
 mod vectors;
 

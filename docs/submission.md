@@ -71,6 +71,7 @@ Tying a signed identity token to one call is not new. What we add is whose ident
 - A stolen fee key spends its own XLM and blocks payments, not the account's money.
 - The cap follows UTC days: up to twice the cap can leave around midnight.
 - With Vercel's tokens, each payment would publish the team, project, environment and deployment names on the ledger.
+- The RSA verification is written by hand and has not been audited: Soroban has no host function for it. It is tested with 275 official vectors, from Wycheproof and NIST: https://github.com/enzoblain/Emptyenv/blob/main/soroban/testdata/README.md
 - Vercel only, testnet only, no audit.
 
 ### Unfinished

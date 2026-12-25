@@ -13,6 +13,10 @@ use soroban_sdk::{Bytes, BytesN, Env};
 
 pub use token::{SigningKey, TokenVerifier as Verifier, VerifierConfig};
 
+/// Reached directly by the tests that run official vectors.
+#[cfg(test)]
+pub use rsa::{is_supported as is_supported_modulus, verify as verify_rsa};
+
 /// Proves that the configured Vercel project authorized exactly this call.
 pub trait CallVerifier {
     /// Returns when the proof expires (Unix seconds, in the future and at most
