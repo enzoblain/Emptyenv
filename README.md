@@ -8,13 +8,13 @@ Built for **Stellar Hacks: Full Orbit**. Testnet only, not audited.
 
 ## Recorded run
 
-![Recording of the local demo site on Stellar testnet, under a banner saying that its tokens are test tokens and not from Vercel. A payment of 1 test USDC is accepted. Then attempts without a token, with the fee key alone, with a stolen function token, with a replayed payment and with a preview's token are all refused.](docs/images/demo-site.webp)
+![Recording of the local demo site on Stellar testnet, under a banner saying that its tokens are test tokens and not from Vercel. A payment of 1 test USDC is accepted. Then these are refused: a payment without a token, the fee key alone, a replayed payment and a preview's token. With a stolen function token, two attempts are refused: a payment to the thief, whose address is not approved, and more than the daily cap.](docs/images/demo-site.webp)
 
-56 seconds, looping: screens of the local site (`npm run site`, below) recorded on 2026-12-25 on Stellar testnet with throwaway keys. **This is not a run on Vercel:** a local test issuer plays it. It is a sequence of still screens with captions added above and below the page, and the waits for testnet, several seconds each, are shortened.
+56 seconds, looping: screens of the local site (`npm run site`, below) recorded on 2026-12-25 on Stellar testnet with throwaway keys. **This is not a run on Vercel:** a local test issuer plays it. It is a sequence of still screens with captions added above and below the page, and the waits for testnet, several seconds each, are shortened. [Its account and transactions](docs/testnet.md#the-recording).
 
-## Try it in under 2 minutes
+## How to run
 
-You need Node 24 or later. No key, account or Rust.
+It takes under 2 minutes with Node 24 or later. No key, account or Rust.
 
 ```bash
 git clone https://github.com/enzoblain/Emptyenv.git
@@ -32,7 +32,7 @@ The same on a page, at http://localhost:3219 once it says it is ready. Keys are 
 
 ## Claims and proof
 
-Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger and time of each are written in [testnet evidence](docs/testnet.md), because testnet's RPC servers forget details after about seven days. The explorer links work until testnet is reset. The account of one full `npm run demo` run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
+Transactions are from 2026-12-25 on testnet. Their identity tokens are signed by the local test issuer, not by Vercel. Result, ledger and time of each are written in [testnet evidence](docs/testnet.md), because testnet's RPC servers forget details after about seven days. The explorer links work until testnet is reset. The account of one full `npm run demo` run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
 
 | Claim | Proof |
 |---|---|
@@ -41,7 +41,7 @@ Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger an
 | A payment without a token is refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/6378e481729feecd7f8b23ea80e41b6f6931e747beb9f61563f04f4bafcccfd3) |
 | A payment copied from the ledger cannot be sent again | [failed transaction](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5) |
 | A token cannot be used for another call | [failed transaction](https://stellar.expert/explorer/testnet/tx/b1c7837e03c99ccdb9e0771d66333edee01ed540b36e0a83147ecf80b3fd6cc9) |
-| A preview's token is refused, and the same call with a production token is paid | [refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
+| A preview's token is refused, and the same call with a test-issuer token that names the production environment is paid | [refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
 | Daily cap, allow list, project and expiry hold | [payment tests](soroban/src/test/payment.rs), [token tests](soroban/src/test/token.rs), failed transactions [over the cap](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a) and [expired](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
 | The owner stops and restarts payments with a passkey (a virtual one in Chrome here) | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
 | The SDK's own retries never pay twice; a new `pay` after an error [can](docs/sdk.md#never-pay-twice) | [SDK tests](sdk/test/authorized-call.test.ts) |
@@ -49,9 +49,9 @@ Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger an
 
 ## The problem
 
-An app that pays from its server usually keeps the account's secret key in an environment variable. Whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
+When an app that pays from its server keeps the account's secret key in an environment variable, whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
 
-Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", 133 ask for such a key in an environment variable. An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check, and took few of them clearly for a server that pays ([method and limits](docs/problem.md)).
+Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", 133 ask for a Stellar secret key in an environment variable, not necessarily the key of an app that pays. An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check: 6 were clearly a server that spends or releases money, 24 another server or service, 12 deployment, tests, tools or examples, and 8 unclear ([method and limits](docs/problem.md)).
 
 ## How it works
 
@@ -70,14 +70,14 @@ More: [architecture](docs/architecture.md), [contract interface](docs/api.md), [
 
 ## The one-line change
 
-In code that already calls `pay` with a separate fee key, one line changes, the one that creates the payer:
+In code already moved to the Emptyenv SDK, which calls its `pay` with a separate fee key, one line changes, the one that creates the payer:
 
 ```ts
 // Before: const payer = Keypair.fromSecret(process.env.PAYER_SECRET_KEY!);
 const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
 ```
 
-Full function: [`sdk/examples/payout.ts`](sdk/examples/payout.ts). You also create the account once (`npm run emptyenv -- create`), set `EMPTYENV_ACCOUNT_ID` and keep OIDC enabled in the Vercel project. Code that signs its transactions with the payer's key needs more than this line.
+Full function: [`sdk/examples/payout.ts`](sdk/examples/payout.ts). You also create the account once (`npm run emptyenv -- create`), set `EMPTYENV_ACCOUNT_ID` and keep OIDC enabled in the Vercel project. Code that does not use the SDK yet, or signs its transactions with the payer's key, needs more than this line.
 
 ## Limits
 

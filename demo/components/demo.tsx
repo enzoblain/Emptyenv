@@ -58,8 +58,9 @@ export function Demo({ place, recorded }: { place: Place; recorded: Recorded[] }
           <section aria-labelledby="steal">
             <h2 id="steal">2. Be the thief</h2>
             <p>
-              A thief got into the server and reads all its environment variables. In many apps, one of them empties the
-              account. Look at what there is to find here, and at what the thief can do with it.
+              A thief got into the server and reads all its environment variables. When an app keeps its account's secret
+              key in one of them, whoever reads it can empty the account. Look at what there is to find here, and at what
+              the thief can do with it.
             </p>
             <AttackStep name="steal" label="Steal the variables and try to pay" runningLabel="Trying to steal…" place={place} {...attack} />
           </section>

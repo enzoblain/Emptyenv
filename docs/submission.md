@@ -1,6 +1,10 @@
 # Submission text
 
-Ready to paste into DoraHacks. It says the same as the [README](../README.md): change both together.
+**Internal note, not to be pasted:** this text says the same as the [README](../README.md): change both together. The tagline below goes in the DoraHacks tagline field; the description to paste starts under the line.
+
+**Tagline, ready to paste:** Pay on Stellar from your Vercel app with no key to the money on the server.
+
+**End of the internal note. The text to paste starts here.**
 
 ---
 
@@ -14,19 +18,19 @@ Repository: https://github.com/enzoblain/Emptyenv
 
 ### Problem
 
-An app that pays from its server usually keeps the account's secret key in an environment variable. Whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
+When an app that pays from its server keeps the account's secret key in an environment variable, whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
 
-Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", 133 ask for such a key in an environment variable. An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check, and took few of them clearly for a server that pays. Method and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
+Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", 133 ask for a Stellar secret key in an environment variable, not necessarily the key of an app that pays. An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check: 6 were clearly a server that spends or releases money, 24 another server or service, 12 deployment, tests, tools or examples, and 8 unclear. Method and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
 
 ### Solution
 
 The money sits in a smart account, a Soroban contract. For each payment the server asks Vercel for an identity token whose audience is the hash of that exact call. The contract verifies the RSA signature, the project, the `production` environment and the hash, then applies its rules: daily cap, allowed recipients, a pause that the owner controls with a passkey.
 
-In code that already calls `pay` with a separate fee key, one line changes: the payer becomes `vercelSigner({ account })` instead of `Keypair.fromSecret(...)`.
+In code already moved to the Emptyenv SDK, which calls its `pay` with a separate fee key, one line changes: the payer becomes `vercelSigner({ account })` instead of `Keypair.fromSecret(...)`.
 
 ### Demo
 
-[Recorded run of the local site](https://github.com/enzoblain/Emptyenv/blob/main/docs/images/demo-site.webp) (animated screens with captions, 56 seconds, waits shortened): a payment, then the refusals. It is not a run on Vercel: a local test issuer plays it.
+[Recorded run of the local site](https://github.com/enzoblain/Emptyenv/blob/main/docs/images/demo-site.webp) (animated screens with captions, 56 seconds, waits shortened): a payment, then the refusals. It is not a run on Vercel: a local test issuer plays it. Its account and transactions: https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#the-recording
 
 With Node 24 or later, no key or account needed:
 
@@ -41,7 +45,7 @@ npm run site    # the same on a page, at http://localhost:3219
 | Criterion | What we show | Proof |
 |---|---|---|
 | Working product | A payment from the account, on testnet | https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e |
-| Working product | A preview's token refused, the same call with a production token paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
+| Working product | A preview's token refused, the same call with a test-issuer token that names the production environment paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
 | Working product | A replay refused | https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5 |
 | Innovation | A server's deployment identity (project, production and not preview) as the signature of a payment, with the payment rules in the contract | https://github.com/enzoblain/Emptyenv/tree/main/soroban/src/verifier |
 | Market fit | For Vercel apps that pay: an SDK signer, a command that creates the account, a kill switch | https://github.com/enzoblain/Emptyenv/blob/main/docs/sdk.md |

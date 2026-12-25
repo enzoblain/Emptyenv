@@ -139,6 +139,19 @@ Two paths of the site that need time or Vercel were run on testnet by hand, the 
 | A payment sent again after its token expired | [refused, 19 `Expired`](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
 | The path of a real preview deployment, with the test issuer in place of Vercel's token endpoint | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/25758adb62ab892b6a53e68530d69d253e0efb90c66e4e08720d0f12c069840e) |
 
+### The recording
+
+The [recording of the site](images/demo-site.webp) was made on 2026-12-25 from one more run of `npm run site`, on this account: [`CCNQH2JAWNWR7RVICLZQNLS5ZAEC7DUBTFGLLSAWK74ESZTTTSNLKHE6`](https://stellar.expert/explorer/testnet/contract/CCNQH2JAWNWR7RVICLZQNLS5ZAEC7DUBTFGLLSAWK74ESZTTTSNLKHE6). **Tokens come from the local test issuer**, not from Vercel.
+
+| What | Result | Ledger, time (UTC) |
+|---|---|---|
+| Step 1: the server pays 1 test USDC | [paid](https://stellar.expert/explorer/testnet/tx/42a4dcf148112e4e7e858f961fa42b514627140e03a9205b32256ac58d4e9413) | 6440686, 19:31:29 |
+| Step 2: payment without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/8115a01a7fc12fc290cd6948c9632998f9416871eb108febd810a6a6b80ff4c7) | 6440688, 19:31:39 |
+| Step 3: the payment of step 1, sent again as it was | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/2104af02f760b41782301d69ca9b66c155b62c9eda5287af6628202f96dad742) | 6440690, 19:31:49 |
+| Step 4: a payment with a preview's token | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/53a0269968ccefe7aeade2bdd4ffe15eabda1c1927c57087f6b972dcc90fdc15) | 6440692, 19:31:59 |
+
+The other results on those screens are simulations, not sent: the two calls signed with the fee key (`Error(Auth, InvalidAction)`), the two with a stolen function token (6 `UnknownRecipient`, 7 `OverCap`), the old token on a new payment (16 `WrongAudience`) and the same payment as step 4 with a production token from the test issuer (accepted).
+
 ## Live site
 
 <!-- live-site -->
