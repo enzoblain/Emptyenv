@@ -13,6 +13,8 @@
     "demo": "node scripts/demo/main.ts",
     "presite": "node scripts/demo/install.js",
     "site": "node demo/local/main.ts",
+    "predeploy": "node scripts/demo/install.js",
+    "deploy": "node scripts/deploy/main.ts",
     "emptyenv": "node cli/dist/bin.js",
     "testnet": "npm run testnet -w cli"
   },

@@ -18,7 +18,7 @@ sequenceDiagram
     T->>T: move the money
 ```
 
-Until roadmap task T1b, the issuer is a **local test issuer**. The contract has never seen a token signed by Vercel.
+Until [the live site](deploy.md) runs, the issuer is a **local test issuer**. The contract has never seen a token signed by Vercel.
 
 ## Who can do what
 

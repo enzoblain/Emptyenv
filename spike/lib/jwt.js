@@ -41,15 +41,24 @@ function issuerKind(iss) {
   return /^https:\/\/oidc\.vercel\.com\/[\w-]+$/.test(iss) ? 'team' : 'other';
 }
 
+/** Levels of nesting of a JSON value; a flat object has one. */
+function depth(value) {
+  if (!value || typeof value !== 'object') return 0;
+  return 1 + Math.max(0, ...Object.values(value).map(depth));
+}
+
+const hasEscape = (segment) => Buffer.from(segment, 'base64url').includes('\\');
+
 /**
  * Describes a token with facts that are safe to publish: lengths, claim names,
  * durations and values from fixed lists. Team, project and deployment values
  * are never copied.
  *
  * @param {string} token
+ * @param {string} [expectedIssuer] compared with the token's, never copied
  * @returns {object}
  */
-export function describeToken(token) {
+export function describeToken(token, expectedIssuer) {
   const { header, claims, segments } = parseJwt(token);
   return {
     lengthBytes: Buffer.byteLength(token),
@@ -58,10 +67,14 @@ export function describeToken(token) {
     claimNames: Object.keys(claims),
     algorithm: oneOf(KNOWN_ALGORITHMS, header.alg),
     issuerKind: issuerKind(claims.iss),
+    issuerMatches: expectedIssuer ? claims.iss === expectedIssuer : null,
     environment: oneOf(KNOWN_ENVIRONMENTS, claims.environment),
     audienceIsArray: Array.isArray(claims.aud),
     lifetimeSeconds: difference(claims.exp, claims.iat),
     notBeforeOffsetSeconds: difference(claims.nbf, claims.iat),
+    timesAreIntegers: Number.isInteger(claims.exp) && Number.isInteger(claims.nbf),
+    depth: depth(claims),
+    hasEscapes: segments.slice(0, 2).some(hasEscape),
   };
 }
 
