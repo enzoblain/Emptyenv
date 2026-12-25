@@ -86,6 +86,17 @@ test("a repository that is gone, empty or blocked is reported as such", async ()
   }
 });
 
+test("a rate limit with an empty body is waited out", async () => {
+  const { get, waits } = answering(
+    new Response(null, { status: 403, headers: { "retry-after": "7" } }),
+    new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "0" } }),
+    new Response("ok"),
+  );
+  assert.equal(await (await get("/repos/a/b"))!.text(), "ok");
+  assert.deepEqual(waits, [7000, 1000]);
+  await assert.rejects(answering(new Response(null, { status: 403 })).get("/repos/a/b"), /403/);
+});
+
 test("a rate limit is waited out", async () => {
   const { get, waits } = answering(
     refusal(403, "API rate limit exceeded", { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "0" }),
