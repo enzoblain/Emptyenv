@@ -52,9 +52,7 @@ One component per folder, created by its own task; the folder name is the commit
   - check types and test: `npm run check`, `npm test` (one package: add `-w sdk` or `-w cli`)
   - run the account command: `npm run emptyenv -- --help`
   - full run on testnet, never in CI: `npm run testnet`
-- `soroban/`: `cargo test`, `cargo clippy --locked --all-targets -- -D warnings`, `stellar contract build`
-- `spike/`: `npm test`
-- `demo/`: `TBD`
+- Install, run and test, `demo/`: `TBD`
 
 ## Rules
 
