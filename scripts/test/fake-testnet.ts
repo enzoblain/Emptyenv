@@ -49,6 +49,10 @@ export class FakeTestnet {
   uploaded: Uint8Array | undefined;
   /** Called before each answer; throws to simulate an outage. */
   beforeAnswer: (method: string) => void = () => {};
+  /** Answers as if it had not received the latest transactions. */
+  lags = false;
+  /** Never checks who signed an owner's approval. */
+  acceptsAnyOwner = false;
   /** Takes each transaction, but never says so. */
   losesAnswers = false;
   sent = 0;
@@ -76,7 +80,7 @@ export class FakeTestnet {
         // Far ahead: a transaction that is not here never will be.
         latestLedgerCloseTime: Math.floor(Date.now() / 1000) + 3600,
         oldestLedgerCloseTime: 0,
-        ...(this.#transactions.get(id) ?? { status: 'NOT_FOUND' }),
+        ...((!this.lags && this.#transactions.get(id)) || { status: 'NOT_FOUND' }),
       }),
       getContractWasmByContractId: () => this.uploaded ?? this.wasm,
     };
@@ -233,7 +237,10 @@ export class FakeTestnet {
     if (kind === 'Owner') {
       const { authenticator_data: authenticatorData, client_data: clientData, signature: approval } = proof;
       const assertion = { authenticatorData, clientData, signature: approval };
-      if (!isApprovedBy(config.owner, assertion)) throw new Refusal(30);
+      const { challenge } = JSON.parse(Buffer.from(clientData).toString());
+      this.#refuse(30, challenge !== Buffer.from(wanted).toString('base64url'));
+      // The host stops on a wrong signature, without a code of the contract.
+      if (!this.acceptsAnyOwner && !isApprovedBy(config.owner, assertion)) throw new Refusal();
       return [nonceKey];
     }
     if (kind !== 'Server') throw new Refusal();

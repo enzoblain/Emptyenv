@@ -78,21 +78,30 @@ export async function patiently<T>(what: string, work: () => Promise<T>, say: (l
   }
 }
 
-/** A payment that can be repeated: an attempt never starts a second one. */
-export function payOnce(start: () => Promise<Receipt>): () => Promise<Outcome> {
+/**
+ * Makes a call that can safely be asked for again. The authorization is kept
+ * before it is sent, and replaced only once the SDK knows that it never can be
+ * used: an attempt never makes a second call.
+ *
+ * @param authorize - signs the call without sending it
+ */
+export function submitOnce(authorize: () => Promise<AuthorizedCall>): () => Promise<Outcome> {
   let call: AuthorizedCall | undefined;
   return async () => {
+    call ??= await authorize();
+    let receipt: Receipt;
     try {
-      const { hash } = await (call ? call.submit() : start());
-      if (hash) return { result: 'accepted', hash };
+      receipt = await call.submit();
     } catch (error) {
-      if (error instanceof EmptyenvError && error.refusal) {
-        return { ...refused(error.refusal.code), hash: error.hash };
+      if (error instanceof EmptyenvError) {
+        if (error.refusal) return { ...refused(error.refusal.code), hash: error.hash };
+        if (error.kind === 'expired' && error.retry === 'new') call = undefined;
       }
-      if (error instanceof EmptyenvError) call = error.retry === 'new' ? undefined : error.call;
       throw error;
     }
-    throw new Error('the payment was made, but its transaction is not visible yet');
+    if (receipt.hash) return { result: 'accepted', hash: receipt.hash };
+    // Made, but not known by which transaction. The next attempt only looks.
+    throw new Error('the call was made, but its transaction is not visible yet');
   };
 }
 
@@ -120,7 +129,7 @@ export async function simulate(
     if (reason === 'unknown error') throw error;
     return {
       result: `refused, ${reason}`,
-      because: reason === NOT_AUTHORIZED ? 'The account did not accept this authorization.' : undefined,
+      because: reason === NOT_AUTHORIZED ? 'Testnet gives this same code for any proof that does not verify.' : undefined,
     };
   }
 }

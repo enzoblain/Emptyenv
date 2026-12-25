@@ -2,14 +2,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Address, Asset, Keypair, xdr } from '@stellar/stellar-sdk';
-import { accountSigner, type TokenSource, vercelSigner } from 'emptyenv';
+import { accountSigner, preparePayment, type TokenSource, vercelSigner } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
-import { CONTRACT_CODE, deployAccount, fundAccount, ownerActions, runOwnerAction } from '../../cli/src/account.ts';
+import { CONTRACT_CODE, deployAccount, fundAccount, ownerActions, prepareOwnerAction } from '../../cli/src/account.ts';
 import { readKeySet } from '../../cli/src/issuer.ts';
 import { ensureFunded, read, testnet } from '../../cli/src/network.ts';
 import { TestOwner } from '../../cli/src/owner.ts';
 import { Store } from '../../cli/src/store.ts';
-import { payout } from '../../sdk/examples/payout.ts';
 import {
   authorizeTwice,
   copyFromLedger,
@@ -17,15 +16,15 @@ import {
   NOT_AUTHORIZED,
   type Outcome,
   patiently,
-  payOnce,
   refusal,
   sendUnchecked,
   sha256,
   simulate,
   type Stage,
+  submitOnce,
   transferArgs,
 } from './ledger.ts';
-import { badlyPadded, noToken, rewritten, signedBy, signingKey, tokenIn } from './proofs.ts';
+import { approvedBy, badlyPadded, noToken, rewritten, signedBy, signingKey, tokenIn } from './proofs.ts';
 import { type Print, Report } from './report.ts';
 
 const PROJECT = 'prj_emptyenv_demo';
@@ -142,21 +141,19 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
   const production = issuer.tokenSource();
 
   report.step('A payment succeeds');
-  // What the application's server has. The sample function reads it from here.
-  process.env.EMPTYENV_ACCOUNT_ID = account;
-  process.env.FEE_PAYER_SECRET_KEY = feeKey.secret();
   const paid = await patient(
     'pay 1 XLM',
-    payOnce(() => payout({ to: shop, amount: XLM, token }, production)),
+    // `pay` in two steps, to keep the authorization if testnet fails midway.
+    submitOnce(() => preparePayment({ ...network, feeKey, from: withToken(production), token, to: shop, amount: XLM })),
   );
-  sent('The sample function (sdk/examples/payout.ts) pays 1 XLM', 'accepted', paid);
+  sent('The server pays 1 XLM with vercelSigner', 'accepted', paid);
   // Everything below attacks this payment.
   if (!paid.hash || paid.result !== 'accepted') return finish(report, print);
 
   report.step('"I am the thief": I read every environment variable of the server');
   say('These values were made for this run and are worthless: here they are in full.\n');
   variable(say, 'FEE_PAYER_SECRET_KEY', feeKey.secret(), {
-    can: "submit transactions, and waste the fee key's own test XLM: payments then stop until it is refilled",
+    can: "take or waste this key's whole own balance, about 10,000 test XLM here. Payments then stop until it is refilled",
     cannot: "move the account's money or change its rules",
   });
   variable(say, 'EMPTYENV_ACCOUNT_ID', account, {
@@ -190,15 +187,27 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
   );
   const byFeeKey = accountSigner(account, signedBy(feeKey));
   const thief = feeKey.publicKey();
-  await tried('The thief signs a payment to himself with the fee key', `refused, ${NOT_AUTHORIZED}`, {
-    from: byFeeKey,
-    args: transferArgs(stage, thief, XLM),
-  });
-  await tried('The thief adds himself to the recipients with the fee key', `refused, ${NOT_AUTHORIZED}`, {
-    from: byFeeKey,
+  const addThief = {
     contract: account,
     functionName: 'set_recipient',
     args: [new Address(thief).toScVal(), xdr.ScVal.scvBool(true)],
+  };
+  await tried('The fee key signs a payment to the thief: not a kind of proof the account reads', `refused, ${NOT_AUTHORIZED}`, {
+    from: byFeeKey,
+    args: transferArgs(stage, thief, XLM),
+  });
+  await tried('The fee key signs a change of the rules: not a kind of proof either', `refused, ${NOT_AUTHORIZED}`, {
+    from: byFeeKey,
+    ...addThief,
+  });
+  // The same well-formed approval twice: only the key that signs it differs.
+  await tried("The thief forges the owner's approval with his own P-256 key", `refused, ${NOT_AUTHORIZED}`, {
+    from: accountSigner(account, approvedBy(new TestOwner(undefined, () => {}))),
+    ...addThief,
+  });
+  await tried('For comparison, the same approval signed by the real owner', 'accepted', {
+    from: accountSigner(account, approvedBy(owner)),
+    ...addThief,
   });
   const own = createTestIssuer({ projectId: PROJECT, announce: () => {} });
   await tried('The thief signs a perfect token with his own key', refusal(14), {
@@ -268,10 +277,11 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
   });
 
   report.step('The owner pauses the account');
-  const pause = await patient('pause the account', () =>
-    runOwnerAction([network, feeKey, account, owner, ownerActions.setPaused(true), 7]),
+  const pause = await patient(
+    'pause the account',
+    submitOnce(() => prepareOwnerAction(network, feeKey, account, owner, ownerActions.setPaused(true), 7)),
   );
-  sent('The owner uses the kill switch', 'accepted', { result: 'accepted', hash: pause.hash });
+  sent('The owner uses the kill switch', 'accepted', pause);
   await tried('A correct payment while paused', refusal(1), { from: withToken(production) });
 
   report.step('Where the money is');

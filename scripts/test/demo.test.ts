@@ -11,7 +11,7 @@ import { FakeTestnet } from './fake-testnet.ts';
 
 const WASM_FILE = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 const WASM = readFileSync(WASM_FILE);
-const VARIABLES = ['EMPTYENV_ACCOUNT_ID', 'FEE_PAYER_SECRET_KEY', 'STELLAR_RPC_URL'];
+const VARIABLES = ['FEE_PAYER_SECRET_KEY', 'STELLAR_RPC_URL'];
 
 let testnet: FakeTestnet;
 let printed: string[];
@@ -99,6 +99,12 @@ test('an account that accepts preview tokens fails the demo, on the ledger too',
   ]);
 });
 
+test('an account that accepts any well-formed owner approval fails the demo', async () => {
+  testnet.acceptsAnyOwner = true;
+  assert.equal(await play(), false);
+  assert.deepEqual(failures(), ["The thief forges the owner's approval with his own P-256 key"]);
+});
+
 test('other code than the one of the repository fails the demo', async () => {
   testnet.wasm = new Uint8Array([1]);
   assert.equal(await play(), false);
@@ -126,6 +132,21 @@ test('short outages are announced and repaired without paying twice', async () =
 test('lost answers do not send anything twice', async () => {
   testnet.losesAnswers = true;
   assert.equal(await play(), true, output());
+  assert.equal(testnet.sent, 8);
+});
+
+test('a payment made without a visible transaction is not made again', async () => {
+  // After the payment, one poll fails and the next answers come from a server
+  // that lags: it knows that the authorization was used, not by which transaction.
+  let polls = 0;
+  testnet.beforeAnswer = (method) => {
+    if (method !== 'getTransaction' || testnet.sent !== 3) return;
+    polls += 1;
+    testnet.lags = polls <= 3;
+    if (polls === 1) throw new Error('socket closed');
+  };
+  assert.equal(await play(), true, output());
+  assert.match(output(), /its transaction is not visible yet/, 'the case was reached');
   assert.equal(testnet.sent, 8);
 });
 

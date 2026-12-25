@@ -6,10 +6,13 @@ import { createHash, createPrivateKey, type KeyObject, privateEncrypt, constants
 import { type Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import type { Prover, TokenSource } from 'emptyenv';
 import type { TestIssuer } from 'emptyenv/testing';
+import { describeCall } from '../../cli/src/account.ts';
+import { type Owner, ownerProof } from '../../cli/src/owner.ts';
 
 /** DER prefix of a SHA-256 `DigestInfo` (RFC 8017, section 9.2, note 1). */
 const DIGEST_INFO = Buffer.from('3031300d060960864801650304020105000420', 'hex');
 const RSA_BYTES = 256;
+const XLM_DECIMALS = 7;
 
 /** The private key of a test issuer. */
 export function signingKey(issuer: TestIssuer): KeyObject {
@@ -56,7 +59,15 @@ export function badlyPadded(source: TokenSource, key: KeyObject): TokenSource {
 export const noToken: Prover = async () =>
   xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Server'), xdr.ScVal.scvBytes(new Uint8Array())]);
 
-/** A signature by a Stellar key, in the form an ordinary account expects. */
+/** An owner's approval, well formed whoever `owner` is. */
+export function approvedBy(owner: Owner): Prover {
+  return async (callHash, call) => ownerProof(await owner.approve(callHash, describeCall(call, XLM_DECIMALS)));
+}
+
+/**
+ * A signature by a Stellar key, in the form an ordinary account expects. An
+ * Emptyenv account has no such proof, so it never gets to check the signature.
+ */
 export function signedBy(key: Keypair): Prover {
   return async (callHash) =>
     nativeToScVal([

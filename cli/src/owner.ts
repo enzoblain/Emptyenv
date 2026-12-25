@@ -111,9 +111,14 @@ export function isApprovedBy(publicKey: Uint8Array, assertion: Assertion): boole
 export class TestOwner implements Owner {
   readonly publicKey: Uint8Array;
   readonly #key: KeyObject;
+  readonly #announce: (message: string) => void;
 
-  /** @param key - from an earlier {@link exportKey}; a new one by default */
-  constructor(key?: string) {
+  /**
+   * @param key - from an earlier {@link exportKey}; a new one by default
+   * @param announce - receives the announcements
+   */
+  constructor(key?: string, announce: (message: string) => void = (message) => console.warn(message)) {
+    this.#announce = announce;
     try {
       this.#key = key
         ? createPrivateKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'pkcs8' })
@@ -122,7 +127,7 @@ export class TestOwner implements Owner {
     } catch {
       throw new CliError('EMPTYENV_TEST_OWNER_KEY is not a base64 PKCS#8 P-256 key.');
     }
-    console.warn('TEST OWNER: a software key owns this account, not a passkey. Never use it with real money.');
+    announce('TEST OWNER: a software key owns this account, not a passkey. Never use it with real money.');
   }
 
   exportKey(): string {
@@ -130,7 +135,7 @@ export class TestOwner implements Owner {
   }
 
   async approve(callHash: Uint8Array, { title }: Request): Promise<Assertion> {
-    console.warn(`TEST OWNER: approving without a person: ${title}`);
+    this.#announce(`TEST OWNER: approving without a person: ${title}`);
     const relyingParty = createHash('sha256').update('test-owner.invalid').digest();
     const unsigned = {
       // User present and verified, which nobody checked here.
