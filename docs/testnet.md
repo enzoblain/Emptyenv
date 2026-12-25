@@ -23,7 +23,7 @@ Run on 2026-12-25 on Stellar testnet (protocol 30), with throwaway keys, test XL
 | Deployment with the constructor | [succeeded](https://stellar.expert/explorer/testnet/tx/15801313d20166a8e4cdf0b05ad6eb3a249476a19f9c524a88a01483d3cf0624) | 6435596, 12:27:19 |
 | Payment of 1 XLM | [paid](https://stellar.expert/explorer/testnet/tx/037898cf4344f3892be2f6a8bcbc43c5ec550f214661f7b561b38a9414c2b327) | 6435598, 12:27:29 |
 | The same authorization again | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/6c955a7685c51a6883b5e680d8cb036314c8c7585277f0b85dec35b5e3d843d9) | 6435599, 12:27:34 |
-| Token from a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/f325ceedda121c16cd3fa1a251969e4c3633f62ce885265723c3f8ffa849264d) | 6435600, 12:27:39 |
+| A preview's token | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/f325ceedda121c16cd3fa1a251969e4c3633f62ce885265723c3f8ffa849264d) | 6435600, 12:27:39 |
 | Token issued for another call | [refused, 16 `WrongAudience`](https://stellar.expert/explorer/testnet/tx/b1c7837e03c99ccdb9e0771d66333edee01ed540b36e0a83147ecf80b3fd6cc9) | 6435601, 12:27:44 |
 | Owner pauses the account | [succeeded](https://stellar.expert/explorer/testnet/tx/a35038c332ad47dd919a25526d639244474291bb17b51b6a87dea36071019e4f) | 6435602, 12:27:49 |
 | Owner resumes it | [succeeded](https://stellar.expert/explorer/testnet/tx/f5d5a37dee715ba6c1d44a35e7e748bb8d3157ae92db034e0ae592579d6b4896) | 6435603, 12:27:54 |
@@ -58,7 +58,7 @@ The sample function reported these refusals, found by the simulation and not sen
 
 | Payment | Reason reported |
 |---|---|
-| Token from a preview deployment | `The identity token does not come from a production deployment. (18 WrongEnvironment)` |
+| A preview's token | `The identity token does not come from a production deployment. (18 WrongEnvironment)` |
 | Token for another call | `The identity token was issued for another call. (16 WrongAudience)` |
 | Token of another project | `The identity token belongs to another project. (17 WrongProject)` |
 | 5 XLM, with 1 of 5 already paid today | `The amount is more than what is left of the daily cap. (7 OverCap)` |
@@ -81,7 +81,7 @@ Run on 2026-12-25 with `npm run demo`, from a new clone: 51 seconds, installatio
 | The server pays 1 XLM with `vercelSigner` | [paid](https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e) | 6437005, 14:24:44 |
 | Payment without a token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/6378e481729feecd7f8b23ea80e41b6f6931e747beb9f61563f04f4bafcccfd3) | 6437006, 14:24:49 |
 | The first authorization, copied from the ledger and sent again | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5) | 6437007, 14:24:54 |
-| Token from a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e) | 6437008, 14:24:59 |
+| A preview's token | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e) | 6437008, 14:24:59 |
 | The very same call, same nonce, with a production token | [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) | 6437009, 14:25:04 |
 | Owner pauses the account | [succeeded](https://stellar.expert/explorer/testnet/tx/4739d553fb7472b93c9bd736753add3206a3dd6a97ff01a63c02279c8d443431) | 6437011, 14:25:14 |
 
@@ -113,7 +113,7 @@ Run on 2026-12-25 with `npm run site`: the [demo site](demo-site.md) on a comput
 | Step 1: the server pays 1 test USDC | [paid](https://stellar.expert/explorer/testnet/tx/1aa37a7a9db3489fe036c3f34e14633f7c33a3da69d27e6d214b1b77fe412861) | 6437203, 14:41:14 |
 | Step 2: payment without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/604dc53988c4fc3762ab27b4fd8ec472fed9c822c0ee20da0e5195160e20e6ba) | 6437207, 14:41:34 |
 | Step 3: the payment of step 1, sent again as it was | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/ec83a0db6c4c235ebd96b1a2601209760b6286f07be4d2499eabd412b03afb90) | 6437206, 14:41:29 |
-| Step 4: the same payment, asked by a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/09239c70e9ccd4b7dffc85b35c5337afaf21847ab52187d66b1adf9d803337ed) | 6437208, 14:41:39 |
+| Step 4: the same payment, with a preview's token | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/09239c70e9ccd4b7dffc85b35c5337afaf21847ab52187d66b1adf9d803337ed) | 6437208, 14:41:39 |
 
 Refused in simulation during the same run, not sent:
 
@@ -130,7 +130,7 @@ With the daily cap full, the same day, on [another account](https://stellar.expe
 |---|---|---|
 | Step 2: payment without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/ec782c8233c63302e6d11ce867ea1e2a41bc1c97ab0d2c183b575e006a517382) | 6437665, 15:19:44 |
 | Step 3: the latest payment, sent again as it was | [refused, 7 `OverCap`](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a): a full payment no longer fits | 6437666, 15:19:49 |
-| Step 4: a payment asked by a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/479e69f318a773924f802ab6f41952256e0adeed366edfe889bf932bbaf98c16) | 6437667, 15:19:54 |
+| Step 4: a payment with a preview's token | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/479e69f318a773924f802ab6f41952256e0adeed366edfe889bf932bbaf98c16) | 6437667, 15:19:54 |
 
 Two paths of the site that need time or Vercel were run on testnet by hand, the same day:
 
@@ -156,7 +156,7 @@ If testnet was reset and no longer has the code, the demo installs that file fir
 
 ### Keep it alive
 
-Code on the ledger has an expiry. It was extended on 2026-12-25 by 180 days, the most the network allows, to ledger 9547109, around 2027-06-23: [transaction](https://stellar.expert/explorer/testnet/tx/bbfe4e5d8c603d360f9067586fa53b0e90fd950ca0c5fecf1eb26dd03dc00985), 54.1 test XLM. After that date the code is archived, not lost: the next deployment restores it and pays for it.
+Code on the ledger has an expiry. It was extended on 2026-12-25 by 180 days, the most the network allows, to ledger 9547109, around 2027-06-23: [transaction](https://stellar.expert/explorer/testnet/tx/bbfe4e5d8c603d360f9067586fa53b0e90fd950ca0c5fecf1eb26dd03dc00985), 54.1 test XLM. After that date the code is archived, not deleted. Since protocol 23 a transaction can restore what it uses ([CAP-0066](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0066.md)); this has not been tried with this code.
 
 Anyone can extend it again, with the Stellar CLI and a throwaway key:
 

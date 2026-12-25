@@ -38,7 +38,7 @@ const WASM = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 const NOTICE = [
   'TEST TOKENS: the identity tokens in this demo are signed by a local test issuer, not by Vercel.',
   '- This proves what the contract accepts and refuses, on the real Stellar testnet.',
-  '- It does not prove that Vercel issues such tokens: not measured yet, see docs/token-spike.md.',
+  "- It does not show how Vercel's own tokens behave: docs/token-spike.md gives the current state.",
 ];
 
 /**
@@ -153,7 +153,7 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
   report.step('"I am the thief": I read every environment variable of the server');
   say('These values were made for this run and are worthless: here they are in full.\n');
   variable(say, 'FEE_PAYER_SECRET_KEY', feeKey.secret(), {
-    can: "take or waste this key's whole own balance, about 10,000 test XLM here. Payments then stop until it is refilled",
+    can: "take or waste this key's whole own balance, about 10,000 test XLM here. Payments then stop until the server gets a new one",
     cannot: "move the account's money or change its rules",
   });
   variable(say, 'EMPTYENV_ACCOUNT_ID', account, {
@@ -230,20 +230,20 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
     args: transferArgs(stage, shop, 2n * XLM),
   });
 
-  report.step('The same call from a preview deployment');
+  report.step("The same call with a preview's token");
   say('One payment gets two tokens. They differ by one claim, the environment.\n');
   const twins = await patient('prepare the same call twice', () =>
     authorizeTwice(stage, shop, XLM, withToken(production), withToken(issuer.tokenSource({ environment: 'preview' }))),
   );
   sent(
-    'With the token of a preview deployment',
+    "With a preview's token",
     refusal(18),
-    await patient('send the call from preview', sendUnchecked(stage, twins.bad, twins.resources)),
+    await patient("send the call with a preview's token", sendUnchecked(stage, twins.bad, twins.resources)),
   );
   sent(
-    'The very same call, with the token of the production deployment',
+    'The very same call, with a production token',
     'accepted',
-    await patient('send the call from production', sendUnchecked(stage, twins.good, twins.resources)),
+    await patient('send the call with a production token', sendUnchecked(stage, twins.good, twins.resources)),
   );
 
   report.step('Everything else the account refuses');

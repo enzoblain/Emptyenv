@@ -24,7 +24,7 @@ Until [the live site](deploy.md) runs, the issuer is a **local test issuer**. Th
 
 | Holder | Can | Cannot |
 |---|---|---|
-| Fee key, on the server | submit transactions and pay their fees | move the account's money or change its rules |
+| Fee key, on the server | submit transactions and pay their fees; a thief can also send away its whole balance or change its signers, so that payments stop until the server gets a new fee key | move the account's money or change its rules |
 | Production function of the project | pay allowed recipients in one token, under the daily cap | change a rule, call anything else |
 | Owner's passkey | everything, including withdrawing | |
 | Anyone who reads a used token on the ledger | nothing with that token, unless Vercel exchanges it for another audience ([open question](token-spike.md#re-exchange-what-the-evidence-shows)) | |
@@ -40,7 +40,14 @@ Until [the live site](deploy.md) runs, the issuer is a **local test issuer**. Th
 | [`owner.rs`](../soroban/src/owner.rs) | passkey assertion |
 | [`json.rs`](../soroban/src/json.rs), [`base64url.rs`](../soroban/src/base64url.rs) | strict readers used by both proofs |
 
-Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, their tests, the constructor's `verifier` argument, and errors 10 to 21.
+## Switching to Vercel KMS
+
+The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be exchanged again. It is not built, and it is more than one module:
+
+- **Contract:** another verifier replaces `verifier/token.rs`, `verifier/rsa.rs`, their tests, the constructor's `verifier` argument and errors 10 to 21. The call hash, rules and replay protection stay. `add_key`, `remove_key`, `signing_key` and `identity` live in `token.rs` and disappear with it.
+- **Command:** `create`, `status`, `add-keys`, `remove-key` and [`cli/src/issuer.ts`](../cli/src/issuer.ts) depend on them.
+- **SDK:** besides a new `Prover`, [`authorized-call.ts`](../sdk/src/authorized-call.ts) reads the expiry from the token to know how long the ledger remembers a payment. A wrong KMS signature, checked with `secp256r1_verify`, stops the host without a contract error code, so the SDK would report `failed`, not `refused`.
+- **Demo, site and deployment:** they build and attack tokens, so they change too.
 
 ## Modules of the clients
 
@@ -78,13 +85,18 @@ Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, 
 | Initialized by someone else, or twice | The constructor runs inside the deployment, once. The address depends on the deployer and the salt. |
 | Malicious upgrade | There is no upgrade function. To change the code, the owner moves the funds to a new account. |
 | Key replaced without waiting | A registered `kid` is never overwritten; adding it again after removal restarts the delay. |
-| Storage expires | A payment renews the instance, recipient and key it uses for 90 days. An expired one is archived, never forgotten: the next transaction restores it, with its values. |
+| Storage expires | A payment renews the instance, recipient and key it uses for 90 days. An expired one is archived, not deleted: since protocol 23 a transaction restores the archived entries it uses ([CAP-0066](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0066.md)). Not tested with this account. |
 
-The contract does not renew its own code: that costs tens of XLM and would fall on one payment. Anyone can do it with [`stellar contract extend`](testnet.md#keep-it-alive); archived code is restored by the next transaction, whose sender pays for it.
+The contract does not renew its own code: that costs tens of XLM and would fall on one payment. Anyone can do it with [`stellar contract extend`](testnet.md#keep-it-alive); archived code should be restored the same way by the next transaction that uses it, at its sender's cost. This has not been tested.
 
 ## Limits
 
 - **Malicious code in the production function**, or a stolen function token, can pay within the rules.
+- **A stolen function token cannot be revoked.** It stays usable until it expires, and works again after `resume`: stay paused until the tokens issued before the theft have expired. A function token lasts [two hours](https://vercel.com/docs/oidc/reference). The thief can exchange it for payment tokens while it is valid; how long those live is not documented or measured, and the contract only refuses a token that has more than 24 hours left.
+- **A stolen fee key** cannot touch the account's money, but can spend its own balance and block payments until the server gets a new one.
+- **Each payment publishes its token**, which with Vercel's names the team, project, environment and deployment.
+- **Vercel is trusted:** whoever holds its signing key can pay within the rules.
+- **A production build may be able to pay** with its own token: the contract checks the environment, not the kind of token. Not verified on Vercel.
 - **The cap follows UTC days.** Around midnight, up to twice the cap can leave in a short time.
 - **The owner's passkey is the only way to recover.** If it is lost, funds can only leave as server payments. Use a synced passkey.
 - **The key delay protects against a wrong key, not a stolen passkey**, which can withdraw at once.

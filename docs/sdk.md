@@ -88,7 +88,7 @@ With your own transaction code, `refusalCode(events, account)` finds the account
 | Token source | [`token-source.ts`](../sdk/src/token-source.ts) | implement `TokenSource`, one function from an audience to a token |
 | Proof | [`proof.ts`](../sdk/src/proof.ts) | implement `Prover`, one function from a call hash, and the call it covers, to the entry's `signature`, and use it in `vercelSigner` |
 
-Switching to a signature by Vercel KMS means another `Prover`. The call hash, retries and errors stay as they are.
+Switching to a signature by Vercel KMS means another `Prover`, but [not only that](architecture.md#switching-to-vercel-kms): the call hash and retries stay, while the way expiry is read and how a wrong signature is reported change.
 
 ### Local test issuer
 
