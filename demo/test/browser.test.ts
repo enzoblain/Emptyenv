@@ -63,11 +63,11 @@ test('the page says first that its tokens are test tokens', async () => {
 test('a visitor goes through the four steps in a browser', { skip: !chrome && 'no Chrome: set CHROME_PATH' }, async () => {
   const browser = await openTestBrowser(chrome!, url);
   try {
-    await until(browser, "document.querySelector('.facts')?.innerText.includes('0 of 10 test XLM')");
+    await until(browser, "document.querySelector('.facts')?.innerText.includes('0 of 10.5 test XLM')");
     // A nervous visitor.
     await click(browser, /^Send 1 test XLM/, 3);
     await until(browser, "document.querySelector('[aria-labelledby=pay]').innerText.includes('Accepted, as expected')");
-    await until(browser, "document.querySelector('.facts').innerText.includes('1 of 10 test XLM')");
+    await until(browser, "document.querySelector('.facts').innerText.includes('1 of 10.5 test XLM')");
     await click(browser, /^Steal/);
     await click(browser, /^Replay/);
     await click(browser, /^Pay from/);

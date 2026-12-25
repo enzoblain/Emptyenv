@@ -11,6 +11,12 @@ export class Trouble extends Error {
   }
 }
 
+/** Why step 1 is closed for today. Said before a payment, or by the contract itself. */
+export const CAP_REACHED: Problem = {
+  code: 'cap',
+  message: "Today's payments are used up: the contract itself refuses more until midnight UTC. The next steps still work.",
+};
+
 const SLOW: Problem = {
   code: 'slow',
   message: 'Stellar testnet did not answer in time. Try again in a minute, or check status.stellar.org.',
@@ -27,6 +33,7 @@ export function toProblem(error: unknown): Problem {
   if (error instanceof EmptyenvError) {
     switch (error.kind) {
       case 'refused':
+        if (error.refusal?.name === 'OverCap') return CAP_REACHED;
         return { code: 'refused', message: `The account refused: ${error.message}` };
       case 'token':
         return {

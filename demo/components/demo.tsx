@@ -12,7 +12,7 @@ import { Variables } from './variables.tsx';
 /** Where the browser keeps a payment without a known result, sealed by the server. */
 const PENDING = 'emptyenv.payment';
 /** After these, the same payment can still be followed. After any other, it is over. */
-const STILL_OPEN: ProblemCode[] = ['slow', 'limit', 'setup', 'wrong-place'];
+const STILL_OPEN: ProblemCode[] = ['slow', 'limit', 'setup', 'wrong-place', 'fees', 'funds'];
 
 /** The four steps, with the state of the account above them. */
 export function Demo({ place, recorded }: { place: Place; recorded: Recorded[] }) {
@@ -30,10 +30,8 @@ export function Demo({ place, recorded }: { place: Place; recorded: Recorded[] }
     setSaid(sentence);
     void reload();
   };
-  const blocked = status?.blocked ?? (problem?.code === 'setup' ? problem : undefined);
-  // The cap stops payments, not attempts: a refused one spends nothing.
-  const capReached = blocked?.code === 'cap';
-  const attackBlocked = blocked && !capReached ? 'Not possible now. The reason is given above, under “The account now”.' : undefined;
+  const everythingBlocked = status?.attacksBlocked ?? (problem?.code === 'setup' ? problem : undefined);
+  const attackBlocked = everythingBlocked ? 'Not possible now. The reason is given above, under “The account now”.' : undefined;
   const amount = status ? `${status.amount} ${status.token}` : 'the test money';
   const attack = { blocked: attackBlocked, onDone };
   return (
@@ -50,7 +48,12 @@ export function Demo({ place, recorded }: { place: Place; recorded: Recorded[] }
               The account only pays addresses that its owner approved in advance, so it cannot pay one that you type
               here. The owner approved one wallet for the visitors of this demo. Send it money and watch its balance.
             </p>
-            <PaymentStep amount={amount} blocked={capReached ? blocked.message : attackBlocked} onDone={onDone} />
+            <PaymentStep
+              amount={amount}
+              blocked={attackBlocked ?? status?.blocked?.message}
+              recorded={recorded.filter(({ step }) => step === 'pay')}
+              onDone={onDone}
+            />
           </section>
           <section aria-labelledby="steal">
             <h2 id="steal">2. Be the thief</h2>
@@ -78,7 +81,15 @@ export function Demo({ place, recorded }: { place: Place; recorded: Recorded[] }
   );
 }
 
-function PaymentStep({ amount, blocked, onDone }: { amount: string; blocked: string | undefined; onDone: (said: string) => void }) {
+interface PaymentStepProps {
+  amount: string;
+  blocked: string | undefined;
+  /** Shown when no payment can be made now. */
+  recorded: Recorded[];
+  onDone: (said: string) => void;
+}
+
+function PaymentStep({ amount, blocked, recorded, onDone }: PaymentStepProps) {
   const [running, setRunning] = useState(false);
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<Answer<AttackResult>>();
@@ -96,8 +107,11 @@ function PaymentStep({ amount, blocked, onDone }: { amount: string; blocked: str
     setRunning(false);
     setPending(sessionStorage.getItem(PENDING) !== null);
     setAnswer(result);
-    if ('value' in result) onDone('The payment was made.');
+    // A failure can mean that the account changed: its state is read again.
+    onDone('value' in result ? 'The payment was made.' : '');
   };
+  const problem = answer && 'problem' in answer ? answer.problem : undefined;
+  const closed = !pending && !running && (blocked !== undefined || problem?.code === 'limit' || problem?.code === 'cap');
   return (
     <Action
       label={pending ? 'Check the pending payment' : `Send ${amount} to the visitor wallet`}
@@ -105,13 +119,19 @@ function PaymentStep({ amount, blocked, onDone }: { amount: string; blocked: str
       running={running}
       // A payment already authorized can always be followed.
       blocked={pending ? undefined : blocked}
-      problem={answer && 'problem' in answer ? answer.problem : undefined}
+      problem={problem}
       onRun={pay}
     >
       {pending && !running && (
         <p className="secondary">The result of your last payment is not known yet. Checking it never pays twice.</p>
       )}
       {answer && 'value' in answer && <Checks result={answer.value} />}
+      {closed && recorded.length > 0 && (
+        <>
+          <p>This is what it does when it is open:</p>
+          <RecordedList results={recorded} />
+        </>
+      )}
     </Action>
   );
 }
@@ -156,7 +176,7 @@ function AttackStep({ name, label, runningLabel, place, blocked, onDone }: Attac
     busy.current = false;
     setRunning(false);
     setAnswer(result);
-    if ('value' in result) onDone(summary(result.value));
+    onDone('value' in result ? summary(result.value) : '');
   };
   return (
     <Action

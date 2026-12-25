@@ -56,10 +56,10 @@ export function AccountPanel({
           ))}
         </dl>
       )}
-      {/* A used-up cap only stops step 1, which says so itself. */}
-      {status?.blocked && status.blocked.code !== 'cap' && (
+      {/* What only stops step 1 is said there. */}
+      {status?.attacksBlocked && (
         <p className="notice problem" role="alert">
-          {status.blocked.message}
+          {status.attacksBlocked.message}
         </p>
       )}
       {problem && status && (

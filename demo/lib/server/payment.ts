@@ -2,8 +2,9 @@ import { AuthorizedCall, preparePayment, vercelSigner } from 'emptyenv';
 import { copyFromLedger } from '../../../scripts/demo/ledger.ts';
 import type { AttackResult } from '../types.ts';
 import { identity } from './identity.ts';
+import { Trouble } from './problem.ts';
 import { open, seal } from './seal.ts';
-import { AMOUNT, forgetStatus, inTurn, patient, readySite, recentPayments, settings, type Site, site } from './stage.ts';
+import { AMOUNT, forgetStatus, inTurn, patient, readySite, recentPayments, settings, type Site, site, status } from './stage.ts';
 
 /** Payments looked at to find the one that an authorization made. */
 const LOOKED_AT = 10;
@@ -36,9 +37,26 @@ export async function finishPayment(payment: string): Promise<AttackResult> {
   const { network, feeKey } = settings();
   const saved = open(payment, feeKey.secret());
   const call = AuthorizedCall.restore(saved, { ...network, feeKey });
+  // Without money or fees, sending would only fail slowly and for no clear reason.
+  forgetStatus();
+  const { blocked } = await status().catch(() => ({ blocked: undefined }));
+  if (blocked?.code === 'fees' || blocked?.code === 'funds') {
+    const made = await patient('look for the payment', async () => transactionOf(await site(), saved));
+    if (!made) throw new Trouble(blocked.code, blocked.message);
+    return accepted(made, false);
+  }
   const { hash } = await inTurn(() => call.submit());
   forgetStatus();
-  const transaction = hash ?? (await patient('find the payment', async () => transactionOf(await site(), saved)));
+  if (hash) return accepted(hash, true);
+  const transaction = await patient('find the payment', async () => {
+    const found = await transactionOf(await site(), saved);
+    if (!found) throw new Error('the payment was made, but its transaction is not visible yet');
+    return found;
+  });
+  return accepted(transaction, false);
+}
+
+function accepted(transaction: string, now: boolean): AttackResult {
   return {
     checks: [
       {
@@ -48,16 +66,16 @@ export async function finishPayment(payment: string): Promise<AttackResult> {
         evidence: { transaction },
       },
     ],
-    note: hash ? undefined : 'This payment had already been made by an earlier attempt. It was not made twice.',
+    note: now ? undefined : 'This payment had already been made by an earlier attempt. It was not made twice.',
   };
 }
 
-/** Finds which transaction used an authorization that another instance sent. */
-async function transactionOf(where: Site, saved: string): Promise<string> {
+/** Finds which transaction used an authorization, if one is visible. */
+async function transactionOf(where: Site, saved: string): Promise<string | undefined> {
   const { entry } = JSON.parse(saved) as { entry: string };
   for (const { transaction } of (await recentPayments(where)).slice(0, LOOKED_AT)) {
     const copy = await copyFromLedger(where.network, transaction);
     if (copy.entry.toXdr('base64') === entry) return transaction;
   }
-  throw new Error('the payment was made, but its transaction is not visible yet');
+  return undefined;
 }

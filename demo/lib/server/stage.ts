@@ -5,7 +5,7 @@ import { readIdentity, readRules } from '../../../cli/src/account.ts';
 import { patiently, type Stage } from '../../../scripts/demo/ledger.ts';
 import type { Problem, Status } from '../types.ts';
 import { place } from './identity.ts';
-import { Trouble } from './problem.ts';
+import { CAP_REACHED, Trouble } from './problem.ts';
 
 /** Every asset contract of Stellar uses 7 decimals. */
 export const DECIMALS = 7;
@@ -13,16 +13,19 @@ const UNIT = 10n ** BigInt(DECIMALS);
 /** Fixed here, and never read from a request. */
 export const AMOUNT = UNIT;
 /**
- * Part of the daily cap that payouts leave alone. Without it, a thief would be
- * refused at the end of the day for the cap, and not for his proof.
+ * Asked by the attacks. An account checks its cap before the token, so a thief
+ * needs room under the cap to be refused for his token. The daily cap must not
+ * be a whole number: payments of {@link AMOUNT} then always leave this much,
+ * by the contract's own count, however many are held or sent at once.
  */
-const RESERVE = UNIT;
+export const ATTACK_AMOUNT = UNIT / 10n;
 /** Less than this and the fee key soon cannot send: its reserve is not spendable. */
 const LOWEST_FEE_BALANCE = 5n * UNIT;
 const TEST_ISSUER = 'https://test-issuer.invalid/';
+const NO_MONEY: Problem = { code: 'funds', message: 'The account has too little money left to pay. The owner has to refill it.' };
 const STATUS_KEPT_MS = 3_000;
-/** About twelve hours, well within the seven days that RPC servers keep. */
-const RECENT_LEDGERS = 8_640;
+/** About twelve hours. RPC servers read at most 10,000 ledgers for one request. */
+const HALF_DAY_LEDGERS = 8_640;
 
 /** The account of the site, and the only address that it pays. */
 export interface Site extends Stage {
@@ -121,30 +124,35 @@ async function readStatus(): Promise<Status> {
   const token = `test ${symbol === 'native' ? 'XLM' : symbol}`;
   const amount = (value: bigint) => formatAmount(value, DECIMALS);
 
-  let blocked: Problem | undefined;
+  // What stops everything comes first, then what stops a payment only.
+  let attacksBlocked: Problem | undefined;
   const where = place();
   if (where === 'outside-vercel') {
-    blocked = {
+    attacksBlocked = {
       code: 'setup',
       message: 'This server does not run on Vercel, so it gets no identity token. On your computer, start the site with npm run site.',
     };
   } else if ((where === 'test') !== issuer.startsWith(TEST_ISSUER)) {
-    blocked = { code: 'setup', message: 'The account trusts another token issuer than the one of this site. The site must be set up again.' };
+    attacksBlocked = { code: 'setup', message: 'The account trusts another token issuer than the one of this site. The site must be set up again.' };
   } else if (rules.paused) {
-    blocked = { code: 'paused', message: 'The owner paused this account, so nothing can be paid.' };
+    attacksBlocked = { code: 'paused', message: 'The owner paused this account, so nothing can be paid.' };
   } else if (feeBalance < LOWEST_FEE_BALANCE) {
-    blocked = {
+    attacksBlocked = {
       code: 'fees',
       message: `The fee key has only ${amount(feeBalance)} XLM left and must be refilled before anything can be sent. The account's money is untouched.`,
     };
-  } else if (accountBalance < AMOUNT) {
-    blocked = { code: 'funds', message: 'The account has no money left to give. The owner has to refill it.' };
-  } else if (rules.spent_today + AMOUNT + RESERVE > rules.daily_cap) {
-    blocked = {
+  } else if (accountBalance < ATTACK_AMOUNT) {
+    attacksBlocked = NO_MONEY;
+  } else if (rules.spent_today + ATTACK_AMOUNT > rules.daily_cap) {
+    attacksBlocked = {
       code: 'cap',
-      message: "Today's payments are used up: the contract itself limits them. They start again at midnight UTC. The attacks below still work.",
+      message:
+        "Today's cap is used to the last unit, so the account refuses every payment before it looks at the token. It starts again at midnight UTC. Until then, see the recorded results below.",
     };
   }
+  let blocked = attacksBlocked;
+  if (!blocked && accountBalance < AMOUNT) blocked = NO_MONEY;
+  if (!blocked && rules.spent_today + AMOUNT > rules.daily_cap) blocked = CAP_REACHED;
   return {
     account,
     recipient,
@@ -154,11 +162,11 @@ async function readStatus(): Promise<Status> {
     recipientBalance: amount(recipientBalance),
     dailyCap: amount(rules.daily_cap),
     paidToday: amount(rules.spent_today),
-    reserve: amount(RESERVE),
     feeKey: feeKey.publicKey(),
     feeBalance: amount(feeBalance),
     issuer,
     blocked,
+    attacksBlocked,
   };
 }
 
@@ -184,8 +192,9 @@ export async function site(): Promise<Site> {
  * @throws {Trouble} with the reason why not
  */
 export async function readySite({ paying }: { paying: boolean }): Promise<Site> {
-  const { blocked } = await patient('read the account', status);
-  if (blocked && (paying || blocked.code !== 'cap')) throw new Trouble(blocked.code, blocked.message);
+  const { blocked, attacksBlocked } = await patient('read the account', status);
+  const reason = paying ? blocked : attacksBlocked;
+  if (reason) throw new Trouble(reason.code, reason.message);
   return site();
 }
 
@@ -197,14 +206,24 @@ export interface Payment {
 }
 
 /**
- * Payments made in about the last twelve hours, the latest first. They are read
- * from the ledger's events, as anyone can.
+ * Payments of the last half day, or of the one before if there is none, the
+ * latest first. Once the cap is reached, today's payments can be that old. They
+ * are read from the ledger's events, as anyone can.
  */
-export async function recentPayments({ network, account, token, recipient }: Site): Promise<Payment[]> {
+export async function recentPayments(where: Site): Promise<Payment[]> {
+  const { sequence } = await where.network.server.getLatestLedger();
+  const middle = Math.max(1, sequence - HALF_DAY_LEDGERS);
+  const latest = await paymentsFrom(where, middle);
+  if (latest.length > 0 || middle === 1) return latest;
+  return paymentsFrom(where, Math.max(1, middle - HALF_DAY_LEDGERS), middle);
+}
+
+/** Payments from a ledger, up to another one that is left out. */
+async function paymentsFrom({ network, account, token, recipient }: Site, startLedger: number, endLedger?: number): Promise<Payment[]> {
   const topic = (value: xdr.ScVal) => value.toXdr('base64');
-  const { sequence } = await network.server.getLatestLedger();
   const { events } = await network.server.getEvents({
-    startLedger: Math.max(1, sequence - RECENT_LEDGERS),
+    startLedger,
+    ...(endLedger !== undefined && { endLedger }),
     filters: [
       {
         type: 'contract',

@@ -115,17 +115,54 @@ test('an account that accepts preview tokens is reported as not expected', async
   assert.equal(allAsExpected(await run('preview')), false);
 });
 
-test('payments stop before the cap, and the attacks still work', async () => {
-  for (let paid = 0; paid < 9; paid += 1) {
-    resetLimits();
-    await pay();
-  }
-  resetLimits();
-  const { blocked, paidToday } = await now();
-  assert.deepEqual([blocked!.code, paidToday], ['cap', '9']);
+test('held payments cannot take the room that the attacks need', async () => {
+  await fillTheCap();
+  const { blocked, attacksBlocked, paidToday } = await now();
+  assert.deepEqual([blocked!.code, attacksBlocked, paidToday], ['cap', undefined, '10']);
   assert.equal((await json(start(post()))).problem!.code, 'cap');
-  assert.ok(allAsExpected(await run('steal')));
-  assert.ok(allAsExpected(await run('preview')));
+  for (const name of ['steal', 'preview']) assert.ok(allAsExpected(await run(name)), name);
+  const replayed = await run('replay');
+  assert.deepEqual(results(replayed), ['refused, 7 OverCap', 'refused, 16 WrongAudience']);
+  assert.ok(allAsExpected(replayed));
+  assert.match(replayed.note!, /cap/);
+});
+
+test('a held payment that no longer fits under the cap says so', async () => {
+  const late = await authorize();
+  await fillTheCap();
+  const { problem } = await json(send(post(late)));
+  assert.equal(problem!.code, 'cap');
+  assert.match(problem!.message, /midnight UTC/);
+});
+
+test('an over-cap refusal with room left is not what a replay expects', async () => {
+  await pay();
+  testnet.forgets.add(8);
+  assert.equal(allAsExpected(await run('replay')), false);
+});
+
+test('a cap used to the last unit stops the attacks at once, with the reason', async () => {
+  await pay();
+  testnet.cap = 10_000_000n;
+  assert.equal((await now()).attacksBlocked!.code, 'cap');
+  for (const name of ['steal', 'replay', 'preview']) {
+    const { problem } = await run(name);
+    assert.equal(problem!.code, 'cap', name);
+    assert.match(problem!.message, /recorded results/);
+  }
+});
+
+test('a cap that fills up during an attack is named, not blamed on testnet', async () => {
+  await now();
+  // The state just read is still remembered.
+  testnet.cap = 0n;
+  assert.equal((await run('steal')).problem!.code, 'cap');
+});
+
+test('a payment made earlier today can be replayed, even half a day later', async () => {
+  await pay();
+  testnet.ledger += 12_000;
+  assert.ok(allAsExpected(await run('replay')));
 });
 
 test('an empty fee key stops everything, with a reason', async () => {
@@ -133,6 +170,18 @@ test('an empty fee key stops everything, with a reason', async () => {
   assert.equal((await now()).blocked!.code, 'fees');
   assert.equal((await json(start(post()))).problem!.code, 'fees');
   assert.equal((await run('steal')).problem!.code, 'fees');
+});
+
+test('a held payment names the empty fee key, and can be followed afterwards', async () => {
+  const [held, made] = [await authorize(), await authorize()];
+  await send(post(made));
+  testnet.xlm = 15_000_000n;
+  const { sent } = testnet;
+  assert.equal((await json(send(post(held)))).problem!.code, 'fees');
+  assert.equal(testnet.sent, sent, 'nothing is tried');
+  assert.equal((await json<AttackResult>(send(post(made)))).checks[0]!.actual, 'accepted');
+  testnet.xlm = 100_000_000_000n;
+  assert.equal((await json<AttackResult>(send(post(held)))).checks[0]!.actual, 'accepted');
 });
 
 test('a silent testnet gives a clear answer that leaks nothing', async () => {
@@ -268,6 +317,18 @@ test('every recorded result is in docs/testnet.md too, with its date', () => {
     assert.ok(line?.includes(at.slice(11, 19)), transaction);
   }
 });
+
+/** Holds payments until they fill the cap, then sends them all. */
+async function fillTheCap(): Promise<void> {
+  const held: string[] = [];
+  for (let paid = 0; paid < 10; paid += 1) {
+    resetLimits();
+    held.push(await authorize());
+  }
+  for (const payment of held) await send(post(payment));
+  resetLimits();
+  forgetStatus();
+}
 
 /** Plays a Vercel deployment: its environment, and its token endpoint. */
 function onVercel(environment: string, issue: (audience: string) => Promise<string> | string): string[] {

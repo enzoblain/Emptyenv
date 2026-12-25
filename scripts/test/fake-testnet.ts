@@ -60,6 +60,10 @@ export class FakeTestnet {
   statedIssuer: string | undefined;
   /** XLM of every ordinary account, in its smallest unit. */
   xlm = 100_000_000_000n;
+  /** Daily cap, instead of the one that the account was created with. */
+  cap: bigint | undefined;
+  /** The latest ledger. */
+  ledger = 1000;
 
   #accounts = new Set<string>();
   #config: Config | undefined;
@@ -70,13 +74,13 @@ export class FakeTestnet {
   #nonce = 0n;
   #used = new Set<string>();
   #transactions = new Map<string, Record<string, unknown>>();
-  #transfers: { from: string; amount: xdr.ScVal; txHash: string }[] = [];
+  #transfers: { from: string; amount: xdr.ScVal; txHash: string; ledger: number }[] = [];
 
   install(): void {
     const methods: Record<string, (...args: any[]) => unknown> = {
       fundAddress: (address: string) => this.#accounts.add(address),
       getLedgerEntries: (...keys: xdr.LedgerKey[]) => ({
-        latestLedger: 1000,
+        latestLedger: this.ledger,
         entries: keys.flatMap((key) => this.#entry(key)),
       }),
       simulateTransaction: (transaction: Transaction) => this.#simulate(transaction),
@@ -87,12 +91,12 @@ export class FakeTestnet {
         oldestLedgerCloseTime: 0,
         ...((!this.lags && this.#transactions.get(id)) || { status: 'NOT_FOUND' }),
       }),
-      getLatestLedger: () => ({ sequence: 1000 }),
+      getLatestLedger: () => ({ sequence: this.ledger }),
       // Transfers of the account only, whatever the filter: nothing else asks.
-      getEvents: () => ({
-        latestLedger: 1000,
+      getEvents: ({ startLedger, endLedger = Infinity }: { startLedger: number; endLedger?: number }) => ({
+        latestLedger: this.ledger,
         events: this.#transfers
-          .filter(({ from }) => from === this.#account)
+          .filter(({ from, ledger }) => from === this.#account && ledger >= startLedger && ledger < endLedger)
           .map(({ amount, txHash }) => ({ value: amount, txHash, ledgerClosedAt: '2026-01-01T00:00:00Z' })),
       }),
       getContractWasmByContractId: () => this.uploaded ?? this.wasm,
@@ -116,7 +120,7 @@ export class FakeTestnet {
   }
 
   #simulate(transaction: Transaction) {
-    const base = { id: '1', latestLedger: 1000, events: [], _parsed: true };
+    const base = { id: '1', latestLedger: this.ledger, events: [], _parsed: true };
     try {
       const { retval, auth = [] } = this.#execute(transaction, false);
       return { ...base, transactionData: new SorobanDataBuilder(), minResourceFee: '100', result: { retval, auth } };
@@ -142,7 +146,7 @@ export class FakeTestnet {
       if (operation?.type === 'invokeHostFunction' && operation.func.type === 'hostFunctionTypeInvokeContract') {
         const { functionName, args } = operation.func.value;
         if (functionName.toString() === 'transfer') {
-          this.#transfers.push({ from: scValToNative(args[0]!), amount: args[2]!, txHash: id });
+          this.#transfers.push({ from: scValToNative(args[0]!), amount: args[2]!, txHash: id, ledger: this.ledger });
         }
       }
     } catch (error) {
@@ -197,7 +201,7 @@ export class FakeTestnet {
             {
               owner: config.owner,
               token: new Address(config.token),
-              daily_cap: config.cap,
+              daily_cap: this.cap ?? config.cap,
               paused: this.#paused,
               spent_today: this.#spent,
             },
@@ -274,7 +278,7 @@ export class FakeTestnet {
     this.#refuse(1, this.#paused);
     this.#refuse(3, name !== 'transfer');
     this.#refuse(6, !config.recipients.includes(to));
-    this.#refuse(7, this.#spent + amount > config.cap);
+    this.#refuse(7, this.#spent + amount > (this.cap ?? config.cap));
     this.#checkToken(Buffer.from(proof).toString(), Buffer.from(wanted).toString('hex'), config);
     this.#refuse(8, this.#used.has(nonceKey));
     return [nonceKey, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Used'), xdr.ScVal.scvBytes(wanted)]).toXdr('base64')];

@@ -6,7 +6,7 @@ import { readAccount } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { deployAccount, fundAccount } from '../../cli/src/account.ts';
 import { readKeySet } from '../../cli/src/issuer.ts';
-import { ensureFunded, follow, type Network, RejectedError, testnet } from '../../cli/src/network.ts';
+import { ensureFunded, follow, formatAmount, type Network, RejectedError, testnet } from '../../cli/src/network.ts';
 import { TestOwner } from '../../cli/src/owner.ts';
 import { Store } from '../../cli/src/store.ts';
 import { isCodeInstalled, patiently } from '../../scripts/demo/ledger.ts';
@@ -16,8 +16,9 @@ const WASM = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 /** Circle's USDC on testnet: https://developers.circle.com/stablecoins/usdc-contract-addresses */
 const USDC = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 const UNIT = 10_000_000n;
-const FUNDS = 30n * UNIT;
-const DAILY_CAP = 10n * UNIT;
+/** The site pays whole units, so both always leave half a unit to the attacks. */
+const FUNDS = 30n * UNIT + UNIT / 2n;
+const DAILY_CAP = 10n * UNIT + UNIT / 2n;
 /** Most test XLM given for the USDC, of the 10,000 from friendbot. */
 const MOST_XLM = '3000';
 const TRANSACTION_SECONDS = 60;
@@ -40,7 +41,7 @@ export async function setUp(say: (line: string) => void): Promise<Record<string,
   );
 
   const bought = await patient('buy test USDC', buyUsdc(network, feeKey, recipient));
-  say(bought ? "Bought 30 of Circle's test USDC on testnet's exchange" : 'No test USDC for sale on testnet now: the site pays test XLM instead');
+  say(bought ? `Bought ${formatAmount(FUNDS, 7)} of Circle's test USDC on testnet's exchange` : 'No test USDC for sale on testnet now: the site pays test XLM instead');
   const token = (bought ? USDC : Asset.native()).contractId(network.networkPassphrase);
 
   const installed = await patient('look for the contract code', () => isCodeInstalled(network));
@@ -101,7 +102,7 @@ function buyUsdc(network: Network, feeKey: Keypair, recipient: Keypair): () => P
             sendMax: MOST_XLM,
             destination: feeKey.publicKey(),
             destAsset: USDC,
-            destAmount: String(FUNDS / UNIT),
+            destAmount: formatAmount(FUNDS, 7),
           }),
         )
         .setTimeout(TRANSACTION_SECONDS)

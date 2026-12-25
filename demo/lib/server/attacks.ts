@@ -16,8 +16,7 @@ import { read } from '../../../cli/src/network.ts';
 import type { Attack, AttackResult, Check } from '../types.ts';
 import { identity } from './identity.ts';
 import { Trouble } from './problem.ts';
-import { AMOUNT, inTurn, patient, recentPayments, readySite, type Site } from './stage.ts';
-
+import { AMOUNT, ATTACK_AMOUNT, forgetStatus, inTurn, patient, recentPayments, readySite, type Site } from './stage.ts';
 
 /** The attacks a visitor can start. None takes anything from the request. */
 export const attacks: Record<Attack, () => Promise<AttackResult>> = { steal, replay, preview };
@@ -32,7 +31,7 @@ async function steal(): Promise<AttackResult> {
   const byFeeKey = accountSigner(account, signedBy(feeKey));
   // An address that the thief controls, with the stolen key.
   const thief = feeKey.publicKey();
-  const pay = (to: string, amount = AMOUNT) => transferArgs(where, to, amount);
+  const pay = (to: string, amount = ATTACK_AMOUNT) => transferArgs(where, to, amount);
 
   const [rules, balance] = await patient('read the account', () =>
     Promise.all([
@@ -40,7 +39,7 @@ async function steal(): Promise<AttackResult> {
       read(network, token, 'balance', [new Address(account).toScVal()]) as Promise<bigint>,
     ]),
   );
-  const overCap = rules.daily_cap + AMOUNT;
+  const overCap = rules.daily_cap + ATTACK_AMOUNT;
   const checks = await Promise.all([
     refusedOnLedger(where, 'A payment without an identity token', refusal(10), withToken, accountSigner(account, noToken)),
     simulated(where, 'A payment to the thief, signed with the fee key', `refused, ${NOT_AUTHORIZED}`, byFeeKey, token, 'transfer', pay(thief)),
@@ -64,14 +63,22 @@ async function replay(): Promise<AttackResult> {
   const { network, account, token, recipient } = where;
   const [last] = await patient('look for a payment to copy', () => recentPayments(where));
   if (!last) {
-    throw new Trouble('nothing-to-replay', 'There is no payment from the last 12 hours to copy. Make one in step 1, then replay it.');
+    throw new Trouble('nothing-to-replay', 'There is no payment from the last day to copy. Make one in step 1, then replay it.');
   }
   const old = await patient('copy the payment', () => copyFromLedger(network, last.transaction));
   const oldToken = tokenIn(old.entry);
   // The account checks the dates of a token first, and remembers its use until then.
   const again = refusal(expiryOf(oldToken) > Date.now() / 1000 ? 8 : 19);
+  const copy = await send(where, old.operation, old.resources);
+  // The account checks its cap before the token, and this copy costs a full payment.
+  const capFirst =
+    copy.result === refusal(7) &&
+    (await patient('read the cap', async () => {
+      const { spent_today, daily_cap } = await readRules(network, account);
+      return spent_today + AMOUNT > daily_cap;
+    }));
   const checks = [
-    check('The same payment, sent again as it was', again, await send(where, old.operation, old.resources)),
+    check('The same payment, sent again as it was', capFirst ? refusal(7) : again, copy),
     await simulated(
       where,
       'The old token on a new payment',
@@ -79,13 +86,16 @@ async function replay(): Promise<AttackResult> {
       vercelSigner({ account, tokenSource: { getToken: async () => oldToken } }),
       token,
       'transfer',
-      transferArgs(where, recipient, AMOUNT),
+      transferArgs(where, recipient, ATTACK_AMOUNT),
     ),
   ];
-  return { checks, attacked: last };
+  const note = capFirst
+    ? "Today's cap has no room for another full payment, and the account checks it first. So the copy is refused for the cap: on another day, the reason is that it was already used, as in the recorded results. The second attempt is small enough to fit, and is refused for its token."
+    : undefined;
+  return { checks, attacked: last, note };
 }
 
-/** Makes the site's payment with the identity of a preview deployment. */
+/** Asks for a small payment with the identity of a preview deployment. */
 async function preview(): Promise<AttackResult> {
   const { place, tokens } = await identity();
   if (place === 'production') {
@@ -93,7 +103,7 @@ async function preview(): Promise<AttackResult> {
   }
   const where = await readySite({ paying: false });
   const { account } = where;
-  const title = 'The payment of step 1, asked by a preview deployment';
+  const title = 'A small payment to the approved wallet, asked by a preview deployment';
   if (place === 'preview') {
     const from = vercelSigner({ account, tokenSource: tokens() });
     return { checks: [check(title, refusal(18), await sendFromPreview(where, from))] };
@@ -101,7 +111,7 @@ async function preview(): Promise<AttackResult> {
   const production = vercelSigner({ account, tokenSource: tokens() });
   const checks = [
     await refusedOnLedger(where, title, refusal(18), production, vercelSigner({ account, tokenSource: tokens({ environment: 'preview' }) })),
-    await simulated(where, 'The same payment, asked by the production deployment', 'accepted', production, where.token, 'transfer', transferArgs(where, where.recipient, AMOUNT)),
+    await simulated(where, 'The same payment, asked by the production deployment', 'accepted', production, where.token, 'transfer', transferArgs(where, where.recipient, ATTACK_AMOUNT)),
   ];
   return { checks };
 }
@@ -118,7 +128,7 @@ async function sendFromPreview(where: Site, from: AccountSigner): Promise<Outcom
     throw new Trouble('nothing-to-replay', 'Make a payment on the production site first: this call copies its resources.');
   }
   const old = await patient('read the payment', () => copyFromLedger(network, last.transaction));
-  const args = transferArgs(where, recipient, AMOUNT);
+  const args = transferArgs(where, recipient, ATTACK_AMOUNT);
   const { entry } = JSON.parse(
     await patient('authorize the call', async () =>
       (await AuthorizedCall.create({ ...network, feeKey, from, contract: token, functionName: 'transfer', args })).save(),
@@ -156,9 +166,18 @@ function expiryOf(token: string): number {
   return Number((JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()) as { exp: unknown }).exp);
 }
 
-/** Sends the site's payment with a bad proof, as a real transaction. */
+/** Sends a small payment with a bad proof, as a real transaction. */
 async function refusedOnLedger(where: Site, title: string, expected: string, good: AccountSigner, bad: AccountSigner): Promise<Check> {
-  const twins = await patient(title, () => authorizeTwice(where, where.recipient, AMOUNT, good, bad));
+  const twins = await patient(title, async () => {
+    try {
+      return await authorizeTwice(where, where.recipient, ATTACK_AMOUNT, good, bad);
+    } catch (error) {
+      // The account may have changed since it was read: then say so, and stop.
+      forgetStatus();
+      await readySite({ paying: false });
+      throw error;
+    }
+  });
   return check(title, expected, await send(where, twins.bad, twins.resources));
 }
 

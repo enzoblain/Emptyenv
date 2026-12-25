@@ -37,14 +37,14 @@ export interface Status {
   recipientBalance: string;
   dailyCap: string;
   paidToday: string;
-  /** Kept out of the payouts, so that the attacks meet an account that could pay. */
-  reserve: string;
   feeKey: string;
   feeBalance: string;
   /** Issuer that the account trusts, read from the contract. */
   issuer: string;
   /** Why no payment can be made now. */
   blocked?: Problem | undefined;
+  /** Why no attack can be tried now either. */
+  attacksBlocked?: Problem | undefined;
 }
 
 export type ProblemCode =
