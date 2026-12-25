@@ -12,6 +12,7 @@ import {
   readKey,
   readRules,
   runOwnerAction,
+  withdraw,
 } from './account.ts';
 import { CliError } from './failure.ts';
 import { fetchSigningKeys, readKeySet, vercelIssuer } from './issuer.ts';
@@ -206,6 +207,7 @@ Issuer:      ${issuer}`);
   }
 
   const actions: OwnerAction[] = [];
+  let withdrawal: { to: string; amount: bigint } | undefined;
   switch (command) {
     case 'pause':
     case 'resume':
@@ -238,7 +240,7 @@ Issuer:      ${issuer}`);
     case 'withdraw': {
       const value = amount('amount');
       if (value === 0n) throw new CliError('The amount must be greater than zero.');
-      actions.push(ownerActions.withdraw(account, rules.token, recipientAddress(required(values, 'to')), value));
+      withdrawal = { to: recipientAddress(required(values, 'to')), amount: value };
       break;
     }
   }
@@ -246,10 +248,11 @@ Issuer:      ${issuer}`);
   const key = await feeKey(network, store);
   if (command === 'fund') {
     const value = amount('amount');
-    console.log(`Funded:      ${explorer(await fundAccount(network, store, key, account, rules.token, value))}`);
+    const { hash } = await fundAccount(network, store, key, account, rules.token, value);
+    console.log(`Funded:      ${hash ? explorer(hash) : 'done'}`);
     return account;
   }
-  if (actions.length === 0) return account;
+  if (actions.length === 0 && !withdrawal) return account;
   const record = store.account(account);
   const owner =
     (values.owner ?? record?.owner) === 'test'
@@ -258,8 +261,12 @@ Issuer:      ${issuer}`);
   if (!Buffer.from(owner.publicKey).equals(rules.owner)) {
     throw new CliError("EMPTYENV_TEST_OWNER_KEY is not this account's owner.");
   }
+  if (withdrawal) {
+    const { hash } = await withdraw(network, store, key, { account, owner, token: rules.token, decimals, ...withdrawal });
+    console.log(`transfer: ${hash ? explorer(hash) : 'done'}`);
+  }
   for (const action of actions) {
-    const { hash } = await runOwnerAction(network, key, account, owner, action, decimals);
+    const { hash } = await runOwnerAction([network, key, account, owner, action, decimals]);
     console.log(`${action.functionName}: ${hash ? explorer(hash) : 'done'}`);
   }
   return account;

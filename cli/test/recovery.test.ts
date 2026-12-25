@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
@@ -39,6 +39,13 @@ class FakeTestnet {
   beforeAnswer: () => void = () => {};
   /** Fails this many reads of the authorization's records. */
   silentReads = 0;
+  /** Each approval has its own nonce; the ledger keeps the used ones. */
+  nonce = 7n;
+  used = new Set<string>();
+  /** What happens once a transaction arrived. */
+  onSend: () => void = () => {};
+  /** The server has dropped the period of earlier transactions. */
+  forgets = false;
   /** Loses the transaction instead of including it. */
   drop = false;
   simulationError: string | undefined;
@@ -58,8 +65,9 @@ class FakeTestnet {
         outage();
       }
       const found = key.type === 'account' && this.accountExists;
+      const account = found ? [{ val: { type: 'account', value: { seqNum: 1n } } }] : [];
       return {
-        entries: found ? [{ val: { type: 'account', value: { seqNum: 1n } } }] : [],
+        entries: key.type === 'contractData' && this.used.has(key.value.key.toXdr('base64')) ? [{}] : account,
         latestLedger: this.ledger,
       };
     });
@@ -67,7 +75,16 @@ class FakeTestnet {
     mock.method(server, 'sendTransaction', async (tx: Transaction) => {
       this.sent += 1;
       const hash = Buffer.from(tx.hash()).toString('hex');
-      if (!this.drop) this.made.set(hash, 'SUCCESS');
+      if (!this.drop) {
+        this.made.set(hash, 'SUCCESS');
+        const [operation] = tx.operations;
+        const approval = operation?.type === 'invokeHostFunction' ? operation.auth?.[0]?.credentials : undefined;
+        if (approval?.type === 'sorobanCredentialsAddressV2') {
+          const { nonce } = approval.value;
+          this.used.add(xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce })).toXdr('base64'));
+        }
+      }
+      this.onSend();
       return { status: 'PENDING', hash };
     });
     mock.method(server, 'getTransaction', async (hash: string) => {
@@ -75,7 +92,7 @@ class FakeTestnet {
       return {
         status: this.made.get(hash) ?? 'NOT_FOUND',
         latestLedgerCloseTime: now() + 3600,
-        oldestLedgerCloseTime: now() - 86_400,
+        oldestLedgerCloseTime: this.forgets ? now() + 3600 : now() - 86_400,
       };
     });
   }
@@ -104,7 +121,7 @@ class FakeTestnet {
               credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
                 new xdr.SorobanAddressCredentials({
                   address: new Address(ACCOUNT).toScAddress(),
-                  nonce: 7n,
+                  nonce: (this.nonce += 1n),
                   signatureExpirationLedger: 0,
                   signature: xdr.ScVal.scvVoid(),
                 }),
@@ -174,7 +191,7 @@ test('fund: running it again after an outage follows the first transfer', async 
   const [hash] = await run(FUND, store).then(
     () => assert.fail('expected an unknown result'),
     (error: Error) => {
-      assert.match(error.message, /before running the command again/);
+      assert.match(error.message, /does not repeat it/);
       return [[...network.made.keys()][0]!];
     },
   );
@@ -248,6 +265,84 @@ test('an owner action with a lost result is followed to its end', async () => {
   assert.equal(network.sent, 1);
   assert.match(printed.join('\n'), /Waiting until this approval/);
 });
+
+/** Command line of a withdrawal by the software owner of the fake account. */
+function withdrawal(): string[] {
+  const owner = new TestOwner();
+  process.env.EMPTYENV_TEST_OWNER_KEY = owner.exportKey();
+  network.owner = Buffer.from(owner.publicKey) as never;
+  return ['withdraw', '--account', ACCOUNT, '--to', Keypair.random().publicKey(), '--amount', '1', '--owner', 'test'];
+}
+
+test('withdraw: running it again after an outage does not withdraw twice', async () => {
+  const command = withdrawal();
+  network.onSend = () => {
+    network.silentReads = Infinity;
+    network.beforeAnswer = outage;
+  };
+  await assert.rejects(run(command, store));
+  network.silentReads = 0;
+  network.beforeAnswer = () => {};
+  network.onSend = () => {};
+  await run(command, new Store(folder));
+  assert.equal(network.sent, 1, 'the money left once');
+  assert.match(printed.join('\n'), new RegExp(`transfer: .*${[...network.made.keys()][0]}`));
+
+  await run(command, store);
+  assert.equal(network.sent, 2, 'asking once more is a new withdrawal');
+});
+
+test('withdraw: a command stopped just after sending does not withdraw twice', async () => {
+  const command = withdrawal();
+  const stopped = join(folder, 'stopped');
+  // What the disk holds when the process dies.
+  network.onSend = () => cpSync(join(folder, 'pending-transfer.json'), join(stopped, 'pending-transfer.json'));
+  await run(command, store);
+  await run(command, new Store(stopped));
+  assert.equal(network.sent, 1);
+});
+
+test('withdraw: an approval that expired unused is followed by a new one', async () => {
+  const command = withdrawal();
+  network.drop = true;
+  network.onSend = () => {
+    network.silentReads = Infinity;
+    network.beforeAnswer = outage;
+  };
+  await assert.rejects(run(command, store));
+  network.silentReads = 0;
+  network.beforeAnswer = () => {};
+  network.onSend = () => {};
+  network.drop = false;
+  network.ledger = 1061;
+  await run(command, store);
+  assert.equal(network.made.size, 1);
+});
+
+for (const kind of ['fund', 'withdraw']) {
+  test(`${kind}: a transfer the server has forgotten does not block the command for good`, async () => {
+    const command = kind === 'fund' ? FUND : withdrawal();
+    network.onSend = () => {
+      network.silentReads = Infinity;
+      network.beforeAnswer = outage;
+    };
+    await assert.rejects(run(command, store));
+    Object.assign(network, { silentReads: 0, beforeAnswer: () => {}, onSend: () => {}, forgets: true });
+    network.used.clear();
+    network.made.clear();
+    network.ledger += 17_280;
+    await assert.rejects(run(command, store), (error: Error) => {
+      assert.match(error.message, /https:\/\/stellar\.expert\/explorer\/testnet\/(tx|contract)\/\w+/);
+      assert.ok(error.message.includes(`delete ${store.pendingFile}`));
+      return true;
+    });
+    assert.equal(network.sent, 1);
+    rmSync(store.pendingFile);
+    network.forgets = false;
+    await run(command, store);
+    assert.equal(network.sent, 2);
+  });
+}
 
 test('the owner is never shown or asked for a call the server changed', async () => {
   const owner = new TestOwner();

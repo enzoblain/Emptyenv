@@ -157,7 +157,7 @@ export async function follow(
     if (result.latestLedgerCloseTime > deadline) return undefined;
   }
   throw new CliError(
-    `The result of transaction ${hash} is not known: it may have been made. Check https://stellar.expert/explorer/testnet/tx/${hash} before running the command again.`,
+    `The result of transaction ${hash} is not known: it may have been made. Check https://stellar.expert/explorer/testnet/tx/${hash}.`,
   );
 }
 

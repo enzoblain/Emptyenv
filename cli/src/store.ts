@@ -15,13 +15,17 @@ export interface AccountRecord {
   credentialId?: string;
 }
 
-/** A transfer from the fee key whose result was not known when it was sent. */
-export interface PendingTransfer extends Pending {
-  account: string;
-  token: string;
-  /** In the token's smallest unit. */
-  amount: string;
-}
+/** A transfer whose result was not known when it was sent. */
+export type PendingTransfer = {
+  /** The transfer in words. The same words mean the same transfer. */
+  what: string;
+  /** Where a person can look for it. */
+  link: string;
+} & (
+  | Pending
+  /** The owner's approval, from `AuthorizedCall.save()`: retries change the hash. */
+  | { approval: string }
+);
 
 /**
  * Folder where the command keeps generated testnet keys and account records.
@@ -68,20 +72,20 @@ export class Store {
   /** Remembers a transfer before it is sent, so that no run sends it twice. */
   savePending(transfer: PendingTransfer): void {
     this.#prepare();
-    writeFileSync(this.#pendingFile, `${JSON.stringify(transfer, null, 2)}\n`);
+    writeFileSync(this.pendingFile, `${JSON.stringify(transfer, null, 2)}\n`, { mode: 0o600 });
   }
 
   pending(): PendingTransfer | undefined {
-    return existsSync(this.#pendingFile)
-      ? (JSON.parse(readFileSync(this.#pendingFile, 'utf8')) as PendingTransfer)
+    return existsSync(this.pendingFile)
+      ? (JSON.parse(readFileSync(this.pendingFile, 'utf8')) as PendingTransfer)
       : undefined;
   }
 
   clearPending(): void {
-    rmSync(this.#pendingFile, { force: true });
+    rmSync(this.pendingFile, { force: true });
   }
 
-  get #pendingFile(): string {
+  get pendingFile(): string {
     return join(this.#folder, 'pending-transfer.json');
   }
 

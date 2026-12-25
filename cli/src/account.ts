@@ -149,6 +149,8 @@ export interface OwnerAction {
   args: xdr.ScVal[];
 }
 
+const EXPLORER = 'https://stellar.expert/explorer/testnet';
+
 /** Every action of the owner this command knows. */
 export const ownerActions = {
   setPaused: (paused: boolean): OwnerAction => ({
@@ -236,24 +238,29 @@ export function prepareOwnerAction(
 
 /**
  * Has the owner approve an action, then sends it. If the result is unclear, it
- * waits until the approval is used or dead: running the command again then
- * never does the same thing twice.
+ * waits until the approval is used or dead.
  *
- * @throws {EmptyenvError}
+ * @param record - receives the approved call before it is sent, and again with
+ *   its transactions before the wait
+ * @throws {RejectedError | EmptyenvError} the latter is `uncertain` if the
+ *   action may still have been done
  */
 export async function runOwnerAction(
-  ...parameters: Parameters<typeof prepareOwnerAction>
+  parameters: Parameters<typeof prepareOwnerAction>,
+  record: (call: AuthorizedCall) => void = () => {},
 ): Promise<Receipt> {
   const call = await prepareOwnerAction(...parameters);
+  record(call);
   try {
     return await call.submit();
   } catch (error) {
     if (!(error instanceof EmptyenvError) || !(error.kind === 'uncertain' || error.hash)) throw error;
+    record(call);
     console.error(`${error.message}\nWaiting until this approval is used or expires, about five minutes at most.`);
     const receipt = await call.settle();
     if (receipt) return receipt;
     throw error.kind === 'uncertain'
-      ? new CliError('The approval expired unused: nothing was changed. Run the command again.')
+      ? new RejectedError('The approval expired unused: nothing was changed. Run the command again.')
       : error;
   }
 }
@@ -284,37 +291,22 @@ export async function checkOwner(
 }
 
 /**
- * Sends tokens from the fee key to an account. A transfer whose result was
- * unknown is followed first, in this run or a later one, so that asking again
- * never sends the same money twice.
+ * Sends tokens from the fee key to an account, never twice for one request: see
+ * {@link once}.
  *
  * @returns the transaction that made the transfer
  * @throws {CliError} if it fails, or if its result is still unknown
  */
-export async function fundAccount(
+export function fundAccount(
   network: Network,
   store: Store,
   from: Keypair,
   account: string,
   token: string,
   amount: bigint,
-): Promise<string> {
-  const pending = store.pending();
-  if (pending) {
-    console.error(`An earlier transfer had no known result. Looking for ${pending.hash}.`);
-    const made = await settled(store, () => follow(network.server, pending)).catch((error) => {
-      // It failed, so it moved nothing.
-      if (error instanceof RejectedError) return undefined;
-      throw error;
-    });
-    const same = pending.account === account && pending.token === token && pending.amount === String(amount);
-    console.error(made ? 'It was made.' : 'It was not made and never will be.');
-    if (made && same) {
-      console.error('Nothing was sent again. To send more, run the command once more.');
-      return pending.hash;
-    }
-  }
-  const { hash } = await settled(store, () =>
+): Promise<Receipt> {
+  const what = `fund ${account} with ${amount} units of ${token}`;
+  return once(network, store, from, what, () =>
     submit(
       network,
       from,
@@ -325,11 +317,72 @@ export async function fundAccount(
       }),
       {
         contract: 'token',
-        onSend: (sent) => store.savePending({ ...sent, account, token, amount: String(amount) }),
+        onSend: (sent) => store.savePending({ what, link: `${EXPLORER}/tx/${sent.hash}`, ...sent }),
       },
     ),
   );
-  return hash;
+}
+
+/**
+ * Has the owner take money out of the account, never twice for one request: see
+ * {@link once}.
+ *
+ * @throws {CliError | EmptyenvError} if it fails, or if its result is still unknown
+ */
+export function withdraw(
+  network: Network,
+  store: Store,
+  feeKey: Keypair,
+  { account, owner, token, to, amount, decimals }: {
+    account: string;
+    owner: Owner;
+    token: string;
+    to: string;
+    amount: bigint;
+    decimals: number;
+  },
+): Promise<Receipt> {
+  const what = `withdraw ${amount} units of ${token} from ${account} to ${to}`;
+  const action = ownerActions.withdraw(account, token, to, amount);
+  return once(network, store, feeKey, what, () =>
+    runOwnerAction([network, feeKey, account, owner, action, decimals], (call) =>
+      store.savePending({ what, link: `${EXPLORER}/contract/${account}`, approval: call.save() }),
+    ),
+  );
+}
+
+/**
+ * Makes a transfer that `send` records in the store before it leaves. An
+ * earlier transfer without a known result is followed first; if it was made and
+ * is the same one, nothing is sent.
+ */
+async function once(
+  network: Network,
+  store: Store,
+  feeKey: Keypair,
+  what: string,
+  send: () => Promise<Receipt>,
+): Promise<Receipt> {
+  const pending = store.pending();
+  if (pending) {
+    console.error(`An earlier transfer had no known result: ${pending.what}. Looking for it, about five minutes at most.`);
+    const made = await settled(store, async () => {
+      if ('approval' in pending) {
+        return AuthorizedCall.restore(pending.approval, { ...network, feeKey }).settle();
+      }
+      return (await follow(network.server, pending)) && { hash: pending.hash };
+    }).catch((error) => {
+      // It failed, so it moved nothing.
+      if (error instanceof RejectedError) return undefined;
+      throw error;
+    });
+    console.error(made ? 'It was made.' : 'It was not made and never will be.');
+    if (made && pending.what === what) {
+      console.error('Nothing was sent again. To send more, run the command once more.');
+      return made;
+    }
+  }
+  return settled(store, send);
 }
 
 /** Forgets the pending transfer once its result is known, and only then. */
@@ -339,7 +392,15 @@ async function settled<T>(store: Store, work: () => Promise<T>): Promise<T> {
     store.clearPending();
     return result;
   } catch (error) {
-    if (error instanceof RejectedError) store.clearPending();
-    throw error;
+    if (error instanceof RejectedError || (error instanceof EmptyenvError && error.kind !== 'uncertain')) {
+      store.clearPending();
+    }
+    const pending = store.pending();
+    if (!pending) throw error;
+    throw new CliError(
+      `${error instanceof Error ? error.message : 'Unknown error.'}
+The next fund or withdraw looks for this transfer first, so running the command again does not repeat it.
+If its result stays unknown, look for it at ${pending.link} (${pending.what}). Then delete ${store.pendingFile} and run the command again only if the transfer is missing there.`,
+    );
   }
 }
