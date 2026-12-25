@@ -26,7 +26,7 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 ## Track A — build · enzoblain, single account
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T2 | Smart account contract: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account` | contracts/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding | ⬜ |
+| T2 | Smart account contract: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account` | soroban/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding | ⬜ |
 | T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/sdk` | sdk/, cli/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet | ⬜ |
 | T4 | **UI** Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3 | `feat/demo` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values | ⬜ |
 | T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/replay` | scripts/ | A clean clone replays every case with a test issuer and says so | ⬜ |
@@ -43,6 +43,8 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 Tasks marked **UI** follow [docs/agents/ui.md](agents/ui.md). Load these skills with the Skill tool before writing code: `vectorlab-ux-skills:defaults`, `vectorlab-ux-skills:anti-slop`, `ui-ux-behaves:ui-ux`, plus the ones listed there for the component. Load `vectorlab-ux-skills:page-patterns` before any new page. Run `vectorlab-ux-skills:ux-audit` before opening the pull request.
 
 ## Parallel-work rules
+- One root folder per component. Smart contracts live in `soroban/`; `contracts/` holds the example data exchanged between components, tested from both sides.
+- The task that creates a component adds its CI job in the same pull request and lists it in the `needs` of the final `ci` job.
 - One task = one Claude Code session, in its own worktree.
 - Two tasks run at the same time only if their files do not overlap.
 - Contract interfaces are fixed by the contract task; changing one afterwards means updating every task that depends on it first.
