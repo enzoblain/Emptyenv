@@ -149,4 +149,5 @@ The passkey belongs to `localhost`. It works from any computer where it is synce
 |---|---|
 | `npm test` | unit tests of every package, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
 | `npm run demo` | the [demo](testnet.md#one-command-demo) on testnet, with throwaway keys and nothing to configure; CI runs its logic on a testnet in memory |
+| `npm run site` | the [demo site](demo-site.md) on this computer, on testnet, with throwaway keys and nothing to configure |
 | `npm run testnet` | the [whole scenario on testnet](testnet.md#sdk-and-command), with throwaway keys; not in CI |

@@ -1,0 +1,37 @@
+[
+  {
+    "step": "pay",
+    "title": "The server pays 1 test USDC",
+    "result": "accepted",
+    "transaction": "1aa37a7a9db3489fe036c3f34e14633f7c33a3da69d27e6d214b1b77fe412861",
+    "at": "2026-12-25T14:41:14Z",
+    "tokens": "test issuer"
+  },
+  {
+    "step": "steal",
+    "title": "A payment without an identity token",
+    "result": "refused, 10 MalformedToken",
+    "because": "The identity token is malformed or lacks a claim.",
+    "transaction": "604dc53988c4fc3762ab27b4fd8ec472fed9c822c0ee20da0e5195160e20e6ba",
+    "at": "2026-12-25T14:41:34Z",
+    "tokens": "test issuer"
+  },
+  {
+    "step": "replay",
+    "title": "The same payment, sent again as it was",
+    "result": "refused, 8 Replayed",
+    "because": "This authorization was already used.",
+    "transaction": "ec83a0db6c4c235ebd96b1a2601209760b6286f07be4d2499eabd412b03afb90",
+    "at": "2026-12-25T14:41:29Z",
+    "tokens": "test issuer"
+  },
+  {
+    "step": "preview",
+    "title": "The same payment, asked by a preview deployment",
+    "result": "refused, 18 WrongEnvironment",
+    "because": "The identity token does not come from a production deployment.",
+    "transaction": "09239c70e9ccd4b7dffc85b35c5337afaf21847ab52187d66b1adf9d803337ed",
+    "at": "2026-12-25T14:41:39Z",
+    "tokens": "test issuer"
+  }
+]

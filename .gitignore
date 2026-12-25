@@ -28,6 +28,7 @@ dist/
 build/
 out/
 .next/
+next-env.d.ts
 .nuxt/
 .svelte-kit/
 .turbo/

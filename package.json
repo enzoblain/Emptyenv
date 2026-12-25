@@ -3,14 +3,16 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
-  "workspaces": ["sdk", "cli", "scripts"],
+  "workspaces": ["sdk", "cli", "scripts", "demo"],
   "scripts": {
     "prepare": "npm run build",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w sdk -w cli",
     "check": "npm run check --workspaces",
     "test": "npm test --workspaces",
     "predemo": "node scripts/demo/install.js",
     "demo": "node scripts/demo/main.ts",
+    "presite": "node scripts/demo/install.js",
+    "site": "node demo/local/main.ts",
     "emptyenv": "node cli/dist/bin.js",
     "testnet": "npm run testnet -w cli"
   },

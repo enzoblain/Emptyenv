@@ -56,6 +56,14 @@ export class FakeTestnet {
   /** Takes each transaction, but never says so. */
   losesAnswers = false;
   sent = 0;
+  /** Issuer that the account says it trusts, instead of the one it checks. */
+  statedIssuer: string | undefined;
+  /** XLM of every ordinary account, in its smallest unit. */
+  xlm = 100_000_000_000n;
+  /** Daily cap, instead of the one that the account was created with. */
+  cap: bigint | undefined;
+  /** The latest ledger. */
+  ledger = 1000;
 
   #accounts = new Set<string>();
   #config: Config | undefined;
@@ -66,12 +74,13 @@ export class FakeTestnet {
   #nonce = 0n;
   #used = new Set<string>();
   #transactions = new Map<string, Record<string, unknown>>();
+  #transfers: { from: string; amount: xdr.ScVal; txHash: string; ledger: number }[] = [];
 
   install(): void {
     const methods: Record<string, (...args: any[]) => unknown> = {
       fundAddress: (address: string) => this.#accounts.add(address),
       getLedgerEntries: (...keys: xdr.LedgerKey[]) => ({
-        latestLedger: 1000,
+        latestLedger: this.ledger,
         entries: keys.flatMap((key) => this.#entry(key)),
       }),
       simulateTransaction: (transaction: Transaction) => this.#simulate(transaction),
@@ -81,6 +90,14 @@ export class FakeTestnet {
         latestLedgerCloseTime: Math.floor(Date.now() / 1000) + 3600,
         oldestLedgerCloseTime: 0,
         ...((!this.lags && this.#transactions.get(id)) || { status: 'NOT_FOUND' }),
+      }),
+      getLatestLedger: () => ({ sequence: this.ledger }),
+      // Transfers of the account only, whatever the filter: nothing else asks.
+      getEvents: ({ startLedger, endLedger = Infinity }: { startLedger: number; endLedger?: number }) => ({
+        latestLedger: this.ledger,
+        events: this.#transfers
+          .filter(({ from, ledger }) => from === this.#account && ledger >= startLedger && ledger < endLedger)
+          .map(({ amount, txHash }) => ({ value: amount, txHash, ledgerClosedAt: '2026-01-01T00:00:00Z' })),
       }),
       getContractWasmByContractId: () => this.uploaded ?? this.wasm,
     };
@@ -96,14 +113,14 @@ export class FakeTestnet {
     if (key.type === 'account') {
       const { accountId } = key.value;
       const address = StrKey.encodeEd25519PublicKey(accountId.value.toBytes());
-      return this.#accounts.has(address) ? [{ val: { type: 'account', value: { seqNum: 1n } } }] : [];
+      return this.#accounts.has(address) ? [{ val: { type: 'account', value: { seqNum: 1n, balance: this.xlm } } }] : [];
     }
     if (key.type === 'contractCode') return this.codeInstalled ? [{}] : [];
     return key.type === 'contractData' && this.#used.has(key.value.key.toXdr('base64')) ? [{}] : [];
   }
 
   #simulate(transaction: Transaction) {
-    const base = { id: '1', latestLedger: 1000, events: [], _parsed: true };
+    const base = { id: '1', latestLedger: this.ledger, events: [], _parsed: true };
     try {
       const { retval, auth = [] } = this.#execute(transaction, false);
       return { ...base, transactionData: new SorobanDataBuilder(), minResourceFee: '100', result: { retval, auth } };
@@ -117,9 +134,21 @@ export class FakeTestnet {
     this.sent += 1;
     const id = Buffer.from(transaction.hash()).toString('hex');
     const envelopeXdr = transaction.toEnvelope();
+    // Nobody trades here: a purchase fails on the ledger.
+    if (transaction.operations[0]?.type !== 'invokeHostFunction') {
+      this.#transactions.set(id, { status: 'FAILED', envelopeXdr });
+      return { status: 'PENDING', hash: id };
+    }
     try {
       const { retval } = this.#execute(transaction, true);
       this.#transactions.set(id, { status: 'SUCCESS', envelopeXdr, returnValue: retval });
+      const [operation] = transaction.operations;
+      if (operation?.type === 'invokeHostFunction' && operation.func.type === 'hostFunctionTypeInvokeContract') {
+        const { functionName, args } = operation.func.value;
+        if (functionName.toString() === 'transfer') {
+          this.#transfers.push({ from: scValToNative(args[0]!), amount: args[2]!, txHash: id, ledger: this.ledger });
+        }
+      }
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       this.#transactions.set(id, { status: 'FAILED', envelopeXdr, diagnosticEventsXdr: this.#events(error) });
@@ -172,7 +201,7 @@ export class FakeTestnet {
             {
               owner: config.owner,
               token: new Address(config.token),
-              daily_cap: config.cap,
+              daily_cap: this.cap ?? config.cap,
               paused: this.#paused,
               spent_today: this.#spent,
             },
@@ -180,13 +209,15 @@ export class FakeTestnet {
           ),
         };
       case 'identity':
-        return { retval: nativeToScVal([config.verifier.issuer, config.verifier.project_id]) };
+        return { retval: nativeToScVal([this.statedIssuer ?? config.verifier.issuer, config.verifier.project_id]) };
       case 'is_recipient':
         return { retval: xdr.ScVal.scvBool(config.recipients.includes(values[0])) };
       case 'signing_key': {
         const key = config.verifier.keys.find(({ kid }) => kid === values[0]);
         return { retval: nativeToScVal({ modulus: key?.modulus }, { type: { modulus: symbol(null) } }) };
       }
+      case 'symbol':
+        return { retval: xdr.ScVal.scvString('native') };
       case 'balance':
         return { retval: nativeToScVal(this.#balances.get(values[0]) ?? 0n, { type: 'i128' }) };
     }
@@ -247,7 +278,7 @@ export class FakeTestnet {
     this.#refuse(1, this.#paused);
     this.#refuse(3, name !== 'transfer');
     this.#refuse(6, !config.recipients.includes(to));
-    this.#refuse(7, this.#spent + amount > config.cap);
+    this.#refuse(7, this.#spent + amount > (this.cap ?? config.cap));
     this.#checkToken(Buffer.from(proof).toString(), Buffer.from(wanted).toString('hex'), config);
     this.#refuse(8, this.#used.has(nonceKey));
     return [nonceKey, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Used'), xdr.ScVal.scvBytes(wanted)]).toXdr('base64')];

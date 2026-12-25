@@ -102,6 +102,43 @@ Refused in simulation, not sent:
 
 `Error(Auth, InvalidAction)` is a generic code of the network, for any proof that cannot be read or verified. The accepted approval is what shows that the signature made the difference.
 
+## Demo site
+
+Run on 2026-12-25 with `npm run site`: the [demo site](demo-site.md) on a computer, paying Circle's test USDC. **Tokens come from the local test issuer**, not from Vercel. The page shows these four transactions, from [`demo/recorded.json`](../demo/recorded.json).
+
+- Account: [`CCNF2UM7ZD63IYMVJTMITA7K252LQ6FJCPQYVVXBFVW6XFDYTOR5CF6S`](https://stellar.expert/explorer/testnet/contract/CCNF2UM7ZD63IYMVJTMITA7K252LQ6FJCPQYVVXBFVW6XFDYTOR5CF6S)
+
+| What | Result | Ledger, time (UTC) |
+|---|---|---|
+| Step 1: the server pays 1 test USDC | [paid](https://stellar.expert/explorer/testnet/tx/1aa37a7a9db3489fe036c3f34e14633f7c33a3da69d27e6d214b1b77fe412861) | 6437203, 14:41:14 |
+| Step 2: payment without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/604dc53988c4fc3762ab27b4fd8ec472fed9c822c0ee20da0e5195160e20e6ba) | 6437207, 14:41:34 |
+| Step 3: the payment of step 1, sent again as it was | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/ec83a0db6c4c235ebd96b1a2601209760b6286f07be4d2499eabd412b03afb90) | 6437206, 14:41:29 |
+| Step 4: the same payment, asked by a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/09239c70e9ccd4b7dffc85b35c5337afaf21847ab52187d66b1adf9d803337ed) | 6437208, 14:41:39 |
+
+Refused in simulation during the same run, not sent:
+
+| Call | Reason |
+|---|---|
+| Payment to the thief, and thief added to the recipients, both signed with the fee key | `Error(Auth, InvalidAction)` |
+| With a stolen function token: payment to the thief | 6 `UnknownRecipient` |
+| With a stolen function token: more than the daily cap | 7 `OverCap` |
+| The old token on a new payment | 16 `WrongAudience` |
+
+With the daily cap full, the same day, on [another account](https://stellar.expert/explorer/testnet/contract/CD5XUJBRSH3H5DUIDVNDW645I64UUZ2CHE3X6I5XSECJDKNLSA33BASK) with a cap of 10.5. Eleven payments of 1 were authorized first, then sent together: the contract accepted ten and refused one for the cap (7 `OverCap`, in simulation). [Enough stayed under the cap](demo-site.md#the-daily-cap) for the attacks:
+
+| What | Result | Ledger, time (UTC) |
+|---|---|---|
+| Step 2: payment without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/ec782c8233c63302e6d11ce867ea1e2a41bc1c97ab0d2c183b575e006a517382) | 6437665, 15:19:44 |
+| Step 3: the latest payment, sent again as it was | [refused, 7 `OverCap`](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a): a full payment no longer fits | 6437666, 15:19:49 |
+| Step 4: a payment asked by a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/479e69f318a773924f802ab6f41952256e0adeed366edfe889bf932bbaf98c16) | 6437667, 15:19:54 |
+
+Two paths of the site that need time or Vercel were run on testnet by hand, the same day:
+
+| What | Result |
+|---|---|
+| A payment sent again after its token expired | [refused, 19 `Expired`](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
+| The path of a real preview deployment, with the test issuer in place of Vercel's token endpoint | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/25758adb62ab892b6a53e68530d69d253e0efb90c66e4e08720d0f12c069840e) |
+
 ## Contract code
 
 Accounts are created from code already installed on testnet, so nobody needs Rust. To check it:
