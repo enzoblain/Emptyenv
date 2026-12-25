@@ -1,0 +1,17 @@
+{
+  "name": "emptyenv-scripts",
+  "version": "0.1.0",
+  "description": "One-command demo of Emptyenv on Stellar testnet",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "emptyenv": "0.1.0"
+  }
+}
