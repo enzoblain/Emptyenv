@@ -16,6 +16,8 @@ Repository: https://github.com/enzoblain/Emptyenv
 
 An app that pays from its server usually keeps the account's secret key in an environment variable. Whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
 
+In a random sample of 1,500 public Stellar repositories, 133 ask for such a key in an environment variable; few of those checked by hand are clearly a server that pays, and none showed real money. Method and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
+
 ### Solution
 
 The money sits in a smart account, a Soroban contract. For each payment the server asks Vercel for an identity token whose audience is the hash of that exact call. The contract verifies the RSA signature, the project, the `production` environment and the hash, then applies its rules: daily cap, allowed recipients, a pause that the owner controls with a passkey.

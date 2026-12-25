@@ -47,6 +47,8 @@ Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger an
 
 An app that pays from its server usually keeps the account's secret key in an environment variable. Whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
 
+In a random sample of 1,500 public Stellar repositories, 133 ask for such a key in an environment variable; few of those checked by hand are clearly a server that pays, and none showed real money ([method and limits](docs/problem.md)).
+
 ## How it works
 
 The money sits in a smart account, a Soroban contract. For each payment the server hashes the exact call and asks Vercel for an identity token whose audience is that hash. The contract verifies the token's RSA signature, issuer, project, `production` environment and hash, then applies its rules: daily cap, allowed recipients, not paused.
@@ -132,7 +134,7 @@ sdk/        vercelSigner and payments (TypeScript)
 cli/        account creation and owner command (TypeScript)
 contracts/  built contract, and example data shared with its clients
 demo/       demo site (Next.js)
-scripts/    one-command demo and one-command deployment (TypeScript)
+scripts/    one-command demo, one-command deployment and problem count (TypeScript)
 spike/      Vercel function that measures OIDC tokens
 docs/       contract interface, architecture, testnet evidence, roadmap
 ```
