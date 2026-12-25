@@ -1,6 +1,6 @@
 # Account contract interface
 
-What a client needs to pay from an Emptyenv account and to manage it. Source: [`soroban/`](../soroban/src/lib.rs). Reasons and limits: [architecture](architecture.md). Real transactions: [testnet](testnet.md).
+What a client needs to pay from an Emptyenv account and to manage it. Source: [`soroban/`](../soroban/src/lib.rs). Reasons and limits: [architecture](architecture.md). Real transactions: [testnet](testnet.md). TypeScript client that does all of this: [SDK](sdk.md).
 
 "No key" means no key to the money. The server keeps a small fee key that submits transactions and pays their fees; the contract gives it no right.
 
@@ -30,7 +30,7 @@ The standard Soroban value, `sha256` of the XDR of `HashIdPreimage::SorobanAutho
 | `signatureExpirationLedger` | the entry's expiration ledger |
 | `invocation` | the entry's `rootInvocation` |
 
-If the entry uses the newer `SorobanCredentials::AddressV2`, the payload is that of `SorobanAuthorizationWithAddress`. The contract uses whatever payload the host gives it; only `Address` credentials were tested.
+If the entry uses the newer `SorobanCredentials::AddressV2`, the payload is that of `SorobanAuthorizationWithAddress`. The contract uses whatever payload the host gives it; both kinds were [tested on testnet](testnet.md#sdk-and-command).
 
 ### Call hash
 

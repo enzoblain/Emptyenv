@@ -26,6 +26,41 @@ A refusal normally stops at the simulation and sends nothing. The three above we
 
 Refused in simulation, not sent: another project (17), over the cap (7), unknown recipient (6), payment while paused (1), and a server token trying to resume a paused account (1).
 
+## SDK and command
+
+Run on 2026-12-25 with `npm run testnet`: the [SDK](sdk.md) and the account command, on the code above. **Tokens come from the local test issuer**, not from Vercel. Keys were thrown away.
+
+- Account owned by the software test owner: [`CAZQPJJJFNGHP3UGLVFSOK2QG5MXC7FGNYCMOJBFIC55SITKEK6HW7RY`](https://stellar.expert/explorer/testnet/contract/CAZQPJJJFNGHP3UGLVFSOK2QG5MXC7FGNYCMOJBFIC55SITKEK6HW7RY)
+- Account owned by a passkey, created on the command's page in Chrome with a virtual device: [`CAUX3UTKBGB2SF3EXHGA7YV7EQTLNH4H6W5AK2TCZZMWXSNJG257THPU`](https://stellar.expert/explorer/testnet/contract/CAUX3UTKBGB2SF3EXHGA7YV7EQTLNH4H6W5AK2TCZZMWXSNJG257THPU)
+
+| What | Result |
+|---|---|
+| `create`, software owner | [deployed](https://stellar.expert/explorer/testnet/tx/02cad602f7cc91c34f35b4b786e29b496d8d99ad8ac1bd8f5ab13b3b3318f891) |
+| `fund` | [10 XLM](https://stellar.expert/explorer/testnet/tx/e90eee46fe470e088a7616e3f0c45b215a9e9d0f945d3cbd22f5cba06b614549) |
+| [Sample function](../sdk/examples/payout.ts) with `vercelSigner` pays 1 XLM | [paid](https://stellar.expert/explorer/testnet/tx/7378d6045725c6ade3c32e23111eae3dd21dea66a884cdc00df92ea27b0cdd5d) |
+| `pause` | [succeeded](https://stellar.expert/explorer/testnet/tx/b0292ad9688ba4788121c680c4762bdf35187dd35752cab5fb3bb1134eb20828) |
+| `resume` | [succeeded](https://stellar.expert/explorer/testnet/tx/a6d41369d28927c1d889580bbf2e980cd0bd11404aa101a8931f4efca9adcfe5) |
+| Second payment, saved before sending | [paid](https://stellar.expert/explorer/testnet/tx/d43319caab39484f944634c970423d659b405abeee0a334e6f9d08c2f2648745) |
+| The saved payment submitted again | recognized as made, nothing sent, recipient's balance unchanged |
+| Same `pay` call with a plain `Keypair` | [paid](https://stellar.expert/explorer/testnet/tx/928c25e5a0f3c5a5c35b919e2520ad029d80f53655089c6f2b2cea98c1c0a2c5) |
+| `withdraw` 1 XLM | [succeeded](https://stellar.expert/explorer/testnet/tx/8d1df38403bb9cbc1035dcb80945d72474c3487811f60e388d062c08c0554484) |
+| `create`, passkey owner | [deployed](https://stellar.expert/explorer/testnet/tx/1a4a19a11908e65c7c78c659549e6fedb933d7df73ec7b5a1c792ca809f57b03) |
+| `pause` and `resume` with the passkey | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
+
+The sample function reported these refusals, found by the simulation and not sent:
+
+| Payment | Reason reported |
+|---|---|
+| Token from a preview deployment | `The identity token does not come from a production deployment. (18 WrongEnvironment)` |
+| Token for another call | `The identity token was issued for another call. (16 WrongAudience)` |
+| Token of another project | `The identity token belongs to another project. (17 WrongProject)` |
+| 5 XLM, with 1 of 5 already paid today | `The amount is more than what is left of the daily cap. (7 OverCap)` |
+| Recipient not allowed | `The recipient is not on the account's allow list. (6 UnknownRecipient)` |
+| While paused | `The owner paused this account. (1 Paused)` |
+
+- These authorizations use `AddressV2` credentials, which stellar-sdk 17 asks for by default. The first run above used `Address`.
+- `create --team` was also run once with the keys Vercel publishes: [deployed](https://stellar.expert/explorer/testnet/tx/9792c24706e664ef23d8cf01deb0fa5f8fd561c88eae2f227ee90d21b0bb003d). That account names a made-up project and never received a token or money.
+
 ## Cost
 
 | | Payment, 1121-byte token | Payment, 4046-byte token | Owner action | Limit per transaction |

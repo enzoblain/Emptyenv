@@ -19,6 +19,15 @@ The money sits in a smart account. For each payment the server asks Vercel for a
 
 The server still holds a small fee key that pays network fees. It has no right over the money.
 
+In the code, one line changes:
+
+```ts
+// Before: const payer = Keypair.fromSecret(process.env.PAYER_SECRET_KEY!);
+const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
+```
+
+Payments, retries, errors and the account command: [docs/sdk.md](docs/sdk.md).
+
 ## How it works
 
 ```mermaid
@@ -32,7 +41,7 @@ flowchart LR
 
 The account contract recomputes the hash, then checks its rules and the token. Details, traps and limits: [docs/architecture.md](docs/architecture.md).
 
-**Status:** the contract works on testnet with tokens from a local **test issuer**, not yet with Vercel's. The SDK and the demo site are not built yet.
+**Status:** the contract, the SDK and the account command work on testnet with tokens from a local **test issuer**, not yet with Vercel's. The demo site is not built yet.
 
 ## Built with Stellar
 
@@ -40,16 +49,39 @@ The account contract recomputes the hash, then checks its rules and the token. D
 - **RSA in a contract**: the host has no RSA function, so the contract verifies the RS256 signature itself, for about 23 M instructions per payment. [`soroban/src/verifier/`](soroban/src/verifier/)
 - **`secp256r1` host function**: the owner acts with a passkey. [`soroban/src/owner.rs`](soroban/src/owner.rs)
 
+- **stellar-sdk authorization entries**: `vercelSigner` is a `SigningCallback`, used where a `Keypair` would sign. [`sdk/src/signer.ts`](sdk/src/signer.ts)
+- **Soroban RPC**: every payment is simulated with its signed entry, and its nonce is read back so that a retry never pays twice. [`sdk/src/authorized-call.ts`](sdk/src/authorized-call.ts)
+
 Contract, transactions and measured costs: [docs/testnet.md](docs/testnet.md).
 
 ## Getting started
 
-Only the contract can be run for now.
-
 ### Prerequisites
 
-- Rust 1.97.1 with the `wasm32v1-none` target
+- Node 24
+- For the contract only: Rust 1.97.1 with the `wasm32v1-none` target
 - [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.0, only to build the contract
+
+### Pay on testnet
+
+```bash
+npm ci
+npm run testnet
+```
+
+The second command creates an account with throwaway keys, pays from a sample function, shows six refusals, then pauses, resumes and withdraws. It prints a link for each transaction. Tokens come from the local test issuer, because only a Vercel deployment gets real ones.
+
+### Create your own account
+
+```bash
+npm run emptyenv -- --help
+```
+
+### Run the tests
+
+```bash
+npm test
+```
 
 ### Test and build the contract
 
@@ -63,6 +95,8 @@ stellar contract build
 
 ```
 soroban/    smart account contract (Rust)
+sdk/        vercelSigner and payments (TypeScript)
+cli/        account creation and owner command (TypeScript)
 contracts/  example data shared by the contract and its clients
 docs/       contract interface, architecture, testnet evidence, roadmap
 demo/       demo site (not built yet)

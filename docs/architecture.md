@@ -1,6 +1,6 @@
 # Architecture
 
-The account contract is built and tested. The SDK, the account creation command and the demo site are not yet: see the [roadmap](roadmap.md).
+The account contract, the [SDK and the account command](sdk.md) are built and tested. The demo site is not yet: see the [roadmap](roadmap.md).
 
 ```mermaid
 sequenceDiagram
@@ -42,6 +42,18 @@ Until roadmap task T1b, the issuer is a **local test issuer**. The contract has 
 
 Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, their tests, the constructor's `verifier` argument, and errors 10 to 21.
 
+## Modules of the clients
+
+| File | Role |
+|---|---|
+| [`sdk/src/signer.ts`](../sdk/src/signer.ts) | `vercelSigner`, used where stellar-sdk takes a `Keypair` |
+| [`sdk/src/call-hash.ts`](../sdk/src/call-hash.ts) | call hash, checked against [`contracts/call-hash.json`](../contracts/call-hash.json) |
+| [`sdk/src/proof.ts`](../sdk/src/proof.ts), [`token-source.ts`](../sdk/src/token-source.ts) | the only two files that know the proof is a Vercel token |
+| [`sdk/src/authorized-call.ts`](../sdk/src/authorized-call.ts) | one authorization: second simulation, sending, retries, what was used |
+| [`sdk/src/testing.ts`](../sdk/src/testing.ts) | local test issuer, a separate entry point |
+| [`cli/src/account.ts`](../cli/src/account.ts) | deployment, checks and owner actions |
+| [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
+
 ## Traps and answers
 
 | Trap | Answer |
@@ -49,6 +61,10 @@ Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, 
 | Another call hides behind the checked one | An authorization must hold exactly one call. The host lists sub-invocations too, so they are refused. |
 | Several payments in one transaction | Each needs its own token, and they share the cap. |
 | Token reused for another payment | The contract computes the hash from the call the host shows it. |
+| Payment sent twice after a lost answer | The SDK retries with the same authorization, and reads on the ledger whether it was used. |
+| RPC server that swaps the recipient or the amount | The SDK signs only the call it built itself, and the owner's page describes that same call. |
+| Record of a used authorization dropped by the ledger | The SDK then answers "unknown, check the history", never "not paid". |
+| Token in a log or an error | The SDK keeps only error codes: diagnostic events, network errors and the token endpoint's errors can hold a token. |
 | Replay | The host's nonce is part of the hash and is consumed once. The contract also remembers each used hash until its token expires, counted at one ledger per second so that the record always outlives the token. |
 | Same passkey for two accounts | The hash includes the account and the network. |
 | Zero, negative or huge amounts | Refused before the cap is counted, with checked arithmetic. |
