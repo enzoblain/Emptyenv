@@ -33,6 +33,7 @@ An authorization works once. `pay` retries temporary failures by itself, always 
 |---|---|---|
 | `new` | no usable authorization is left | a new `pay` is safe |
 | `same` | the authorization may still be used, even by someone who saw it | `error.call.submit()`, or `error.call.settle()`, which waits until the payment was made or never will be |
+| `check` | too late to know: the ledger may have dropped its record | look for the transfer in the account's history before you pay again |
 
 A function can also be stopped after it sent the payment. To survive that, save the authorization first:
 
@@ -45,9 +46,15 @@ await call.submit();
 await AuthorizedCall.restore(saved, { feeKey }).submit(); // pays only if it was not paid
 ```
 
-Restore it before its token expires; the account forgets used authorizations after that.
+- **Restore it before its token expires.** The ledger may forget used authorizations after that, so an answer is then `check`, never "not paid".
+- **Save it again after an error** to keep the hashes of the transactions already sent: they help to find the payment later.
+- Text that is not a saved call, or whose call was changed, is refused with `check`.
+
+Before reporting a refusal or a failure, the SDK reads again whether the payment was made after all.
 
 `call.simulate()` asks the network whether the call would pass, and sends nothing.
+
+**The RPC server is not trusted with the payment.** The SDK builds the call from your arguments and signs only if the server asks for exactly that call, with nothing nested. It checks again before each attempt. Requests time out after 10 seconds.
 
 Several functions can share one fee key: a transaction that loses the race for its sequence number is built again with the same authorization.
 
@@ -70,7 +77,7 @@ A refusal is normally found by the simulation: nothing is sent, and `hash` is un
 | Piece | File | To change it |
 |---|---|---|
 | Token source | [`token-source.ts`](../sdk/src/token-source.ts) | implement `TokenSource`, one function from an audience to a token |
-| Proof | [`proof.ts`](../sdk/src/proof.ts) | implement `Prover`, one function from a call hash to the entry's `signature`, and use it in `vercelSigner` |
+| Proof | [`proof.ts`](../sdk/src/proof.ts) | implement `Prover`, one function from a call hash, and the call it covers, to the entry's `signature`, and use it in `vercelSigner` |
 
 Switching to a signature by Vercel KMS means another `Prover`. The call hash, retries and errors stay as they are.
 
@@ -111,11 +118,16 @@ npm run emptyenv -- create --project prj_... --team my-team --cap 5 --recipient 
 - **When Vercel publishes a new key,** run `add-keys`. The account trusts it after the delay chosen at creation, 24 hours by default.
 - **Testnet only.** Other networks are refused.
 
+- **A published key the contract cannot use** is skipped and named. The command fails only if none is left.
+- **After a network failure, run the command again.** `fund` writes its transaction to `.emptyenv/pending-transfer.json` before sending it, and looks for it first next time: the same money is not sent twice. An owner action waits until its approval is used or expired, about five minutes at most.
+
 ### Keys
 
 Keys are read from the environment and are never options. The command does not read `.env`. Missing testnet keys are generated in `.emptyenv/secrets.env`, readable by you alone and ignored by git; later commands load them.
 
 ### The owner
+
+The page describes the exact call that the passkey signs, read from that call and not from the command's options. Amounts are also shown in the token's smallest unit. A call the command does not know is refused.
 
 The passkey belongs to `localhost`. It works from any computer where it is synced, with this command. Other pages served on `localhost` can ask to use it, but never without your approval: only approve on the page this command opened.
 
