@@ -396,5 +396,5 @@ test('the installed command runs without import.meta.main', async () => {
   const code = readFileSync(source, 'utf8').replaceAll(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /import\.meta\.main/);
   const { stdout } = await promisify(execFile)(process.execPath, [source.pathname, '--help']);
-  assert.match(stdout, /emptyenv create/);
+  assert.match(stdout, /npm run emptyenv -- create/);
 });

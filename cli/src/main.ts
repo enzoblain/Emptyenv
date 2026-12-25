@@ -21,10 +21,13 @@ import { type Owner, TestOwner } from './owner.ts';
 import { PasskeyOwner, PasskeyPage } from './passkey.ts';
 import { feeKey, Store } from './store.ts';
 
+/** How this command is started from a clone: the package is not published. */
+const COMMAND = 'npm run emptyenv --';
+
 const HELP = `Creates and manages Emptyenv accounts. Testnet only.
 
-  emptyenv create --project <prj_...> --team <slug> --cap <amount> --recipient <address>
-  emptyenv <command> [--account <C...>]
+  ${COMMAND} create --project <prj_...> --team <slug> --cap <amount> --recipient <address>
+  ${COMMAND} <command> [--account <C...>]
 
 Create
   --project <id>        Vercel project ID (Settings, General)
@@ -77,13 +80,13 @@ function parse(args: string[]) {
   try {
     return parseArgs({ args, options, allowPositionals: true });
   } catch (error) {
-    throw new CliError(`${(error as Error).message}\nRun emptyenv --help for the options.`);
+    throw new CliError(`${(error as Error).message}\nRun ${COMMAND} --help for the options.`);
   }
 }
 
 function required(values: Values, name: 'amount' | 'cap' | 'kid' | 'project' | 'to'): string {
   const value = values[name];
-  if (!value) throw new CliError(`Add --${name}. Run emptyenv --help for the options.`);
+  if (!value) throw new CliError(`Add --${name}. Run ${COMMAND} --help for the options.`);
   return value;
 }
 
@@ -107,7 +110,7 @@ export async function run(
     console.log(HELP);
     return undefined;
   }
-  if (extra.length > 0) throw new CliError(`Unexpected "${extra[0]}". Run emptyenv --help for the options.`);
+  if (extra.length > 0) throw new CliError(`Unexpected "${extra[0]}". Run ${COMMAND} --help for the options.`);
   store.load();
   let outcome = 'The command failed';
   try {
@@ -175,14 +178,14 @@ async function create(values: Values, store: Store, page: PasskeyPage): Promise<
   }
   console.log('Owner:       checked, the account accepts it');
   console.log(`\nSet EMPTYENV_ACCOUNT_ID=${account} in the application, then add money:`);
-  console.log(`  emptyenv fund --account ${account} --amount 10`);
+  console.log(`  ${COMMAND} fund --account ${account} --amount 10`);
   return account;
 }
 
 async function manage(command: string, values: Values, store: Store, page: PasskeyPage): Promise<string> {
   const known = ['status', 'fund', 'pause', 'resume', 'set-cap', 'allow', 'disallow', 'add-keys', 'remove-key', 'withdraw'];
   if (!known.includes(command)) {
-    throw new CliError(`Unknown command "${command}". Run emptyenv --help for the list.`);
+    throw new CliError(`Unknown command "${command}". Run ${COMMAND} --help for the list.`);
   }
   const account = values.account ?? process.env.EMPTYENV_ACCOUNT_ID ?? '';
   if (!StrKey.isValidContract(account)) {

@@ -53,6 +53,9 @@ Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, 
 | [`sdk/src/testing.ts`](../sdk/src/testing.ts) | local test issuer, a separate entry point |
 | [`cli/src/account.ts`](../cli/src/account.ts) | deployment, checks and owner actions |
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
+| [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo: every case, in order |
+| [`scripts/demo/ledger.ts`](../scripts/demo/ledger.ts) | sends refused calls on purpose, which the SDK never does |
+| [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | forged and malformed proofs |
 
 ## Traps and answers
 
@@ -75,7 +78,7 @@ Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, 
 | Key replaced without waiting | A registered `kid` is never overwritten; adding it again after removal restarts the delay. |
 | Storage expires | A payment renews the instance, recipient and key it uses for 90 days. An expired one is archived, never forgotten: the next transaction restores it, with its values. |
 
-The contract does not renew its own code: that costs tens of XLM and would fall on one payment. Anyone can do it with `stellar contract extend`; archived code is restored by the next transaction, whose sender pays for it.
+The contract does not renew its own code: that costs tens of XLM and would fall on one payment. Anyone can do it with [`stellar contract extend`](testnet.md#keep-it-alive); archived code is restored by the next transaction, whose sender pays for it.
 
 ## Limits
 

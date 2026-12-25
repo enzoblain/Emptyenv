@@ -79,6 +79,8 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
+With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it.
+
 ## Where the proof comes from
 
 | Piece | File | To change it |
@@ -145,5 +147,6 @@ The passkey belongs to `localhost`. It works from any computer where it is synce
 
 | Command | What it runs |
 |---|---|
-| `npm test` | unit tests of both packages, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
+| `npm test` | unit tests of every package, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
+| `npm run demo` | the [demo](testnet.md#one-command-demo) on testnet, with throwaway keys and nothing to configure; CI runs its logic on a testnet in memory |
 | `npm run testnet` | the [whole scenario on testnet](testnet.md#sdk-and-command), with throwaway keys; not in CI |
