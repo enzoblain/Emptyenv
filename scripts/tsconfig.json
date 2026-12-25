@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["demo", "deploy", "test"]
+  "include": ["count", "demo", "deploy", "test"]
 }
