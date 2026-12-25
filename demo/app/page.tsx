@@ -50,7 +50,7 @@ export default async function Page() {
           <h2 id="limits">What this does not protect</h2>
           <ul className="plain">
             <li>Malicious code in the server can still pay, but only approved addresses and only up to the daily cap.</li>
-            <li>The fee key can be drained of its own XLM. Payments then stop until someone refills it.</li>
+            <li>A stolen fee key can spend its own XLM. Payments then stop until the server gets a new one.</li>
             <li>The contract has not been audited. It runs on testnet, with money that has no value.</li>
           </ul>
           <p>

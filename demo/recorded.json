@@ -27,7 +27,7 @@
   },
   {
     "step": "preview",
-    "title": "The same payment, asked by a preview deployment",
+    "title": "The same payment, with a preview's token",
     "result": "refused, 18 WrongEnvironment",
     "because": "The identity token does not come from a production deployment.",
     "transaction": "09239c70e9ccd4b7dffc85b35c5337afaf21847ab52187d66b1adf9d803337ed",

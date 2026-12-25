@@ -65,7 +65,7 @@ try {
   step('The sample function pays 1 XLM', link(first.hash));
   assert.equal(await balance(), start + XLM);
 
-  await refusal('Token from a preview deployment', payout(order, issuer.tokenSource({ environment: 'preview' })), 18);
+  await refusal("A preview's token", payout(order, issuer.tokenSource({ environment: 'preview' })), 18);
   await refusal('Token for another call', payout(order, issuer.tokenSource({ aud: '00'.repeat(32) })), 16);
   await refusal('Token of another project', payout(order, issuer.tokenSource({ project_id: 'prj_other' })), 17);
   await refusal('More than the daily cap', payout({ ...order, amount: 5n * XLM }, issuer.tokenSource()), 7);

@@ -103,7 +103,8 @@ async function preview(): Promise<AttackResult> {
   }
   const where = await readySite({ paying: false });
   const { account } = where;
-  const title = 'A small payment to the approved wallet, asked by a preview deployment';
+  // Only a preview deployment can speak of itself: elsewhere the test issuer writes the word.
+  const title = `A small payment to the approved wallet, ${place === 'test' ? "with a preview's token" : 'asked by a preview deployment'}`;
   if (place === 'preview') {
     const from = vercelSigner({ account, tokenSource: tokens() });
     return { checks: [check(title, refusal(18), await sendFromPreview(where, from))] };
@@ -111,7 +112,7 @@ async function preview(): Promise<AttackResult> {
   const production = vercelSigner({ account, tokenSource: tokens() });
   const checks = [
     await refusedOnLedger(where, title, refusal(18), production, vercelSigner({ account, tokenSource: tokens({ environment: 'preview' }) })),
-    await simulated(where, 'The same payment, asked by the production deployment', 'accepted', production, where.token, 'transfer', transferArgs(where, where.recipient, ATTACK_AMOUNT)),
+    await simulated(where, 'The same payment, with a production token', 'accepted', production, where.token, 'transfer', transferArgs(where, where.recipient, ATTACK_AMOUNT)),
   ];
   return { checks };
 }

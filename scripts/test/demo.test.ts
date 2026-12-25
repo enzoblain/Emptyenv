@@ -93,9 +93,9 @@ test('an account that accepts preview tokens fails the demo, on the ledger too',
   testnet.forgets.add(18);
   assert.equal(await play(), false);
   assert.deepEqual(failures(), [
-    'With the token of a preview deployment',
+    "With a preview's token",
     // Its authorization was used up by the preview.
-    'The very same call, with the token of the production deployment',
+    'The very same call, with a production token',
   ]);
 });
 

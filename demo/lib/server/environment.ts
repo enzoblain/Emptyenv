@@ -7,7 +7,7 @@ const OWN: Record<string, { shown: 'value' | 'never'; empty: string; can: string
   FEE_PAYER_SECRET_KEY: {
     shown: 'never',
     empty: '(empty)',
-    can: "Pay network fees and spend this key's own XLM, down to nothing. Payments then stop until someone refills it.",
+    can: "Pay network fees and spend this key's own XLM, down to nothing. Payments then stop until the server gets a new fee key.",
     cannot: "Move the account's money or change its rules.",
   },
   EMPTYENV_ACCOUNT_ID: {
