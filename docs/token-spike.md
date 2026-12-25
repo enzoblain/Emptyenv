@@ -35,7 +35,7 @@ Neither the documentation nor the source settles it.
 
 ## Get the live result
 
-`spike/` is one Vercel function without dependencies. It exchanges its own token for A, for B, and then the A token for B. Its report holds lengths, claim names, durations, statuses and yes/no answers. Before replying it searches the report for any 16-character piece of every token it saw, and fails instead of answering if it finds one. It logs nothing. An access key stops strangers from spending the exchange quota.
+`spike/` is one Vercel function without dependencies. It exchanges its own token for A and for B, then tries to turn the A token into one for B by three paths: directly, through a token requested without an audience, and through one for the platform's default audience. Its report holds lengths, claim names, durations, statuses and yes/no answers. Before replying it searches the report for any 16-character piece of every token it saw, and fails instead of answering if it finds one. It logs nothing. An access key stops strangers from spending the exchange quota.
 
 You need a free Vercel account and Node 24. Run these from the repository root, in one terminal.
 
@@ -66,7 +66,7 @@ You need a free Vercel account and Node 24. Run these from the repository root, 
    npx vercel@latest deploy --prod
    ```
 
-4. Read the report, with the production domain that the previous command printed (`https://<project>.vercel.app`, not the long deployment URL).
+4. Read the report, which can take from a few seconds to about three minutes, with the production domain that the previous command printed (`https://<project>.vercel.app`, not the long deployment URL).
 
    ```bash
    curl -s -H "Authorization: Bearer $SPIKE_ACCESS_KEY" https://<project>.vercel.app/api/token-spike
@@ -88,9 +88,12 @@ If the reply is `no OIDC token`, check the OIDC setting in the project's *Settin
 | `platformToA.lengthBytes`, `segmentLengthsBytes` | (b) size of the token the contract would receive |
 | `platformToA.lifetimeSeconds`, `sameExpiryAsSource` | (c) lifetime, and whether it is inherited from the function's token |
 | `reexchange` | (d) `yes`, `no` or `inconclusive` |
-| `aToB.actorAudience` | if (d) is `yes`: whether the token still shows that it came from another exchanged token |
+| `reexchangePaths` | (d) `accepted`, `refused` or `inconclusive` for each path, with every step |
+| `actorAudience`, `nestedActor` in the last step of an accepted path | if (d) is `yes`: whether the token still shows that it came from another exchanged token |
 
-`no` requires that the A token was refused with a client error while the function's own token was accepted for the same B. Rate limits, server errors and unexpected answers give `inconclusive`: run it again, and never read it as `no`.
+- **`yes`**: at least one path ended with a valid token for B.
+- **`no`**: all three paths were refused with a client error, each refused again after five seconds (a token can be refused only for being too fresh), while the function's own token was accepted for the same B. It covers these three paths, not every request imaginable.
+- **`inconclusive`**: anything else, such as a rate limit, a server or network error, or an unexpected answer on a single path. Run it again, and never read it as `no`.
 
 ## Choice and switch rule
 
@@ -106,7 +109,7 @@ KMS avoids the problem because the ledger then shows a signature over one call, 
 - The project and environment are checked by a [KMS project grant](https://vercel.com/docs/kms/concepts/project-grants), no longer by the contract. The chain only proves that the KMS key signed.
 - The documentation lists the `ES*` family without naming curves; `ES256` means P-256 in [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-3.4). Signing with it is untested.
 
-If re-exchange works but `aToB.actorAudience` is `source`, the contract could instead accept only tokens whose `act.aud` is the platform's default audience. This is an untested idea that relies on one changelog entry, not a replacement for the rule above.
+If re-exchange works but no accepted path ends with `actorAudience: platform`, the contract could instead accept only tokens whose `act.aud` is the platform's default audience. A path through the default audience may defeat this. It is an untested idea that relies on one changelog entry, and not a replacement for the rule above.
 
 ## What this requires of T2
 
