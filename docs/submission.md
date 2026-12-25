@@ -26,6 +26,8 @@ In code that already calls `pay` with a separate fee key, one line changes: the 
 
 ### Demo
 
+[Recorded run of the local site](https://github.com/enzoblain/Emptyenv/blob/main/docs/images/demo-site.webp) (animated screens with captions, 56 seconds, waits shortened): a payment, then the refusals. It is not a run on Vercel: a local test issuer plays it.
+
 With Node 24 or later, no key or account needed:
 
 ```bash

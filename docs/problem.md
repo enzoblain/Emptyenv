@@ -79,7 +79,7 @@ Most frequent names: `STELLAR_SECRET_KEY` (26 repositories), `ADMIN_SECRET_KEY` 
 
 ## Reading of 50 matches
 
-An AI coding agent, the one that wrote the script, read 50 matches drawn at random from run 2, from a few masked lines around each variable and the introduction of the README, not from the code. **No person checked its judgement.** Run 3 keeps no list either, so this cannot be verified for run 3. Run 3 gives the same totals as run 2, which makes the same 50 likely, not certain.
+An AI coding agent, the one that wrote the script, read 50 matches drawn at random from run 2, from a few masked lines around each variable and the introduction of the README, not from the code. **No person checked its judgement.** Run 2 kept no list of its matches, and neither did run 3, so it cannot be verified that these 50 are matches of run 3. Run 3 gives the same totals as run 2, which makes the same 50 likely, not certain.
 
 | What the key is for, as the agent judged it | Matches |
 |---|---|
@@ -96,7 +96,7 @@ An AI coding agent, the one that wrote the script, read 50 matches drawn at rand
 ## Limits
 
 - **One reader, an AI, short excerpts, no human check.** It also wrote the script it was judging.
-- **"stellar" is not only the Stellar network.** The search also returns astronomy projects, games, names such as `stellar-burgers` and others. A separate AI reviewer's rough sort of 207 search results found about 53 clearly something else and 51 clearly the Stellar network, and could not tell for the rest. So the 8.9% is a share of search results, not of Stellar projects, and what it would be among Stellar projects alone was not measured.
+- **"stellar" is not only the Stellar network.** The search also returns astronomy projects, games, names such as `stellar-burgers` and others. A separate AI reviewer sorted by keywords the 207 results of the `stellar` query alone, over three days that it picked: about 53 were clearly something else, 51 clearly the Stellar network, and it could not tell for the rest. That gives an order of magnitude: it is not a random sample and says nothing about the `soroban` query. So the 8.9% is a share of search results, not of Stellar projects, and what it would be among Stellar projects alone was not measured.
 - **A lower bound for the names:** a plain `SECRET_KEY` or `PRIVATE_KEY` is left out, because it often belongs to a web framework or another chain. A key read by code but written in no README or template is missed.
 - **A known false positive of the rule:** a line that names a variable counts even if it says the variable is never needed. The rule was not changed after seeing the results.
 - **Some files were not read:** 875 files past the 12 per repository. 17 repositories counted as not asking were only partly read; had all of them asked, the figure would be 150 of 1,500 (10.0%).

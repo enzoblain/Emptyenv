@@ -6,6 +6,12 @@ Built for **Stellar Hacks: Full Orbit**. Testnet only, not audited.
 
 > **Nothing has run on Vercel yet.** Every identity token so far comes from a local test issuer that plays Vercel, and the site is not online. One question is open and decides the design: a payment publishes its token on the ledger, so would Vercel exchange that published token for a new one? If it would, Vercel's OIDC tokens are out and [Vercel KMS](https://vercel.com/docs/kms) replaces them. One command measures it: [token spike](docs/token-spike.md).
 
+## Recorded run
+
+![Recording of the local demo site on Stellar testnet, under a banner saying that its tokens are test tokens and not from Vercel. A payment of 1 test USDC is accepted. Then attempts without a token, with the fee key alone, with a stolen function token, with a replayed payment and with a preview's token are all refused.](docs/images/demo-site.webp)
+
+56 seconds, looping: screens of the local site (`npm run site`, below) recorded on 2026-12-25 on Stellar testnet with throwaway keys. **This is not a run on Vercel:** a local test issuer plays it. It is a sequence of still screens with captions added above and below the page, and the waits for testnet, several seconds each, are shortened.
+
 ## Try it in under 2 minutes
 
 You need Node 24 or later. No key, account or Rust.
@@ -23,8 +29,6 @@ npm run site
 ```
 
 The same on a page, at http://localhost:3219 once it says it is ready. Keys are made for the run and thrown away. With a Node newer than 24, npm prints an `EBADENGINE` warning for `emptyenv-demo`: ignore it, that package pins the Node version that Vercel builds with.
-
-![The local demo site: a banner says that its tokens are test tokens, above the state of the account](docs/images/demo-site.png)
 
 ## Claims and proof
 

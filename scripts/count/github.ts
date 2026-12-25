@@ -33,9 +33,11 @@ export function github(token: string, log: (line: string) => void, request: type
       if ([404, 409, 451].includes(response.status)) return null;
       const retryAfter = Number(response.headers.get("retry-after"));
       const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
-      const message = response.status === 403 || response.status === 429 ? await response.text() : "";
+      const refusal = response.status === 403 || response.status === 429;
+      const message = refusal ? await response.text() : "";
       if (response.status === 403 && /repository access blocked/i.test(message)) return null;
-      if (message && (retryAfter || exhausted)) {
+      // The headers decide: a rate limit can come with an empty body.
+      if (refusal && (retryAfter || exhausted)) {
         const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
         const delay = retryAfter ? retryAfter * 1000 : Math.max(reset - Date.now(), 0) + 1000;
         log(`rate limit: waiting ${Math.ceil(delay / 1000)} s`);
