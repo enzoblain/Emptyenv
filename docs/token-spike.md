@@ -2,7 +2,9 @@
 
 Can a Vercel function get a token bound to one exact payment, and is that token useless for any other payment? Emptyenv depends on it: the token is a transaction argument, so **everyone can read it on the ledger** once the payment is sent.
 
-- **Live result: pending.** No Vercel account exists yet, so nothing here was measured on Vercel (roadmap task T1b).
+<!-- live-result -->
+- **Live result: pending.** Nothing here was measured on Vercel yet. `npm run deploy` measures it and rewrites this line.
+<!-- /live-result -->
 - **Provisional choice: OIDC tokens.** The [switch rule](#choice-and-switch-rule) says when to abandon it.
 - Sources read on 2026-12-25: Vercel's documentation and the published source of [`@vercel/oidc` 6.0.8](https://www.npmjs.com/package/@vercel/oidc/v/6.0.8).
 
@@ -10,12 +12,12 @@ Can a Vercel function get a token bound to one exact payment, and is that token 
 
 ## Answers
 
-| Question | What the documentation and source say | Live result |
+| Question | What the documentation and source say | Field of the live report |
 |---|---|---|
-| (a) Custom audience, as a 32-byte hash in text | **Yes for a custom audience.** The [`audience` option](https://vercel.com/docs/oidc/api#use-a-custom-audience) exchanges the default token for one with that `aud`. No page states a limit on length or characters, and the package sends the string unchecked. A 64-character hexadecimal hash should work, but no source says so. | **pending** |
-| (b) Token length in bytes | **Not documented.** | **pending** |
-| (c) Expiry | Function tokens [last two hours](https://vercel.com/docs/oidc/reference), and Vercel reuses one [for the first part of that time](https://vercel.com/docs/oidc/access-other-services). The lifetime of an *exchanged* token is not documented; the endpoint returns an `expiry` that the package reads. | **pending** |
-| (d) Exchange a token for audience A again, for audience B | **Not answered.** See below. | **pending** |
+| (a) Custom audience, as a 32-byte hash in text | **Yes for a custom audience.** The [`audience` option](https://vercel.com/docs/oidc/api#use-a-custom-audience) exchanges the default token for one with that `aud`. No page states a limit on length or characters, and the package sends the string unchecked. A 64-character hexadecimal hash should work, but no source says so. | `customAudience` |
+| (b) Token length in bytes | **Not documented.** | `platformToA.lengthBytes` |
+| (c) Expiry | Function tokens [last two hours](https://vercel.com/docs/oidc/reference), and Vercel reuses one [for the first part of that time](https://vercel.com/docs/oidc/access-other-services). The lifetime of an *exchanged* token is not documented; the endpoint returns an `expiry` that the package reads. | `platformToA.lifetimeSeconds` |
+| (d) Exchange a token for audience A again, for audience B | **Not answered.** See below. | `reexchange` |
 
 ### Re-exchange: what the evidence shows
 
@@ -37,48 +39,9 @@ Neither the documentation nor the source settles it.
 
 `spike/` is one Vercel function without dependencies. It exchanges its own token for A and for B, then tries to turn the A token into one for B by three paths: directly, through a token requested without an audience, and through one for the platform's default audience. Its report holds lengths, claim names, durations, statuses and yes/no answers. Before replying it searches the report for any 16-character piece of every token it saw, and fails instead of answering if it finds one. It logs nothing. An access key stops strangers from spending the exchange quota.
 
-You need a free Vercel account and Node 24. Run these from the repository root, in one terminal.
+`npm run deploy` runs it as its first step: see [Deploy the site](deploy.md). It creates the project `emptyenv-token-spike` with a random access key, reads the report, and writes the facts to a new `docs/token-spike-<date>.json`. It repeats an `inconclusive` run twice, applies the [switch rule](#choice-and-switch-rule), and checks that the contract can read the token. If either check fails, it stops before any account or site exists, and stops again on every later run. `-- --measure-again` adds a result without replacing the earlier ones; one `yes` stays a stop.
 
-1. Sign in and create the project. Accept the defaults, name it `emptyenv-token-spike`, and answer **no** if asked to connect the Git repository.
-
-   ```bash
-   cd spike
-   ```
-   ```bash
-   npx vercel@latest login
-   ```
-   ```bash
-   npx vercel@latest link
-   ```
-
-2. Create the access key and store it in the project. It is not displayed.
-
-   ```bash
-   export SPIKE_ACCESS_KEY="$(openssl rand -hex 32)"
-   ```
-   ```bash
-   printf '%s' "$SPIKE_ACCESS_KEY" | npx vercel@latest env add SPIKE_ACCESS_KEY production
-   ```
-
-3. Deploy. Production is needed because other deployments sit behind Vercel's sign-in page by default.
-
-   ```bash
-   npx vercel@latest deploy --prod
-   ```
-
-4. Read the report, which can take from a few seconds to about three minutes, with the production domain that the previous command printed (`https://<project>.vercel.app`, not the long deployment URL).
-
-   ```bash
-   curl -s -H "Authorization: Bearer $SPIKE_ACCESS_KEY" https://<project>.vercel.app/api/token-spike
-   ```
-
-5. Copy the report into this file, then remove the project.
-
-   ```bash
-   npx vercel@latest remove emptyenv-token-spike
-   ```
-
-If the reply is `no OIDC token`, check the OIDC setting in the project's *Settings → Security*, then deploy again.
+If the reply is `no OIDC token`, check the OIDC setting in the project's *Settings → Security*, then run the command again.
 
 ### Read the report
 
@@ -87,13 +50,15 @@ If the reply is `no OIDC token`, check the OIDC setting in the project's *Settin
 | `customAudience` | (a) `yes`: the token carries exactly the 64-character hash and its signature verifies |
 | `platformToA.lengthBytes`, `segmentLengthsBytes` | (b) size of the token the contract would receive |
 | `platformToA.lifetimeSeconds`, `sameExpiryAsSource` | (c) lifetime, and whether it is inherited from the function's token |
+| `platformToA.issuerMatches` | whether the issuer is exactly `https://oidc.vercel.com/<team>`, without naming the team |
+| `platformToA.timesAreIntegers`, `depth`, `hasEscapes` | whether the contract's small JSON reader accepts the claims |
 | `reexchange` | (d) `yes`, `no` or `inconclusive` |
 | `reexchangePaths` | (d) `accepted`, `refused` or `inconclusive` for each path, with every step |
 | `actorAudience`, `nestedActor` in the last step of an accepted path | if (d) is `yes`: whether the token still shows that it came from another exchanged token |
 
 - **`yes`**: at least one path ended with a valid token for B.
 - **`no`**: all three paths were refused with a client error, each refused again after five seconds (a token can be refused only for being too fresh), while the function's own token was accepted for the same B. It covers these three paths, not every request imaginable.
-- **`inconclusive`**: anything else, such as a rate limit, a server or network error, or an unexpected answer on a single path. Run it again, and never read it as `no`.
+- **`inconclusive`**: anything else, such as a rate limit, a server or network error, or an unexpected answer on a single path. The command runs it three times, and never reads it as `no`.
 
 ## Choice and switch rule
 
@@ -131,7 +96,7 @@ trait CallVerifier {
 
 T2 built this: see [architecture](architecture.md) and the [contract interface](api.md).
 
-Until T1b, the contract and SDK are built against a local test issuer. Tests, docs and demos must say so.
+Until the live result, the contract and SDK are built against a local test issuer. Tests, docs and demos must say so.
 
 ## Toolchain check
 

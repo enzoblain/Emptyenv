@@ -2,7 +2,7 @@
 
 How to pay from an Emptyenv account and how to create and manage one. The rules, proofs and error codes behind them: [contract interface](api.md). Real runs: [testnet](testnet.md).
 
-**Nothing here has run on Vercel yet.** Every payment so far used a token from the [local test issuer](#local-test-issuer). The Vercel token source is written from Vercel's documentation and package, and waits for roadmap task T1b.
+**Nothing here has run on Vercel yet.** Every payment so far used a token from the [local test issuer](#local-test-issuer). The Vercel token source is written from Vercel's documentation and package, and waits for [`npm run deploy`](deploy.md).
 
 "No key" means no key to the money. The server still holds a small fee key that submits transactions and pays network fees; it has no right over the account.
 
@@ -79,6 +79,8 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
+With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it.
+
 ## Where the proof comes from
 
 | Piece | File | To change it |
@@ -145,5 +147,8 @@ The passkey belongs to `localhost`. It works from any computer where it is synce
 
 | Command | What it runs |
 |---|---|
-| `npm test` | unit tests of both packages, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
+| `npm test` | unit tests of every package, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
+| `npm run demo` | the [demo](testnet.md#one-command-demo) on testnet, with throwaway keys and nothing to configure; CI runs its logic on a testnet in memory |
+| `npm run site` | the [demo site](demo-site.md) on this computer, on testnet, with throwaway keys and nothing to configure |
+| `npm run deploy` | the [live site](deploy.md) on Vercel and testnet; asks first, and `-- --dry-run` only prints the plan; CI runs its logic with a fake Vercel and a testnet in memory |
 | `npm run testnet` | the [whole scenario on testnet](testnet.md#sdk-and-command), with throwaway keys; not in CI |

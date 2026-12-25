@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { runSpike } from '../lib/spike.js';
 
 const reply = (status, body) =>
@@ -10,7 +11,8 @@ const digest = (value) => createHash('sha256').update(value).digest();
  * GET /api/token-spike, with `Authorization: Bearer <SPIKE_ACCESS_KEY>`.
  *
  * The report is safe to publish; the key only stops strangers from spending
- * the project's exchange quota. Without a configured key the route is closed.
+ * the project's exchange quota. `X-Expected-Issuer` is compared with the tokens'
+ * issuer: the report says whether they match, not who the team is. Without a configured key the route is closed.
  *
  * @param {Request} request
  * @returns {Promise<Response>}
@@ -25,7 +27,7 @@ export async function GET(request) {
   const token = request.headers.get('x-vercel-oidc-token');
   if (!token) return reply(503, { error: 'no OIDC token: is OIDC enabled for this project?' });
   try {
-    return reply(200, await runSpike(token));
+    return reply(200, await runSpike(token, fetch, sleep, request.headers.get('x-expected-issuer') ?? undefined));
   } catch {
     // The cause is dropped on purpose: an error could quote a token.
     return reply(500, { error: 'spike failed' });

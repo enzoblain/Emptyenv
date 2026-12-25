@@ -127,6 +127,12 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Build the contract
         run: stellar contract build --locked
+      # The demo and the account command use this artifact or its hash: a build
+      # from source must give the same bytes.
+      - name: Check the published artifact is this build
+        run: |
+          sha256sum target/wasm32v1-none/release/emptyenv_account.wasm ../contracts/emptyenv_account.wasm
+          cmp target/wasm32v1-none/release/emptyenv_account.wasm ../contracts/emptyenv_account.wasm
 
   # Client package. Its tests use a simulated network and never reach testnet.
   sdk:
@@ -167,11 +173,55 @@ jobs:
       - name: Test
         run: npm test -w cli
 
+  # One-command demo. Its logic runs against a testnet in memory; the real one
+  # is never needed here.
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install and build
+        run: npm ci
+      - name: Check types
+        run: npm run check -w scripts
+      - name: Test
+        run: npm test -w scripts
+
+  # Demo site. The tests run `next build`, look for secrets in what it sends to
+  # the browser, then use the built site in the runner's Chrome, on a testnet in
+  # memory.
+  demo:
+    runs-on: ubuntu-latest
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install and build
+        run: npm ci
+      - name: Check types
+        run: npm run check -w demo
+      - name: Build
+        run: npm run build -w demo
+      - name: Test
+        run: npm test -w demo
+
   # The only required status check. Fails if any job above failed or was
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, spike, soroban, sdk, cli]  # add every component job
+    needs: [pr-title, secrets, spike, soroban, sdk, cli, scripts, demo]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

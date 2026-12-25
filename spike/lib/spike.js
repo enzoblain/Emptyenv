@@ -58,7 +58,7 @@ function actorAudience(claims, sourceClaims, platformClaims) {
   return claims.act.aud === sourceClaims.aud ? 'source' : 'other';
 }
 
-async function describeStep({ result, expectedAudience, sourceToken, platformToken }, fetchFn) {
+async function describeStep({ result, expectedAudience, sourceToken, platformToken }, fetchFn, expectedIssuer) {
   const status = result.status;
   if (!result.token) return { status, tokenReturned: false };
   let claims;
@@ -78,7 +78,7 @@ async function describeStep({ result, expectedAudience, sourceToken, platformTok
     nestedActor: claims.act?.act !== undefined,
     signatureValid: signature?.valid ?? 'unknown',
     keyBits: signature?.keyBits ?? null,
-    ...describeToken(result.token),
+    ...describeToken(result.token, expectedIssuer),
   };
 }
 
@@ -140,9 +140,10 @@ const isReadable = (token) => {
  * @param {string} platformToken the function's own OIDC token
  * @param {typeof fetch} [fetchFn]
  * @param {(ms: number) => Promise<unknown>} [wait]
+ * @param {string} [expectedIssuer] issuer that a contract would trust
  * @returns {Promise<object>}
  */
-export async function runSpike(platformToken, fetchFn = fetch, wait = sleep) {
+export async function runSpike(platformToken, fetchFn = fetch, wait = sleep, expectedIssuer = undefined) {
   // Same shape as the real audience: a 32-byte call hash in hexadecimal.
   const audienceA = randomBytes(32).toString('hex');
   const audienceB = randomBytes(32).toString('hex');
@@ -160,7 +161,7 @@ export async function runSpike(platformToken, fetchFn = fetch, wait = sleep) {
     }
     return { result, expectedAudience, sourceToken, platformToken };
   };
-  const describe = (raw) => describeStep(raw, fetchFn);
+  const describe = (raw) => describeStep(raw, fetchFn, expectedIssuer);
 
   const toA = await step(platformToken, audienceA);
   const toB = await step(platformToken, audienceB);

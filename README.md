@@ -6,8 +6,9 @@ Built for **Stellar Hacks: Full Orbit**.
 
 ## Demo
 
-- Live app: _coming soon_
+- Live app: _coming soon_. On your computer today, in one command: [run the demo site](#run-the-demo-site)
 - Demo video: _coming soon_
+- From a clone, today: [try it](#try-it)
 
 ## The problem
 
@@ -41,7 +42,32 @@ flowchart LR
 
 The account contract recomputes the hash, then checks its rules and the token. Details, traps and limits: [docs/architecture.md](docs/architecture.md).
 
-**Status:** the contract, the SDK and the account command work on testnet with tokens from a local **test issuer**, not yet with Vercel's. The demo site is not built yet.
+**Status:** the contract, the SDK, the account command, the [demo below](#try-it) and the [demo site](#run-the-demo-site) work on testnet with tokens from a local **test issuer**, not yet with Vercel's. The site is not deployed yet: [one command](docs/deploy.md) does it.
+
+## Try it
+
+With Node 24 and nothing else, in a new clone:
+
+```bash
+npm run demo
+```
+
+In about a minute, on the real Stellar testnet, it creates an account, pays from it, then attacks it: it prints every environment variable of the server and tries to steal with them, replays an old token, and calls from a preview deployment. It ends with malformed tokens, the cap, the allow list and the kill switch.
+
+- **Each result shows what was expected, what happened, and a transaction link** or the word "simulation". The command fails if one differs.
+- **No key, account or Rust needed.** The first run installs the locked npm dependencies. Every key is made for the run and thrown away.
+- **Tokens come from a local test issuer, not from Vercel.** This proves what the contract accepts and refuses, not that Vercel issues such tokens.
+- **You can check the contract.** The demo downloads the account's code from testnet and compares its hash with [the artifact here](contracts/emptyenv_account.wasm); CI rebuilds that file from [`soroban/`](soroban/) and compares every byte.
+
+A run with its links: [docs/testnet.md](docs/testnet.md#one-command-demo). Script: [`scripts/demo/scenario.ts`](scripts/demo/scenario.ts).
+
+### Run the demo site
+
+```bash
+npm run site
+```
+
+After about a minute, open http://localhost:3219. The page pays 1 test USDC in one click, then lets you be the thief: it lists every environment variable of the server, tries to pay with them, replays an old token and pays from a preview deployment. Same conditions as above: Node 24, nothing to configure, throwaway keys, and a local test issuer, which the page announces. How it works and its limits: [docs/demo-site.md](docs/demo-site.md).
 
 ## Built with Stellar
 
@@ -62,7 +88,7 @@ Contract, transactions and measured costs: [docs/testnet.md](docs/testnet.md).
 - For the contract only: Rust 1.97.1 with the `wasm32v1-none` target
 - [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.0, only to build the contract
 
-### Pay on testnet
+### Test the SDK and the account command on testnet
 
 ```bash
 npm ci
@@ -97,9 +123,10 @@ stellar contract build
 soroban/    smart account contract (Rust)
 sdk/        vercelSigner and payments (TypeScript)
 cli/        account creation and owner command (TypeScript)
-contracts/  example data shared by the contract and its clients
+contracts/  built contract, and example data shared with its clients
+scripts/    one-command demo and one-command deployment (TypeScript)
 docs/       contract interface, architecture, testnet evidence, roadmap
-demo/       demo site (not built yet)
+demo/       demo site (Next.js)
 spike/      throwaway Vercel function that measures OIDC tokens
 ```
 

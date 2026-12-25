@@ -10,7 +10,7 @@ export {
   type Receipt,
 } from './authorized-call.ts';
 export { callHash, callHashPreimage, readCall, type AuthorizedCallDetails } from './call-hash.ts';
-export { EmptyenvError, hostError, REFUSALS, type ErrorDetails, type ErrorKind } from './errors.ts';
+export { EmptyenvError, hostError, refusalCode, REFUSALS, type ErrorDetails, type ErrorKind } from './errors.ts';
 export { tokenProver, type Prover } from './proof.ts';
 export {
   accountSigner,
