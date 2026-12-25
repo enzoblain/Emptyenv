@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { github } from "../count/github.ts";
+import type { Get } from "../count/github.ts";
+import { MAX_BYTES, MAX_FILES, measure } from "../count/measure.ts";
 import { filesToRead, inspect, isStellarSecretName } from "../count/rule.ts";
 import { draw, wilson } from "../count/sample.ts";
 
@@ -56,4 +59,62 @@ test("the draw repeats with its seed and survives a deleted repository", () => {
 test("the interval surrounds the proportion", () => {
   const [low, high] = wilson(10, 100);
   assert.ok(low > 0.05 && low < 0.1 && high > 0.1 && high < 0.18);
+});
+
+/** A GitHub that gives each answer in turn and records the waits. */
+function answering(...answers: Response[]) {
+  const waits: number[] = [];
+  const get = github(
+    "test-token",
+    () => {},
+    async () => answers.shift()!,
+    async (ms) => void waits.push(ms),
+  );
+  return { get, waits };
+}
+const refusal = (status: number, message: string, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ message }), { status, headers });
+
+test("an unknown refusal stops the count", async () => {
+  await assert.rejects(answering(refusal(403, "Resource not accessible")).get("/repos/a/b"), /403/);
+  await assert.rejects(answering(refusal(401, "Bad credentials")).get("/repos/a/b"), /401/);
+});
+
+test("a repository that is gone, empty or blocked is reported as such", async () => {
+  for (const answer of [refusal(404, ""), refusal(409, ""), refusal(451, ""), refusal(403, "Repository access blocked")]) {
+    assert.equal(await answering(answer).get("/repos/a/b"), null);
+  }
+});
+
+test("a rate limit is waited out", async () => {
+  const { get, waits } = answering(
+    refusal(403, "API rate limit exceeded", { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "0" }),
+    refusal(403, "You have exceeded a secondary rate limit"),
+    refusal(429, "", { "retry-after": "7" }),
+    new Response("ok"),
+  );
+  assert.equal(await (await get("/repos/a/b"))!.text(), "ok");
+  assert.deepEqual(waits, [1000, 60_000, 7000]);
+});
+
+test("a server error is tried five times", async () => {
+  const { get, waits } = answering(...Array.from({ length: 5 }, () => refusal(502, "")));
+  await assert.rejects(get("/repos/a/b"), /502/);
+  assert.equal(waits.length, 4);
+});
+
+test("every file that is not read is counted", async () => {
+  const entries = [
+    { path: "README.md", size: 10 },
+    { path: ".env.example", size: MAX_BYTES + 1 },
+    ...Array.from({ length: MAX_FILES }, (_, i) => ({ path: `p${i}/README.md`, size: 10 })),
+  ].map((entry, i) => ({ ...entry, type: "blob", sha: `${i}` }));
+  // A GitHub that lists the files and gives none of them.
+  const get: Get = async (path) => (path.includes("/trees/") ? Response.json({ truncated: true, tree: entries }) : null);
+  const measured = await measure(get, { full_name: "a/b", default_branch: "main" });
+  assert.deepEqual(
+    [measured.refused, measured.oversized, measured.overLimit, measured.truncated, measured.unavailable],
+    [MAX_FILES - 1, 1, 2, true, false],
+  );
+  assert.ok((await measure(async () => null, { full_name: "a/b", default_branch: "main" })).unavailable);
 });
