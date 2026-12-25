@@ -1,0 +1,28 @@
+{
+  "name": "emptyenv",
+  "version": "0.1.0",
+  "description": "Pay on Stellar from a Vercel function with no key to the money on the server",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@vercel/oidc": "6.0.8"
+  },
+  "peerDependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}
