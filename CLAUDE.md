@@ -6,7 +6,7 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 
 ## Project context
 
-- **Project note** (Obsidian vault, in French): `/Users/enzoblain/Obsidian/Hackathons/Événements/2026-12-29 Stellar Hacks Full Orbit 4/Projet.md`. Scope, plan, demo script, submission checklist, decision log. When your work decides something about scope, stack, architecture, tracks or way of working, add a French line to its decision log (`- YYYY-MM-DD — décision — raison`, with the PR number) and update the part of the plan it changes. It is outside the repository: nothing to commit.
+- **Project note** (Obsidian vault, in French): `~/Obsidian/Hackathons/Événements/2026-12-29 Stellar Hacks Full Orbit 4/Projet.md`. Scope, plan, demo script, submission checklist, decision log. When your work decides something about scope, stack, architecture, tracks or way of working, add a French line to its decision log (`- YYYY-MM-DD — décision — raison`, with the PR number) and update the part of the plan it changes. It is outside the repository: nothing to commit.
 - **Roadmap**: [`docs/roadmap.md`](docs/roadmap.md), the task breakdown. Work only on your task; update its row in your own pull request.
 - **Detailed rules**, read only when your task needs them:
 
@@ -37,22 +37,26 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 | `sdk/` | `vercelSigner` package (`emptyenv`) | TypeScript |
 | `cli/` | account creation and owner command | TypeScript |
 | `demo/` | demo site | TypeScript, Next.js |
-| `spike/` | throwaway Vercel token measurement, removed by T1b | JavaScript |
-| `contracts/` | example data tested by both sides | JSON |
+| `scripts/` | one-command demo, one-command deployment and problem count | TypeScript |
+| `spike/` | Vercel function that measures OIDC tokens, deployed by `npm run deploy` | JavaScript |
+| `contracts/` | built contract, and example data tested by both sides | Wasm, JSON |
 
 One component per folder, created by its own task; the folder name is the commit scope.
 
 ## Stack and commands
 
-- Stack: Rust (soroban-sdk 28, the version stellar CLI 28 builds), TypeScript SDK and CLI, Next.js on Vercel, Stellar testnet
+- Stack: Rust (soroban-sdk 28, the version stellar CLI 28 builds), TypeScript SDK and CLI, Next.js demo site for Vercel (not deployed yet), Stellar testnet
 - `spike/`: `cd spike && npm test` (Node 24, no dependencies); deployment in `docs/token-spike.md`
 - `soroban/` (Rust 1.97.1, stellar CLI 28.1.0): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `stellar contract build --locked`
-- `sdk/` and `cli/` are npm workspaces, on Node 24. At the root:
-  - install and build: `npm ci`; rebuild: `npm run build`
-  - check types and test: `npm run check`, `npm test` (one package: add `-w sdk` or `-w cli`)
+- `sdk/`, `cli/`, `scripts/` and `demo/` are npm workspaces, on Node 24. At the root:
+  - install and build: `npm ci`; rebuild `sdk/` and `cli/`: `npm run build`
+  - check types and test: `npm run check`, `npm test` (one package: add `-w sdk`, `-w cli`, `-w scripts` or `-w demo`)
   - run the account command: `npm run emptyenv -- --help`
   - full run on testnet, never in CI: `npm run testnet`
-- Install, run and test, `demo/`: `TBD`
+  - one-command demo on testnet: `npm run demo`
+- `demo/`: run locally with `npm run site` (testnet and test tokens, http://localhost:3219); build with `npm run build -w demo`; its tests also run `next build`, and skip the browser visit when no Chrome is found (`CHROME_PATH`)
+- Deployment, run by the user only: `npm run deploy` ([`docs/deploy.md`](docs/deploy.md)); only `main` deploys (`demo/vercel.json`)
+- Problem count, 30 to 60 minutes of GitHub requests: `GITHUB_TOKEN="$(gh auth token)" node scripts/count/main.ts` ([`docs/problem.md`](docs/problem.md))
 
 ## Rules
 

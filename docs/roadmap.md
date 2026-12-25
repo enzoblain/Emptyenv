@@ -2,7 +2,7 @@
 
 Who builds what, and when, until the Stellar Hacks: Full Orbit submission. Every agent picks its task here and works only on it.
 
-Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: one Claude account is shared by four projects.
+Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: one Claude account is shared by four projects.
 
 ## Who is who
 | Person | Role | Claude accounts | Time zone | Owns (folders) |
@@ -44,6 +44,7 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 | T7 | Reproducible count of how common the problem is | Dec 25 | T6 | `docs/problem-count` | scripts/count/, docs/, README.md | [problem.md](problem.md) gives the queries, rule, sample, an AI agent's reading of matches and limits; one sentence in the README and the submission text links to it; the rule is tested in CI | ✅ |
 | T8 | A short recording of the demo site for judges who install nothing | Dec 25 | T6 | `docs/site-recording` | docs/images/, README.md, docs/ | An animated image of the real local site under 5 MB shows a payment then the refusals with captions, says it is not a run on Vercel, and is in the README and linked from the submission text | ✅ |
 | T9 | Last wording fixes from a severe-judge review, and the recording made again with its transactions written down | Dec 25 | T8 | `docs/judge-wording` | README.md, docs/, demo/components/demo.tsx | No claim on refusals, the one-line change, the count or the test tokens goes further than its proof; the recording matches the site and [testnet.md](testnet.md#the-recording) lists its transactions | ✅ |
+| T10 | Repository rules brought up to the current templates and to the repository as it is | Dec 26 | T9 | `docs/agent-rules` | CLAUDE.md, docs/ | `docs/agents/` matches the templates, repository rules kept; `CLAUDE.md` lists the real folders and commands; no personal path in any file | ✅ |
 
 ### Sentences to update after the live run (T4c)
 
