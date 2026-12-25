@@ -7,7 +7,7 @@ use serde_json::Value;
 
 const WYCHEPROOF: &str =
     include_str!("../../testdata/wycheproof_rsa_signature_2048_sha256_test.json");
-const NIST: &str = include_str!("../../testdata/nist_sigver15_2048_sha256_e65537.json");
+const NIST: &str = include_str!("../../testdata/nist_pkcs1v15_2048_sha256_e65537.json");
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value[name].as_str().unwrap()
@@ -125,5 +125,5 @@ fn agrees_with_nist() {
         );
         assert_eq!(accepted, expected, "{result}");
     }
-    assert_eq!((valid, invalid), (1, 5));
+    assert_eq!((valid, invalid), (11, 7));
 }
