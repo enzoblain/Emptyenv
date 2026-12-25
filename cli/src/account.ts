@@ -1,5 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Address, type Keypair, nativeToScVal, Operation, scValToNative, xdr } from '@stellar/stellar-sdk';
+import {
+  Address,
+  Contract,
+  hash as sha256,
+  type Keypair,
+  nativeToScVal,
+  Operation,
+  scValToNative,
+  StrKey,
+  xdr,
+} from '@stellar/stellar-sdk';
 import {
   accountSigner,
   AuthorizedCall,
@@ -77,6 +87,7 @@ export function constructorArgs(config: AccountConfig): xdr.ScVal[] {
  *
  * @param deployer - pays for the deployment and keeps no right over the account
  * @param wasm - contract code to upload; the code already on testnet by default
+ * @param salt - gives the address, see {@link accountAddress}; random by default
  * @throws {CliError} if the deployment fails or the account differs from `config`
  */
 export async function deployAccount(
@@ -84,6 +95,7 @@ export async function deployAccount(
   deployer: Keypair,
   config: AccountConfig,
   wasm?: Uint8Array,
+  salt: Uint8Array = randomBytes(32),
 ): Promise<{ account: string; hash: string }> {
   const code = wasm
     ? (await submit(network, deployer, Operation.uploadContractWasm({ wasm }))).value
@@ -94,7 +106,7 @@ export async function deployAccount(
     Operation.createCustomContract({
       address: new Address(deployer.publicKey()),
       wasmHash: scValToNative(code!) as Uint8Array,
-      salt: randomBytes(32),
+      salt,
       constructorArgs: constructorArgs(config),
     }),
   );
@@ -103,7 +115,34 @@ export async function deployAccount(
   return { account, hash };
 }
 
-async function checkAccount(network: Network, account: string, config: AccountConfig): Promise<void> {
+/**
+ * Address of the account that a deployer makes with a salt, known before it
+ * exists: a second attempt with the same salt can only find the first account.
+ */
+export function accountAddress({ networkPassphrase }: Network, deployer: string, salt: Uint8Array): string {
+  const preimage = xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({
+      networkId: sha256(Buffer.from(networkPassphrase)),
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+        new xdr.ContractIdPreimageFromAddress({ address: new Address(deployer).toScAddress(), salt }),
+      ),
+    }),
+  );
+  return StrKey.encodeContract(sha256(preimage.toXdr()));
+}
+
+/** Whether a contract exists at this address. */
+export async function accountExists({ server }: Network, account: string): Promise<boolean> {
+  const { entries } = await server.getLedgerEntries(new Contract(account).getFootprint());
+  return entries.length > 0;
+}
+
+/**
+ * Compares an account on the ledger with the settings it should have.
+ *
+ * @throws {CliError} if one differs
+ */
+export async function checkAccount(network: Network, account: string, config: AccountConfig): Promise<void> {
   const rules = await readRules(network, account);
   const identity = await read(network, account, 'identity');
   const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(b);
