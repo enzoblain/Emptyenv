@@ -83,11 +83,95 @@ jobs:
       - name: Test
         run: npm test
 
+  # Smart account contract. Tokens in its tests come from a local test issuer.
+  soroban:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: soroban
+    env:
+      RUST_VERSION: 1.97.1
+      STELLAR_CLI_VERSION: 28.1.0
+      # SHA-256 of the x86_64 Linux archive, copied from the release page when
+      # the version was pinned. Update both values together.
+      STELLAR_CLI_SHA256: c1680deee94301d33ada7a17f98411e642a4248c727afbd2e43050d345746462
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal \
+            --component rustfmt,clippy --target wasm32v1-none
+          rustup default "$RUST_VERSION"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            soroban/target
+          key: soroban-${{ env.RUST_VERSION }}-${{ hashFiles('soroban/Cargo.lock') }}
+      - name: Check the format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      # soroban-sdk refuses to build the contract without the Stellar CLI.
+      - name: Install the Stellar CLI
+        run: |
+          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/$archive"
+          echo "$STELLAR_CLI_SHA256  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" stellar
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build the contract
+        run: stellar contract build --locked
+
+  # Client package. Its tests use a simulated network and never reach testnet.
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install and build
+        run: npm ci
+      - name: Check types
+        run: npm run check -w sdk
+      - name: Test
+        run: npm test -w sdk
+
+  # Account creation command. The passkey page is tested in the runner's
+  # Chrome with a virtual passkey device.
+  cli:
+    runs-on: ubuntu-latest
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install and build
+        run: npm ci
+      - name: Check types
+        run: npm run check -w cli
+      - name: Test
+        run: npm test -w cli
+
   # The only required status check. Fails if any job above failed or was
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, spike]  # add every component job
+    needs: [pr-title, secrets, spike, soroban, sdk, cli]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

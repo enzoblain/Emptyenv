@@ -30,7 +30,7 @@ Neither the documentation nor the source settles it.
 
 - **Issuer:** a token with a custom audience [always uses the team issuer](https://vercel.com/docs/oidc/api#use-a-custom-audience), `https://oidc.vercel.com/<team>`, even when the project uses the global one.
 - **`act` is a nested object that has its own audience.** A parser that searches for the first `"aud"` can read the wrong one. Read top-level claims only, and test a token whose nested `aud` differs.
-- **Algorithm:** the [OpenID configuration](https://oidc.vercel.com/.well-known/openid-configuration) lists RS256 only. The [global key set](https://oidc.vercel.com/.well-known/jwks) held two 2048-bit keys with exponent 65537 on 2026-12-25. The team key set is unverified.
+- **Algorithm:** the [OpenID configuration](https://oidc.vercel.com/.well-known/openid-configuration) lists RS256 only. The [global key set](https://oidc.vercel.com/.well-known/jwks) held two 2048-bit keys with exponent 65537 on 2026-12-25. On the same day the team address, `https://oidc.vercel.com/<team>/.well-known/jwks`, returned the same two keys for any team name, even a made-up one. That a real team's tokens are signed by them is unverified.
 - **Privacy:** the token names the team, project, environment and deployment, and becomes public with the transaction.
 
 ## Get the live result
@@ -128,6 +128,8 @@ trait CallVerifier {
 - `call_hash` covers the network, account, function, arguments and a single-use value. The contract computes it and never takes it from the caller.
 - The caps and allow list never rely on a claim, so they hold even if the verifier is wrong.
 - A KMS verifier would use `secp256r1_verify`, which rejects signatures whose `s` is not in low form: the SDK has to normalize it.
+
+T2 built this: see [architecture](architecture.md) and the [contract interface](api.md).
 
 Until T1b, the contract and SDK are built against a local test issuer. Tests, docs and demos must say so.
 

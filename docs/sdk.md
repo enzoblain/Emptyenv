@@ -1,0 +1,149 @@
+# SDK and account command
+
+How to pay from an Emptyenv account and how to create and manage one. The rules, proofs and error codes behind them: [contract interface](api.md). Real runs: [testnet](testnet.md).
+
+**Nothing here has run on Vercel yet.** Every payment so far used a token from the [local test issuer](#local-test-issuer). The Vercel token source is written from Vercel's documentation and package, and waits for roadmap task T1b.
+
+"No key" means no key to the money. The server still holds a small fee key that submits transactions and pays network fees; it has no right over the account.
+
+## Pay
+
+```ts
+import { Keypair } from '@stellar/stellar-sdk';
+import { pay, vercelSigner } from 'emptyenv';
+
+// Before: const payer = Keypair.fromSecret(process.env.PAYER_SECRET_KEY!);
+const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
+
+const feeKey = Keypair.fromSecret(process.env.FEE_PAYER_SECRET_KEY!);
+const { hash } = await pay({ from: payer, feeKey, token, to, amount: 10_000_000n });
+```
+
+`pay` takes a plain `Keypair` or a `vercelSigner`, so only the line that creates the payer changes. Full function: [`sdk/examples/payout.ts`](../sdk/examples/payout.ts).
+
+With your own transaction code, pass `vercelSigner(...)` to stellar-sdk's `authorizeEntry` in place of the `Keypair`: it is a `SigningCallback`. Then simulate again with the signed entry before sending, as the [interface](api.md#pay) explains.
+
+The package is not on npm. It is used from this repository's workspace.
+
+## Never pay twice
+
+An authorization works once. `pay` retries temporary failures by itself, always with the same authorization. **After an error, do not call `pay` again blindly.** Read `error.retry`:
+
+| `error.retry` | Meaning | Do |
+|---|---|---|
+| `new` | no usable authorization is left | a new `pay` is safe |
+| `same` | the authorization may still be used, even by someone who saw it | `error.call.submit()`, or `error.call.settle()`, which waits until the payment was made or never will be |
+| `check` | too late to know: the ledger may have dropped its record | look for the transfer in the account's history before you pay again |
+
+A function can also be stopped after it sent the payment. To survive that, save the authorization first:
+
+```ts
+const call = await preparePayment({ from: payer, feeKey, token, to, amount });
+await store.set(orderId, call.save()); // contains the token: keep it private
+await call.submit();
+
+// In a later run, for the same order:
+await AuthorizedCall.restore(saved, { feeKey }).submit(); // pays only if it was not paid
+```
+
+- **Restore it before its token expires.** The ledger may forget used authorizations after that, so an answer is then `check`, never "not paid".
+- **Save it again after an error** to keep the hashes of the transactions already sent: they help to find the payment later.
+- Text that is not a saved call, or whose call was changed, is refused with `check`.
+
+Before reporting a refusal or a failure, the SDK reads again whether the payment was made after all.
+
+`call.simulate()` asks the network whether the call would pass, and sends nothing.
+
+### What a dishonest RPC server can do
+
+- **It cannot change the payment**: neither recipient, amount, token nor function. The SDK builds the call from your arguments, and signs only if the server asks for exactly that call with nothing nested. It checks again before each attempt.
+- **It cannot use one authorization twice**: the ledger refuses.
+- **It can lie about the result.** It can report a payment that was not made, or hide one that was. The SDK then answers `expired` with `retry: 'new'`, and a new `pay` pays a second time. For a server payment, the account's daily cap still applies.
+- **It can block payments, and raise the network fee**, which the fee key pays.
+
+Use a server you trust: set `STELLAR_RPC_URL`. Requests time out after 10 seconds.
+
+Several functions can share one fee key: a transaction that loses the race for its sequence number is built again with the same authorization.
+
+## Errors
+
+Every failure is an `EmptyenvError`. It never contains a token, and neither does a logged `AuthorizedCall`. The original network and token errors are dropped on purpose, because they can hold one.
+
+| `kind` | Meaning |
+|---|---|
+| `refused` | the account said no; `refusal.code` and `refusal.name` are those of the [interface](api.md#errors), and `message` explains them |
+| `token` | no usable identity token |
+| `failed` | another reason, such as a balance that is too low |
+| `expired` | the authorization ran out unused |
+| `uncertain` | the network could not say what happened |
+
+A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
+
+## Where the proof comes from
+
+| Piece | File | To change it |
+|---|---|---|
+| Token source | [`token-source.ts`](../sdk/src/token-source.ts) | implement `TokenSource`, one function from an audience to a token |
+| Proof | [`proof.ts`](../sdk/src/proof.ts) | implement `Prover`, one function from a call hash, and the call it covers, to the entry's `signature`, and use it in `vercelSigner` |
+
+Switching to a signature by Vercel KMS means another `Prover`. The call hash, retries and errors stay as they are.
+
+### Local test issuer
+
+`emptyenv/testing` signs tokens with a local key, for accounts created with `--test-issuer`.
+
+```ts
+import { createTestIssuer } from 'emptyenv/testing';
+
+const issuer = createTestIssuer({ projectId: 'prj_test', key: process.env.EMPTYENV_TEST_ISSUER_KEY });
+const payer = vercelSigner({ account, tokenSource: issuer.tokenSource() });
+const fromPreview = issuer.tokenSource({ environment: 'preview' }); // refused by the account
+```
+
+It is never a default, no environment variable enables it, it refuses to start on a production deployment, and it prints `TEST ISSUER` each time it is created or signs.
+
+## Create and manage an account
+
+Run `npm run emptyenv -- <command>` at the root of the repository, after `npm ci`. `--help` lists every option.
+
+```bash
+npm run emptyenv -- create --project prj_... --team my-team --cap 5 --recipient G...
+```
+
+1. It downloads the keys published for the team by Vercel.
+2. It creates the owner's passkey on a page served on `localhost`.
+3. It deploys the account from the [contract code on testnet](testnet.md), or from `--wasm <file>`, and reads every setting back.
+4. It asks the passkey to approve a call that is only simulated: this proves that the owner can act **before** you send money.
+
+| Command | Who approves |
+|---|---|
+| `status`, `fund` | nobody; `fund` sends the fee key's own tokens |
+| `pause`, `resume`, `set-cap`, `allow`, `disallow`, `add-keys`, `remove-key`, `withdraw` | the owner |
+
+- **Check the team and project.** They cannot be changed later, and Vercel's server publishes keys for any team name, so a typing error is not detected.
+- **Tokens:** `native` (test XLM), `CODE:ISSUER` or a contract address. The token contract must exist, and recipients need a trustline for an issued asset.
+- **When Vercel publishes a new key,** run `add-keys`. The account trusts it after the delay chosen at creation, 24 hours by default.
+- **Testnet only.** Other networks are refused.
+
+- **A published key the contract cannot use** is skipped and named. The command fails only if none is left.
+- **After a network failure, run the command again.** `fund` and `withdraw` write the transfer to `.emptyenv/pending-transfer.json` before sending it. The next `fund` or `withdraw` looks for it first, for about five minutes at most: if it was made and you ask for the same one, nothing is sent again. The other owner actions can be repeated without harm.
+- **If a transfer's result stays unknown,** for example after days, the command gives a link. Look for the transfer there, then delete `.emptyenv/pending-transfer.json`. Run the command again only if the transfer is missing.
+
+### Keys
+
+Keys are read from the environment and are never options. The command does not read `.env`. Missing testnet keys are generated in `.emptyenv/secrets.env`, readable by you alone and ignored by git; later commands load them.
+
+### The owner
+
+The page describes the exact call that the passkey signs, read from that call and not from the command's options. Amounts are also shown in the token's smallest unit. A call the command does not know is refused.
+
+The passkey belongs to `localhost`. It works from any computer where it is synced, with this command. Other pages served on `localhost` can ask to use it, but never without your approval: only approve on the page this command opened.
+
+`--owner test` uses a software key instead, so that tests need nobody. Whoever reads that key controls the account. It prints `TEST OWNER` each time it is used.
+
+## Test
+
+| Command | What it runs |
+|---|---|
+| `npm test` | unit tests of both packages, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
+| `npm run testnet` | the [whole scenario on testnet](testnet.md#sdk-and-command), with throwaway keys; not in CI |
