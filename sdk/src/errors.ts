@@ -35,7 +35,7 @@ export const REFUSALS: Readonly<Record<number, { name: string; message: string }
  * - `token`: no usable identity token could be obtained.
  * - `failed`: the call or its transaction failed for another reason.
  * - `expired`: the authorization ran out without being used.
- * - `uncertain`: the network could not be asked what happened.
+ * - `uncertain`: the network could not tell what happened.
  */
 export type ErrorKind = 'refused' | 'token' | 'failed' | 'expired' | 'uncertain';
 
@@ -44,9 +44,11 @@ export interface ErrorDetails {
    * How to try again without paying twice:
    * - `new`: a new payment is safe, no usable authorization is left.
    * - `same`: this authorization can still be used, so call `call.submit()`
-   *   again, or wait for `call.validUntilLedger` to pass.
+   *   again, or `call.settle()`.
+   * - `check`: nobody can tell from this call whether it was made. Look for the
+   *   payment in the account's history before paying again.
    */
-  retry: 'new' | 'same';
+  retry: 'new' | 'same' | 'check';
   refusal?: { code: number; name: string } | undefined;
   /** Transaction that failed on the ledger, if one was sent. */
   hash?: string | undefined;
@@ -57,7 +59,7 @@ export interface ErrorDetails {
 export class EmptyenvError extends Error {
   override readonly name = 'EmptyenvError';
   readonly kind: ErrorKind;
-  readonly retry: 'new' | 'same';
+  readonly retry: 'new' | 'same' | 'check';
   readonly refusal: { code: number; name: string } | undefined;
   readonly hash: string | undefined;
   /** The authorized call, to submit it again when `retry` is `same`. */

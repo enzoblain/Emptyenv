@@ -1,9 +1,10 @@
 import {
+  Account,
   Address,
   authorizeEntry,
   buildAuthorizationEntryPreimage,
   hash,
-  type Keypair,
+  Keypair,
   nativeToScVal,
   Networks,
   Operation,
@@ -32,6 +33,30 @@ const INCLUSION_FEE = '10000';
 const TRANSACTION_SECONDS = 60;
 const MAX_FAILURES = 5;
 const POLL_MS = 1500;
+/** An RPC server that accepts a request without answering must not stop us. */
+const REQUEST_TIMEOUT_MS = 10_000;
+/**
+ * The host keeps a used nonce at least this many ledgers. The network setting
+ * (`minTemporaryTtl`) is 720 on testnet and higher on mainnet.
+ */
+const NONCE_KEPT_LEDGERS = 700;
+/** The account keeps a used token's call hash until the token expires. */
+const EXPIRY_MARGIN_SECONDS = 60;
+
+/** The one call that was asked for. Never taken from the RPC server's answers. */
+interface RequestedCall {
+  contract: string;
+  functionName: string;
+  args: xdr.ScVal[];
+}
+
+/** A transaction that was sent, and whether its result is known. */
+interface Attempt {
+  hash: string;
+  /** Unix time after which it can no longer be included. */
+  deadline: number;
+  over: boolean;
+}
 
 /** Who the money comes from: a plain `Keypair`, or an Emptyenv account. */
 export type Payer = Keypair | AccountSigner;
@@ -120,15 +145,26 @@ export class AuthorizedCall {
   readonly #server: rpc.Server;
   readonly #passphrase: string;
   readonly #feeKey: Keypair;
+  readonly #request: RequestedCall;
   readonly #entry: xdr.SorobanAuthorizationEntry;
-  readonly #sent: string[] = [];
+  readonly #sent: Attempt[];
+  /** Ledger before which the authorization did not exist; unknown if restored. */
+  readonly #createdAt: number | undefined;
   /** Last ledger that accepts this authorization. */
   readonly validUntilLedger: number;
 
-  private constructor(connection: Connection, entry: xdr.SorobanAuthorizationEntry) {
+  private constructor(
+    connection: Connection,
+    request: RequestedCall,
+    entry: xdr.SorobanAuthorizationEntry,
+    { createdAt, sent = [] }: { createdAt?: number; sent?: Attempt[] },
+  ) {
     ({ server: this.#server, passphrase: this.#passphrase } = connect(connection));
     this.#feeKey = connection.feeKey;
+    this.#request = request;
     this.#entry = entry;
+    this.#sent = sent;
+    this.#createdAt = createdAt;
     this.validUntilLedger = credentialsOf(entry).signatureExpirationLedger;
   }
 
@@ -139,6 +175,7 @@ export class AuthorizedCall {
    */
   static async create(options: CallOptions): Promise<AuthorizedCall> {
     const { from, contract, functionName, args } = options;
+    const request: RequestedCall = { contract, functionName, args };
     const payer = from.publicKey();
     if (payer === options.feeKey.publicKey()) {
       // The payer would sign the transaction itself, with no authorization
@@ -151,7 +188,7 @@ export class AuthorizedCall {
 
     let simulation: rpc.Api.SimulateTransactionResponse;
     try {
-      const operation = Operation.invokeContractFunction({ contract, function: functionName, args });
+      const operation = operationFor(request);
       simulation = await server.simulateTransaction(
         await buildTransaction(server, passphrase, options.feeKey, operation),
       );
@@ -165,30 +202,54 @@ export class AuthorizedCall {
     if (!entry || others.length > 0 || !isFor(entry, payer)) {
       throw fail('failed', `The call does not need the authorization of ${payer} alone.`);
     }
+    // The server chose this entry. Signing it unchecked would let the server
+    // choose the recipient and the amount.
+    if (!isExactly(entry, request)) {
+      throw fail(
+        'failed',
+        'The RPC server answered with another call than the one requested. Nothing was signed. Check STELLAR_RPC_URL.',
+      );
+    }
     const signed = await authorizeEntry(
       entry,
       from,
       simulation.latestLedger + (options.validForLedgers ?? DEFAULT_VALID_FOR_LEDGERS),
       passphrase,
     );
-    return new AuthorizedCall(options, signed);
+    return new AuthorizedCall(options, request, signed, { createdAt: simulation.latestLedger });
   }
 
   /**
    * Rebuilds a call from {@link save}, for example in another run of the
    * function, to submit it without risking a second payment.
    *
-   * @throws {TypeError} if the text is not a call authorized by a server token
+   * @throws {EmptyenvError} with `retry: 'check'` if the text is not a saved
+   *   call: it then cannot tell whether the call was made
    */
   static restore(saved: string, connection: Connection): AuthorizedCall {
-    let entry: xdr.SorobanAuthorizationEntry;
     try {
-      entry = xdr.SorobanAuthorizationEntry.fromXdr(saved, 'base64');
-      if (!usesToken(entry)) throw new Error();
+      const { contract, functionName, args, entry, sent } = JSON.parse(saved) as SavedCall;
+      const request = {
+        contract,
+        functionName,
+        args: args.map((arg) => xdr.ScVal.fromXdr(arg, 'base64')),
+      };
+      const signed = xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64');
+      if (!usesToken(signed) || !isExactly(signed, request)) throw new Error();
+      return new AuthorizedCall(connection, request, signed, {
+        sent: sent.map(([hash, deadline]) => ({
+          hash: String(hash),
+          deadline: Number(deadline),
+          over: false,
+        })),
+      });
     } catch {
-      throw new TypeError('not a saved call authorized by a server token');
+      throw new EmptyenvError(
+        'uncertain',
+        'This is not a saved call authorized by a server token. Look for the payment on the ledger before paying again.',
+        { retry: 'check' },
+      );
     }
-    return new AuthorizedCall(connection, entry);
   }
 
   /**
@@ -200,7 +261,14 @@ export class AuthorizedCall {
     if (!usesToken(this.#entry)) {
       throw new TypeError('only a call authorized by a server token can be saved');
     }
-    return this.#entry.toXdr('base64');
+    const saved: SavedCall = {
+      contract: this.#request.contract,
+      functionName: this.#request.functionName,
+      args: this.#request.args.map((arg) => arg.toXdr('base64')),
+      entry: this.#entry.toXdr('base64'),
+      sent: this.#sent.map(({ hash, deadline }) => [hash, deadline]),
+    };
+    return JSON.stringify(saved);
   }
 
   /**
@@ -224,35 +292,31 @@ export class AuthorizedCall {
    * @throws {EmptyenvError}
    */
   async submit(): Promise<Receipt> {
-    let failures = 0;
     let problem = '';
-    while (failures < MAX_FAILURES) {
+    for (let failures = 0; failures < MAX_FAILURES; failures += 1) {
       if (failures > 0) await sleep(POLL_MS * failures);
       try {
-        const state = await this.#state();
-        if (state.receipt) return state.receipt;
-        if (state.expired) {
+        const receipt = await this.#state();
+        if (receipt === 'unused') {
           throw this.#error('expired', 'The authorization expired unused: the call was not made.', {
             retry: 'new',
           });
         }
-
-        const transaction = await this.#build();
-        const sent = await this.#send(transaction);
-        if (sent.status === 'ERROR') {
-          problem = `the network rejected the transaction (${sent.errorResult?.result.type ?? 'no reason given'})`;
-        } else if (sent.status === 'TRY_AGAIN_LATER') {
-          problem = 'the network is busy';
-        } else {
-          const receipt = await this.#wait(transaction);
-          if (receipt) return receipt;
-          problem = 'the transaction was not included in time';
-        }
+        if (receipt) return receipt;
+        const result = await this.#attempt();
+        if (typeof result === 'object') return result;
+        problem = result;
       } catch (error) {
-        if (error instanceof EmptyenvError) throw error;
-        problem = describe(error);
+        if (!(error instanceof EmptyenvError)) problem = describe(error);
+        else if (error.kind !== 'refused' && error.kind !== 'failed') throw error;
+        else {
+          // The call may have been made all the same: by an attempt whose answer
+          // was lost, or by someone else with the same authorization.
+          const made = await this.#madeDespite(error);
+          if (typeof made === 'object') return made;
+          problem = made;
+        }
       }
-      failures += 1;
     }
     throw this.#error(
       'uncertain',
@@ -265,29 +329,117 @@ export class AuthorizedCall {
    * cannot be a second one.
    *
    * @returns the receipt if the call was made, `undefined` if it never will be
+   * @throws {EmptyenvError} if the network stays silent, or no longer remembers
    */
   async settle(): Promise<Receipt | undefined> {
+    let failures = 0;
     for (;;) {
-      const { receipt, expired } = await this.#state();
-      if (receipt || expired) return receipt;
+      try {
+        const receipt = await this.#state();
+        if (receipt) return receipt === 'unused' ? undefined : receipt;
+        failures = 0;
+      } catch (error) {
+        if (error instanceof EmptyenvError) throw error;
+        failures += 1;
+        if (failures >= MAX_FAILURES) {
+          throw this.#error(
+            'uncertain',
+            `Could not learn whether the call was made: ${describe(error)}. It may still be made until ledger ${this.validUntilLedger}.`,
+          );
+        }
+      }
       await sleep(POLL_MS * 2);
     }
   }
 
-  /** Reads whether the ledger already holds this authorization as used. */
-  async #state(): Promise<{ receipt?: Receipt; expired: boolean }> {
+  /** @returns the receipt, or the temporary problem that prevented the call */
+  async #attempt(): Promise<Receipt | string> {
+    const transaction = await this.#build();
+    const attempt: Attempt = {
+      hash: toHex(transaction.hash()),
+      deadline: Number(transaction.timeBounds?.maxTime ?? 0),
+      over: false,
+    };
+    this.#sent.push(attempt);
+    let sent: rpc.Api.SendTransactionResponse | undefined;
+    try {
+      sent = await this.#server.sendTransaction(transaction);
+    } catch {
+      // The request may have arrived even though its answer did not.
+    }
+    if (sent?.status === 'ERROR') {
+      attempt.over = true;
+      return `the network rejected the transaction (${sent.errorResult?.result.type ?? 'no reason given'})`;
+    }
+    if (sent?.status === 'TRY_AGAIN_LATER') {
+      attempt.over = true;
+      return 'the network is busy';
+    }
+    return (await this.#wait(attempt)) ?? 'the transaction was not included in time';
+  }
+
+  /**
+   * Looks for the call before a rejection is believed.
+   *
+   * @returns the receipt, or a problem that calls for another attempt
+   * @throws {EmptyenvError} the rejection itself, once the call is known not to
+   *   have been made
+   */
+  async #madeDespite(rejection: EmptyenvError): Promise<Receipt | string> {
+    try {
+      for (const attempt of this.#sent) {
+        if (attempt.over) continue;
+        try {
+          const receipt = await this.#wait(attempt);
+          if (receipt) return receipt;
+        } catch (error) {
+          // An older attempt failed too: the first rejection still stands.
+          if (!(error instanceof EmptyenvError)) throw error;
+        }
+      }
+      const receipt = await this.#state();
+      if (typeof receipt === 'object') return receipt;
+    } catch (error) {
+      if (error instanceof EmptyenvError) throw error;
+      return describe(error);
+    }
+    if (saysUsed(rejection)) return 'the authorization was used, but the network does not show by whom yet';
+    throw rejection;
+  }
+
+  /**
+   * Reads whether the ledger already holds this authorization as used.
+   *
+   * @returns the receipt, `unused` if it can no longer be used and never was, or
+   *   undefined while it is still open
+   * @throws {EmptyenvError} with `retry: 'check'` once the ledger may have
+   *   forgotten
+   */
+  async #state(): Promise<Receipt | 'unused' | undefined> {
     const { entries, latestLedger } = await this.#server.getLedgerEntries(...this.#usedKeys());
-    if (entries.length > 0) return { receipt: { hash: await this.#madeBy() }, expired: false };
-    if (latestLedger <= this.validUntilLedger) return { expired: false };
-    // The host's own record disappears with the authorization, so our own
-    // transactions have the last word.
     const hash = await this.#madeBy();
-    return hash ? { receipt: { hash }, expired: false } : { expired: true };
+    if (hash || entries.length > 0) return { hash };
+    if (latestLedger <= this.validUntilLedger) return undefined;
+    if (this.#isRemembered(latestLedger)) return 'unused';
+    throw this.#error(
+      'uncertain',
+      'Too much time has passed to know whether this call was made: the ledger no longer keeps its record. Look for it in the history of the account before paying again.',
+      { retry: 'check' },
+    );
+  }
+
+  /** Whether a use of this authorization would still be on the ledger. */
+  #isRemembered(latestLedger: number): boolean {
+    if (this.#createdAt !== undefined && latestLedger <= this.#createdAt + NONCE_KEPT_LEDGERS) {
+      return true;
+    }
+    const expiry = tokenExpiry(this.#entry);
+    return expiry !== undefined && Date.now() / 1000 < expiry - EXPIRY_MARGIN_SECONDS;
   }
 
   /** Which of our transactions made the call, if any. */
   async #madeBy(): Promise<string | undefined> {
-    for (const hash of this.#sent) {
+    for (const { hash } of this.#sent) {
       const { status } = await this.#server.getTransaction(hash);
       if (status === rpc.Api.GetTransactionStatus.SUCCESS) return hash;
     }
@@ -329,19 +481,22 @@ export class AuthorizedCall {
    * simulation did not run the account, so it lacked what the account reads.
    */
   async #build(): Promise<Transaction> {
-    const called = this.#entry.rootInvocation.function;
-    if (called.type !== 'sorobanAuthorizedFunctionTypeContractFn') throw new TypeError('not a call');
-    const raw = await buildTransaction(
-      this.#server,
-      this.#passphrase,
-      this.#feeKey,
-      Operation.invokeContractFunction({
-        contract: Address.fromScAddress(called.contractFn.contractAddress).toString(),
-        function: called.contractFn.functionName.toString(),
-        args: called.contractFn.args,
-        auth: [this.#entry],
-      }),
-    );
+    // Nothing may change the call between the signature and any attempt.
+    if (!isExactly(this.#entry, this.#request)) {
+      throw this.#error('failed', 'The authorization is not for the requested call. Nothing was sent.');
+    }
+    let raw: Transaction;
+    try {
+      raw = await buildTransaction(
+        this.#server,
+        this.#passphrase,
+        this.#feeKey,
+        operationFor(this.#request, [this.#entry]),
+      );
+    } catch (error) {
+      if (error instanceof MissingFeeAccount) throw this.#error('failed', `The call was not sent: ${error.message}.`);
+      throw error;
+    }
     const simulation = await this.#server.simulateTransaction(raw);
     if (rpc.Api.isSimulationError(simulation)) {
       throw this.#rejection(hostError(simulation.error), simulation.events);
@@ -351,31 +506,27 @@ export class AuthorizedCall {
     return transaction;
   }
 
-  async #send(transaction: Transaction): Promise<{
-    status: rpc.Api.SendTransactionStatus;
-    errorResult?: xdr.TransactionResult;
-  }> {
-    this.#sent.push(toHex(transaction.hash()));
-    try {
-      return await this.#server.sendTransaction(transaction);
-    } catch {
-      // The request may have arrived even though its answer did not.
-      return { status: 'PENDING' };
-    }
-  }
-
-  /** @returns undefined if the transaction can no longer be included */
-  async #wait(transaction: Transaction): Promise<Receipt | undefined> {
-    const hash = toHex(transaction.hash());
-    const deadline = Number(transaction.timeBounds?.maxTime ?? 0);
+  /**
+   * @returns undefined if the transaction can no longer be included
+   * @throws {EmptyenvError} if it failed on the ledger
+   */
+  async #wait(attempt: Attempt): Promise<Receipt | undefined> {
     for (;;) {
       await sleep(POLL_MS);
-      const result = await this.#server.getTransaction(hash);
-      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return { hash };
+      const result = await this.#server.getTransaction(attempt.hash);
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return { hash: attempt.hash };
       if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
-        throw this.#rejection('the transaction failed on the ledger', result.diagnosticEventsXdr, hash);
+        attempt.over = true;
+        throw this.#rejection(
+          'the transaction failed on the ledger',
+          result.diagnosticEventsXdr,
+          attempt.hash,
+        );
       }
-      if (result.latestLedgerCloseTime > deadline) return undefined;
+      if (result.latestLedgerCloseTime > attempt.deadline) {
+        attempt.over = true;
+        return undefined;
+      }
     }
   }
 
@@ -395,10 +546,69 @@ export class AuthorizedCall {
 
 function connect({ server, rpcUrl, networkPassphrase }: Connection) {
   return {
-    server: server ?? new rpc.Server(rpcUrl ?? (process.env.STELLAR_RPC_URL || TESTNET_RPC_URL)),
+    server:
+      server ??
+      new rpc.Server(rpcUrl ?? (process.env.STELLAR_RPC_URL || TESTNET_RPC_URL), {
+        timeout: REQUEST_TIMEOUT_MS,
+      }),
     passphrase:
       networkPassphrase ?? (process.env.STELLAR_NETWORK_PASSPHRASE || Networks.TESTNET),
   };
+}
+
+interface SavedCall {
+  contract: string;
+  functionName: string;
+  args: string[];
+  entry: string;
+  sent: [hash: string, deadline: number][];
+}
+
+class MissingFeeAccount extends Error {
+  override readonly message = 'the fee key has no account on this network; send it a few XLM';
+}
+
+/**
+ * Reads an account's sequence number. Unlike `server.getAccount`, it does not
+ * present an outage as a missing account.
+ *
+ * @returns undefined if the account does not exist
+ * @throws the network error, if the server does not answer
+ */
+export async function readAccount(server: rpc.Server, address: string): Promise<Account | undefined> {
+  const accountId = Keypair.fromPublicKey(address).xdrPublicKey();
+  const { entries } = await server.getLedgerEntries(
+    xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })),
+  );
+  const value = entries[0]?.val;
+  return value?.type === 'account' ? new Account(address, value.value.seqNum.toString()) : undefined;
+}
+
+function operationFor(
+  { contract, functionName, args }: RequestedCall,
+  auth?: xdr.SorobanAuthorizationEntry[],
+): xdr.Operation {
+  return Operation.invokeContractFunction({
+    contract,
+    function: functionName,
+    args,
+    ...(auth && { auth }),
+  });
+}
+
+/** Whether `entry` authorizes the requested call, byte for byte, and nothing else. */
+function isExactly(entry: xdr.SorobanAuthorizationEntry, request: RequestedCall): boolean {
+  const requested = new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(request.contract).toScAddress(),
+        functionName: request.functionName,
+        args: request.args,
+      }),
+    ),
+    subInvocations: [],
+  });
+  return entry.rootInvocation.toXdr('base64') === requested.toXdr('base64');
 }
 
 async function buildTransaction(
@@ -407,7 +617,8 @@ async function buildTransaction(
   feeKey: Keypair,
   operation: xdr.Operation,
 ): Promise<Transaction> {
-  const source = await server.getAccount(feeKey.publicKey());
+  const source = await readAccount(server, feeKey.publicKey());
+  if (!source) throw new MissingFeeAccount();
   return new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase })
     .addOperation(operation)
     .setTimeout(TRANSACTION_SECONDS)
@@ -439,15 +650,33 @@ function usesToken(entry: xdr.SorobanAuthorizationEntry): boolean {
   return kind?.type === 'scvSymbol' && kind.value === 'Server';
 }
 
+/** When the entry's token expires, in Unix seconds. */
+function tokenExpiry(entry: xdr.SorobanAuthorizationEntry): number | undefined {
+  const { signature } = credentialsOf(entry);
+  const token = usesToken(entry) && signature.type === 'scvVec' ? signature.vec?.[1] : undefined;
+  if (token?.type !== 'scvBytes') return undefined;
+  try {
+    const claims = new TextDecoder().decode(token.bytes.toBytes()).split('.')[1] ?? '';
+    const { exp } = JSON.parse(atob(claims.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: unknown };
+    return typeof exp === 'number' ? exp : undefined;
+  } catch {
+    // Unreadable: the caller then treats the record as possibly gone.
+    return undefined;
+  }
+}
+
+/** Whether a rejection means that the authorization was already used. */
+function saysUsed({ refusal, message }: EmptyenvError): boolean {
+  return refusal?.name === 'Replayed' || message.includes('Error(Auth, ExistingValue)');
+}
+
 /**
  * Describes a network error without its request, which can hold the token.
  */
 function describe(error: unknown): string {
   const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status;
   if (typeof status === 'number') return `the RPC server answered HTTP ${status}`;
-  if (error instanceof Error && /^Account not found/i.test(error.message)) {
-    return 'the fee key has no account on this network; send it a few XLM';
-  }
+  if (error instanceof MissingFeeAccount) return error.message;
   return 'the RPC server could not be reached';
 }
 

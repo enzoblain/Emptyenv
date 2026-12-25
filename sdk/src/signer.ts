@@ -48,9 +48,9 @@ export function accountSigner(account: string, prove: Prover): AccountSigner {
   if (!StrKey.isValidContract(account)) {
     throw new TypeError('account must be the address of an Emptyenv account (C...)');
   }
-  const sign: SigningCallback = async (preimage, payload) => ({
-    signatureScVal: await prove(callHash(readCall(preimage, payload, account))),
-    address: account,
-  });
+  const sign: SigningCallback = async (preimage, payload) => {
+    const call = readCall(preimage, payload, account);
+    return { signatureScVal: await prove(callHash(call), call), address: account };
+  };
   return Object.assign(sign, { publicKey: () => account });
 }

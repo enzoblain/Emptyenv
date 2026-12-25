@@ -1,12 +1,15 @@
 import { xdr } from '@stellar/stellar-sdk';
+import type { AuthorizedCallDetails } from './call-hash.ts';
 import { EmptyenvError } from './errors.ts';
 import type { TokenSource } from './token-source.ts';
 
 /**
  * Turns a call hash into the `signature` that the account contract checks.
  * This is the only thing the rest of the SDK knows about the mechanism.
+ *
+ * `call` is what the hash covers. Show a person this, and nothing else.
  */
-export type Prover = (callHash: Uint8Array) => Promise<xdr.ScVal>;
+export type Prover = (callHash: Uint8Array, call: AuthorizedCallDetails) => Promise<xdr.ScVal>;
 
 /** Longest token the contract accepts, in bytes. */
 const MAX_TOKEN_LENGTH = 4096;

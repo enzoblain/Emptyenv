@@ -2,6 +2,7 @@ export {
   AuthorizedCall,
   pay,
   preparePayment,
+  readAccount,
   type CallOptions,
   type Connection,
   type Payer,

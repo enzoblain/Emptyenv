@@ -12,6 +12,14 @@ import { createTestIssuer, TEST_ISSUER } from '../src/testing.ts';
 
 const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
 const HASH = new Uint8Array(32).fill(0xab);
+const CALL = {
+  networkId: HASH,
+  signaturePayload: HASH,
+  account: ACCOUNT,
+  contract: ACCOUNT,
+  functionName: 'transfer',
+  args: [],
+};
 
 test('every contract error has a message, under the same code and name', () => {
   const source = readFileSync(new URL('../../soroban/src/error.rs', import.meta.url), 'utf8');
@@ -27,7 +35,7 @@ test('the proof is the token asked for the hexadecimal call hash', async () => {
       audience = value;
       return 'aa.bb.cc';
     },
-  })(HASH);
+  })(HASH, CALL);
   assert.equal(audience, 'ab'.repeat(32));
   assert.ok(
     proof.equals(
@@ -47,7 +55,7 @@ test('a failing or lying token source never leaks the token', async () => {
     () => Promise.resolve(`${'a'.repeat(4096)}.${token.replaceAll('.', '-')}.b`),
   ];
   for (const getToken of sources) {
-    await assert.rejects(tokenProver({ getToken })(HASH), (error) => {
+    await assert.rejects(tokenProver({ getToken })(HASH, CALL), (error) => {
       assert.ok(error instanceof EmptyenvError);
       assert.equal(error.kind, 'token');
       assert.equal(error.retry, 'new');
