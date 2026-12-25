@@ -61,6 +61,62 @@ The sample function reported these refusals, found by the simulation and not sen
 - These authorizations use `AddressV2` credentials, which stellar-sdk 17 asks for by default. The first run above used `Address`.
 - `create --team` was also run once with the keys Vercel publishes: [deployed](https://stellar.expert/explorer/testnet/tx/9792c24706e664ef23d8cf01deb0fa5f8fd561c88eae2f227ee90d21b0bb003d). That account names a made-up project and never received a token or money.
 
+## One-command demo
+
+Run on 2026-12-25 with `npm run demo`, from a new clone with only Node 24.24 and an empty npm cache: 56 seconds, installation included. **Tokens come from the local test issuer**, not from Vercel. Every run makes a new account.
+
+- Account: [`CCNWPGLPRX7FUCWTMLLBIHKFU4B3BCBR5EC2BFESEL5CCYQVIODIJO4W`](https://stellar.expert/explorer/testnet/contract/CCNWPGLPRX7FUCWTMLLBIHKFU4B3BCBR5EC2BFESEL5CCYQVIODIJO4W)
+- Code downloaded from the account: SHA-256 `52c18ff93d3394a94c398f497729592b70ef85ce033ece3c6950f51aeb7cbed3`
+
+| What | Result |
+|---|---|
+| Deployment | [succeeded](https://stellar.expert/explorer/testnet/tx/d6e814af524d6baa0438bc756c9b61388c4476dd84c021eeac852c1771321b95) |
+| Sample function pays 1 XLM | [paid](https://stellar.expert/explorer/testnet/tx/199620f6d3de4afd6c6991beeac609ff62fdbd2160d1d2f8efa2e7acbb516a79) |
+| Payment without a token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/1cf37f09d0af2df575421bbbb61957f7dba20f9c0abf7d92d35868bb614cd6ea) |
+| The first authorization, copied from the ledger and sent again | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/61dfe05c74fe27392b7398500df22df7d75388431e95391079124bc5733b7845) |
+| Token from a preview deployment | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/22ac33d4eb341bf676393783c0f6b823c531265757464eae88cdcd41815f9e73) |
+| The very same call, same nonce, with a production token | [paid](https://stellar.expert/explorer/testnet/tx/a3bcde127517799338ec4f64bceebc33fbe8b5567aace982fe3b7223abef56ff) |
+| Owner pauses the account | [succeeded](https://stellar.expert/explorer/testnet/tx/cf5de6ad1d8b5b1b8b7581773eabcbd94868ebae9bf9355052b7087434ddc31e) |
+
+Refused in simulation, not sent:
+
+| Call | Reason |
+|---|---|
+| Payment signed by the fee key; new recipient signed by the fee key | `Error(Auth, InvalidAction)`: not a proof the account knows |
+| Token signed by the thief's own key; bad padding | 14 `BadSignature` |
+| The function's ordinary token; the old token on another payment; token for another call | 16 `WrongAudience` |
+| Another project | 17 `WrongProject` |
+| Expired token | 19 `Expired` |
+| Over the daily cap | 7 `OverCap` |
+| Recipient not allowed | 6 `UnknownRecipient` |
+| Expiry written as text; `environment` given twice | 10 `MalformedToken` |
+| Correct payment while paused | 1 `Paused` |
+
+## Contract code
+
+Accounts are created from code already installed on testnet, so nobody needs Rust. To check it:
+
+- **Build it:** `stellar contract build --locked` in `soroban/`, with the versions above, gives this hash on macOS and on the Linux of CI. CI compares its build with [`contracts/emptyenv_account.wasm`](../contracts/emptyenv_account.wasm), byte for byte.
+- **Compare it:** `npm run demo` downloads the code of the account it created and hashes it.
+
+If testnet was reset and no longer has the code, the demo installs that file first. The account command does it with `--wasm contracts/emptyenv_account.wasm`.
+
+### Keep it alive
+
+Code on the ledger has an expiry. It was extended on 2026-12-25 by 180 days, the most the network allows, to ledger 9547109, around 2027-06-23: [transaction](https://stellar.expert/explorer/testnet/tx/bbfe4e5d8c603d360f9067586fa53b0e90fd950ca0c5fecf1eb26dd03dc00985), 54.1 test XLM. After that date the code is archived, not lost: the next deployment restores it and pays for it.
+
+Anyone can extend it again, with the Stellar CLI and a throwaway key:
+
+```bash
+stellar keys generate extender --network testnet --fund
+stellar contract extend --network testnet --source-account extender --durability persistent \
+  --ledgers-to-extend 3110399 \
+  --wasm-hash 52c18ff93d3394a94c398f497729592b70ef85ce033ece3c6950f51aeb7cbed3
+stellar keys rm extender
+```
+
+If testnet answers with an error, run the second command again.
+
 ## Cost
 
 | | Payment, 1121-byte token | Payment, 4046-byte token | Owner action | Limit per transaction |
