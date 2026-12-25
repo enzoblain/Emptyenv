@@ -28,16 +28,19 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 |---|------|------|------------|--------|-------|-----------|--------|
 | T2 | Smart account contract: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account` | contracts/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding | ⬜ |
 | T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/sdk` | sdk/, cli/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet | ⬜ |
-| T4 | Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3 | `feat/demo` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values | ⬜ |
+| T4 | **UI** Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3 | `feat/demo` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values | ⬜ |
 | T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/replay` | scripts/ | A clean clone replays every case with a test issuer and says so | ⬜ |
 
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T6 | README, limits, comparison with Nilkey and Vercel KMS, live link | Dec 28 | T4, T5 | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command | ⬜ |
+| T6 | README, limits, comparison with Nilkey and Vercel KMS, live link | Dec 28 | T4, T5 | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ⬜ |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
+
+## Interface tasks
+Tasks marked **UI** follow [docs/agents/ui.md](agents/ui.md). Load these skills with the Skill tool before writing code: `vectorlab-ux-skills:defaults`, `vectorlab-ux-skills:anti-slop`, `ui-ux-behaves:ui-ux`, plus the ones listed there for the component. Load `vectorlab-ux-skills:page-patterns` before any new page. Run `vectorlab-ux-skills:ux-audit` before opening the pull request.
 
 ## Parallel-work rules
 - One task = one Claude Code session, in its own worktree.
