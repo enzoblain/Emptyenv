@@ -28,7 +28,7 @@ The same on a page, at http://localhost:3219 once it says it is ready. Keys are 
 
 ## Claims and proof
 
-Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger and time of each are written in [testnet evidence](docs/testnet.md), because testnet's RPC servers forget details after about seven days. The explorer links work until testnet is reset.
+Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger and time of each are written in [testnet evidence](docs/testnet.md), because testnet's RPC servers forget details after about seven days. The explorer links work until testnet is reset. The account of one full `npm run demo` run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
 
 | Claim | Proof |
 |---|---|
