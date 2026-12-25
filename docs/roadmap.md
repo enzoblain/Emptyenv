@@ -26,19 +26,21 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1b | Live Vercel token result: deploy the spike, record the report, confirm OIDC or switch to KMS, remove `spike/` | as soon as unblocked | T1, the user's Vercel account | `docs/token-spike-live` | docs/, spike/ | Every "pending" in docs/token-spike.md is replaced by a measured fact and the choice is final | ⛔ blocked: no Vercel account yet |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/account` (T2, T3); `feature/demo` (T4, T5). T1, T1b and T6 go straight to `main`.
+Features, each merged into `main` when finished: `feature/account` (T2, T3); `feature/demo` (T4, T4b, T5). T1, T1b and T6 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
 | T2 | Smart account contract, built against a local test issuer (and announced as such) until T1b: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account-contract` | soroban/, contracts/, docs/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding. Interface in docs/api.md, evidence in docs/testnet.md, shared hashes in contracts/ | ✅ |
 | T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/account-sdk` | sdk/, cli/, docs/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet. Usage in docs/sdk.md, evidence in docs/testnet.md; tokens from the test issuer until T1b | ✅ |
-| T4 | **UI** Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3, T1b | `feat/demo-site` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values; UI skills from docs/agents/ui.md applied, ux-audit clean | ⬜ |
+| T4 | **UI** Demo site, built and verified locally with the test issuer: payout, thief button, replay and preview refusals (hard) | Dec 25 | T3 | `feat/demo-site` | demo/, docs/ | `npm run site` pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values; UI skills from docs/agents/ui.md applied, ux-audit clean. See [demo-site.md](demo-site.md) | ✅ |
+| T4b | One-command deployment of the spike and the site, dry-run tested | Dec 26 | T4 | `feat/demo-deploy` | scripts/, demo/, spike/, docs/ | One command prepares the account and deploys both; its dry run shows every step without a Vercel account; it follows [what a deployment needs](demo-site.md#what-a-deployment-needs) | ⬜ |
+| T4c | Live deployment of the site, with a recorded refusal of a real preview token | as soon as unblocked | T4b, T1b, the user's Vercel account | `docs/demo-live` | demo/recorded.json, docs/, README.md | The live site pays with Vercel tokens; its link is in the README; the preview refusal in `demo/recorded.json` comes from Vercel | ⛔ blocked: no Vercel account yet |
 | T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/demo-replay` | scripts/, contracts/, docs/ | A clean clone replays every case with a test issuer and says so: `npm run demo`, evidence in docs/testnet.md | ✅ |
 
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T6 | README, limits, comparison with Nilkey and Vercel KMS, live link | Dec 28 | T4, T5 | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ⬜ |
+| T6 | README, limits, comparison with Nilkey and Vercel KMS, live link | Dec 28 | T4, T5; T4c for the live link | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ⬜ |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.

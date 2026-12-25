@@ -1,6 +1,6 @@
 # Architecture
 
-The account contract, the [SDK and the account command](sdk.md) are built and tested. The demo site is not yet: see the [roadmap](roadmap.md).
+The account contract, the [SDK and the account command](sdk.md) and the [demo site](demo-site.md) are built and tested on testnet. The site is not deployed yet: see the [roadmap](roadmap.md).
 
 ```mermaid
 sequenceDiagram
@@ -55,7 +55,9 @@ Switching to another mechanism replaces `verifier/token.rs`, `verifier/rsa.rs`, 
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
 | [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo: every case, in order |
 | [`scripts/demo/ledger.ts`](../scripts/demo/ledger.ts) | sends refused calls on purpose, which the SDK never does |
-| [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | forged and malformed proofs |
+| [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | forged and malformed proofs; the site uses both files too |
+| [`demo/lib/server/`](../demo/lib/server) | server of the [demo site](demo-site.md): payment, attacks, limits, safe errors |
+| [`demo/local/`](../demo/local) | runs the site on a computer, with a new account and the test issuer |
 
 ## Traps and answers
 
