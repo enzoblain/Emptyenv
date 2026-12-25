@@ -37,14 +37,16 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 | `sdk/` | `vercelSigner` package | TypeScript |
 | `cli/` | account creation command | TypeScript |
 | `demo/` | demo site | TypeScript, Next.js |
+| `spike/` | throwaway Vercel token measurement, removed by T1b | JavaScript |
 | `contracts/` | example data tested by both sides | JSON |
 
 One component per folder, created by its own task; the folder name is the commit scope.
 
 ## Stack and commands
 
-- Stack: Rust (soroban-sdk 30), TypeScript SDK and CLI, Next.js on Vercel, Stellar testnet
-- Install, run and test, per component: `TBD`
+- Stack: Rust (soroban-sdk 28, the version stellar CLI 28 builds), TypeScript SDK and CLI, Next.js on Vercel, Stellar testnet
+- `spike/`: `cd spike && npm test` (Node 24, no dependencies); deployment in `docs/token-spike.md`
+- Install, run and test, other components: `TBD`
 
 ## Rules
 
