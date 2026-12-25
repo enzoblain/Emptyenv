@@ -38,7 +38,7 @@ const WASM = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 const NOTICE = [
   'TEST TOKENS: the identity tokens in this demo are signed by a local test issuer, not by Vercel.',
   '- This proves what the contract accepts and refuses, on the real Stellar testnet.',
-  '- It does not prove that Vercel issues such tokens: see docs/token-spike.md for what was measured there.',
+  "- It does not show how Vercel's own tokens behave: docs/token-spike.md gives the current state.",
 ];
 
 /**

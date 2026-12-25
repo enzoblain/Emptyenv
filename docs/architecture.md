@@ -95,6 +95,8 @@ The contract does not renew its own code: that costs tens of XLM and would fall 
 - **A stolen function token cannot be revoked.** It stays usable until it expires, and works again after `resume`: stay paused until the tokens issued before the theft have expired. A function token lasts [two hours](https://vercel.com/docs/oidc/reference). The thief can exchange it for payment tokens while it is valid; how long those live is not documented or measured, and the contract only refuses a token that has more than 24 hours left.
 - **A stolen fee key** cannot touch the account's money, but can spend its own balance and block payments until the server gets a new one.
 - **Each payment publishes its token**, which with Vercel's names the team, project, environment and deployment.
+- **Vercel is trusted:** whoever holds its signing key can pay within the rules.
+- **A production build may be able to pay** with its own token: the contract checks the environment, not the kind of token. Not verified on Vercel.
 - **The cap follows UTC days.** Around midnight, up to twice the cap can leave in a short time.
 - **The owner's passkey is the only way to recover.** If it is lost, funds can only leave as server payments. Use a synced passkey.
 - **The key delay protects against a wrong key, not a stolen passkey**, which can withdraw at once.

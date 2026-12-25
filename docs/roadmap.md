@@ -50,7 +50,7 @@ Each of these is true only until Vercel has been measured. `npm run deploy` rewr
 |---|---|
 | [README](../README.md) | the "Nothing has run on Vercel yet" note; add the live link and live transactions; "Claims and proof" says test tokens; the lifetime in "Limits"; "would publish" the names; Nilkey "ahead on one point" and the KMS comparison; "Unfinished, and next" |
 | [submission.md](submission.md) | "Status", "Demo" (live link), "Similar projects", "Limits" (lifetime, "would publish"), "Unfinished", the criteria table |
-| [architecture.md](architecture.md) | "The site is not deployed yet"; "has never seen a token signed by Vercel"; the open question in "Who can do what"; "Switching to Vercel KMS" (keep or remove); the unmeasured token lifetime in "Limits" |
+| [architecture.md](architecture.md) | "The site is not deployed yet"; "has never seen a token signed by Vercel"; the open question in "Who can do what"; "Switching to Vercel KMS" (keep or remove); the unmeasured token lifetime and the unverified build token in "Limits" |
 | [demo-site.md](demo-site.md) | "It is not deployed yet"; "It has never run against the real Vercel" |
 | [deploy.md](deploy.md) | "It has never run against the real Vercel"; "Not verified on Vercel" |
 | [sdk.md](sdk.md) | "Nothing here has run on Vercel yet" |

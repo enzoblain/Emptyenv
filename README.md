@@ -40,7 +40,7 @@ Transactions are from 2026-12-25 on testnet, with test tokens. Result, ledger an
 | A preview's token is refused, and the same call with a production token is paid | [refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
 | Daily cap, allow list, project and expiry hold | [payment tests](soroban/src/test/payment.rs), [token tests](soroban/src/test/token.rs), failed transactions [over the cap](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a) and [expired](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
 | The owner stops and restarts payments with a passkey (a virtual one in Chrome here) | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
-| A retry never pays twice | [SDK tests](sdk/test/authorized-call.test.ts) |
+| The SDK's own retries never pay twice; a new `pay` after an error [can](docs/sdk.md#never-pay-twice) | [SDK tests](sdk/test/authorized-call.test.ts) |
 | The code on testnet is this source | CI [rebuilds the contract and compares every byte](.github/workflows/ci.yml); `npm run demo` hashes the code of the account it created |
 
 ## The problem
@@ -49,11 +49,7 @@ An app that pays from its server usually keeps the account's secret key in an en
 
 ## How it works
 
-The money sits in a smart account, a Soroban contract. For each payment:
-
-1. The server hashes the exact call: account, token, recipient, amount, and a single-use value.
-2. It asks Vercel for an identity token whose audience is that hash.
-3. The contract verifies the token's RSA signature, issuer, project, `production` environment and hash, then its own rules: daily cap, allowed recipients, not paused.
+The money sits in a smart account, a Soroban contract. For each payment the server hashes the exact call and asks Vercel for an identity token whose audience is that hash. The contract verifies the token's RSA signature, issuer, project, `production` environment and hash, then applies its rules: daily cap, allowed recipients, not paused.
 
 ```mermaid
 flowchart LR
@@ -79,35 +75,37 @@ Full function: [`sdk/examples/payout.ts`](sdk/examples/payout.ts). You also crea
 
 ## Limits
 
-- **Malicious code in the server, or a stolen function token, pays within the rules:** to allowed recipients, up to the daily cap.
-- **A stolen function token stays usable until it expires, also after `resume`.** Pause, and stay paused until the tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference) for a function token; how long a token exchanged from it lives is not documented or measured.
-- **A stolen fee key can spend its own XLM and block payments.** It cannot touch the account's money. Replace it.
-- **A lost passkey cannot be recovered.** The money can then only leave as server payments.
+- **Malicious code in the server, or a stolen function token, pays within the rules:** allowed recipients, daily cap. Code running in a production build may also be able to pay with the build's token (not verified).
+- **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference) for a function token; the life of a token exchanged from it is not documented or measured.
+- **Vercel is trusted:** whoever holds its signing key can pay within the rules. If Vercel changes its key, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
+- **A stolen passkey can withdraw everything.** A lost one cannot be recovered: the money then only leaves as server payments.
+- **A stolen fee key spends its own XLM and blocks payments,** not the account's money. Replace it.
 - **The cap follows UTC days:** around midnight, up to twice the cap can leave.
-- **Payments are public about your deployment.** With Vercel's tokens, each one would publish the team, project, environment and deployment names on the ledger.
+- **With Vercel's tokens, each payment would publish** the team, project, environment and deployment names.
 - **Vercel only. Testnet only. No audit.**
 
 ## Similar projects
 
-Both read on 2026-12-25.
+Tying a signed identity token to one call is not new. What we add is whose identity it is, a server's deployment (this project, production and not preview), with the payment rules in the contract. Read on 2026-12-25:
 
-- **[Nilkey](https://github.com/lidxgoesgiri/nilkey)** uses the same mechanism for GitHub robots: a GitHub Actions run gets a token naming one call, and a Soroban account checks its RSA signature and claims, to upgrade a contract without a stored key. It is ahead on one point: its own evidence shows runs on testnet with real GitHub tokens, where we have none from Vercel yet. Emptyenv is for payments made by a Vercel app, with a daily cap, an allow list and a pause.
-- **[Vercel KMS](https://vercel.com/docs/kms)** (beta) already signs without a key in the environment: the private key stays at Vercel, and a deployment asks for a signature with its identity token, under a [project grant](https://vercel.com/docs/kms/concepts/project-grants). No token would be published, so our open question does not arise. We found no spending limit in its documentation, and a contract that only checks a KMS signature cannot see which project or environment asked for it: Vercel decides that. With an OIDC token the contract checks both itself. KMS with a cap in the contract is our [fallback](docs/token-spike.md#choice-and-switch-rule), and it is [more than a small change](docs/architecture.md#switching-to-vercel-kms).
+- **[Nilkey](https://github.com/lidxgoesgiri/nilkey):** the same mechanism for GitHub Actions, to upgrade a contract without a stored key. It is ahead of us: runs on testnet with real GitHub tokens, a public site and API, and a second repository that uses it.
+- **[LetMeIn](https://github.com/astrorehan/letmein)** (same hackathon): a Soroban contract checks Google's token, bound to one action, to recover a person's account.
+- **[Vercel KMS](https://vercel.com/docs/kms)** (beta): signs without a key in the environment and publishes no token. Vercel [advises one issuer per project and environment](https://vercel.com/docs/kms#best-practices), so a contract trusting that key gets the separation, enforced by Vercel rather than read by the contract. We found no spending limit in its documentation. KMS with a cap in the contract is our [fallback](docs/token-spike.md#choice-and-switch-rule), [more than a small change](docs/architecture.md#switching-to-vercel-kms).
+
+Zero-knowledge Google logins on Stellar ([StellaRay](https://github.com/Adwaitbytes/StellaRay), [stellar-zklogin](https://github.com/nobak-net/stellar-zklogin)) are a different approach.
 
 ## Unfinished, and next
 
-- **The live run on Vercel:** measure the tokens, decide between OIDC and KMS, put the site online with [`npm run deploy`](docs/deploy.md). It was only tested against a fake Vercel.
-- The size of a real Vercel token is unknown; the contract accepts 4096 bytes.
-- The package is not on npm: it is used from this repository.
-- After the hackathon: an audit before any real money.
+- **The live run on Vercel:** measure the tokens, choose OIDC or KMS, put the site online with [`npm run deploy`](docs/deploy.md), so far only tested against a fake Vercel.
+- The package is not on npm. An audit comes before any real money.
 
 ## Built with Stellar
 
-- **Soroban custom account** (`__check_auth`): the money sits in a contract that decides what to authorize. [`soroban/src/lib.rs`](soroban/src/lib.rs)
-- **RSA in a contract:** the host has no RSA function, so the contract verifies RS256 itself, for [about 23 M instructions per payment](docs/testnet.md#cost). [`soroban/src/verifier/`](soroban/src/verifier/)
-- **`secp256r1` host function:** the owner acts with a passkey. [`soroban/src/owner.rs`](soroban/src/owner.rs)
-- **stellar-sdk authorization entries:** `vercelSigner` is a `SigningCallback`, used where a `Keypair` would sign. [`sdk/src/signer.ts`](sdk/src/signer.ts)
-- **Soroban RPC:** every payment is simulated with its signed entry, and its nonce is read back so that a retry never pays twice. [`sdk/src/authorized-call.ts`](sdk/src/authorized-call.ts)
+- **Soroban custom account** (`__check_auth`): [`soroban/src/lib.rs`](soroban/src/lib.rs)
+- **RS256 verified in the contract,** [about 23 M instructions per payment](docs/testnet.md#cost): [`soroban/src/verifier/`](soroban/src/verifier/)
+- **`secp256r1` host function** for the owner's passkey: [`soroban/src/owner.rs`](soroban/src/owner.rs)
+- **Authorization entries:** `vercelSigner` is a stellar-sdk `SigningCallback`: [`sdk/src/signer.ts`](sdk/src/signer.ts)
+- **Soroban RPC:** simulation with the signed entry, nonce read back before a retry: [`sdk/src/authorized-call.ts`](sdk/src/authorized-call.ts)
 
 ## Getting started
 
@@ -116,7 +114,7 @@ Node 24 or later. To build the contract, also Rust 1.97.1 with the `wasm32v1-non
 ```bash
 npm ci                             # install and build
 npm test                           # unit tests of every package
-npm run testnet                    # SDK and account command, on testnet
+npm run testnet                    # SDK and account command, on testnet (passkey part: needs Chrome, or CHROME_PATH)
 npm run emptyenv -- --help         # create and manage an account
 ```
 

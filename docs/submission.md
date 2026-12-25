@@ -39,7 +39,7 @@ npm run site    # the same on a page, at http://localhost:3219
 | Working product | A payment from the account, on testnet | https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e |
 | Working product | A preview's token refused, the same call with a production token paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
 | Working product | A replay refused | https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5 |
-| Innovation | A Soroban account that verifies an RS256 identity token made for one call | https://github.com/enzoblain/Emptyenv/tree/main/soroban/src/verifier |
+| Innovation | A server's deployment identity (project, production and not preview) as the signature of a payment, with the payment rules in the contract | https://github.com/enzoblain/Emptyenv/tree/main/soroban/src/verifier |
 | Market fit | For Vercel apps that pay: an SDK signer, a command that creates the account, a kill switch | https://github.com/enzoblain/Emptyenv/blob/main/docs/sdk.md |
 | Code quality | Contract, SDK, command and site tests in CI; the deployed code is rebuilt and compared byte for byte | https://github.com/enzoblain/Emptyenv/blob/main/.github/workflows/ci.yml |
 
@@ -47,15 +47,20 @@ Transactions are from 2026-12-25; their results are written in https://github.co
 
 ### Similar projects
 
-- **Nilkey** (https://github.com/lidxgoesgiri/nilkey) uses the same mechanism for GitHub robots, to upgrade a Soroban contract without a stored key, and has run with real GitHub tokens. Emptyenv is for payments from a Vercel app, with a cap, an allow list and a pause.
-- **Vercel KMS** (https://vercel.com/docs/kms, beta) already signs without a key in the environment and publishes no token. We found no spending limit in its documentation, and a contract that only checks its signature cannot see the project or environment. It is our fallback.
+Tying a signed identity token to one call is not new. What we add is whose identity it is, a server's deployment, with the payment rules in the contract.
+
+- **Nilkey** (https://github.com/lidxgoesgiri/nilkey): the same mechanism for GitHub Actions, to upgrade a contract without a stored key. It is ahead of us: real GitHub tokens on testnet, a public site and API, and a second repository that uses it.
+- **LetMeIn** (https://github.com/astrorehan/letmein, same hackathon): a Soroban contract checks Google's token, bound to one action, to recover a person's account.
+- **Vercel KMS** (https://vercel.com/docs/kms, beta): signs without a key in the environment and publishes no token. Vercel advises one issuer per project and environment, so a contract trusting that key gets the separation, enforced by Vercel rather than read by the contract. We found no spending limit in its documentation. It is our fallback.
+- Zero-knowledge Google logins on Stellar (StellaRay, stellar-zklogin) are a different approach.
 
 ### Limits
 
-- Malicious code in the server, or a stolen function token, pays within the rules.
-- A stolen function token stays usable until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours for a function token; the life of a token exchanged from it is not documented or measured.
-- A stolen fee key can spend its own XLM and block payments, not touch the account's money.
-- A lost passkey cannot be recovered.
+- Malicious code in the server, or a stolen function token, pays within the rules. Code running in a production build may also be able to pay with the build's token (not verified).
+- A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours for a function token; the life of a token exchanged from it is not documented or measured.
+- Vercel is trusted: whoever holds its signing key can pay within the rules. If Vercel changes its key, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
+- A stolen passkey can withdraw everything. A lost one cannot be recovered.
+- A stolen fee key spends its own XLM and blocks payments, not the account's money.
 - The cap follows UTC days: up to twice the cap can leave around midnight.
 - With Vercel's tokens, each payment would publish the team, project, environment and deployment names on the ledger.
 - Vercel only, testnet only, no audit.
