@@ -30,22 +30,22 @@ Refused in simulation, not sent: another project (17), over the cap (7), unknown
 
 Run on 2026-12-25 with `npm run testnet`: the [SDK](sdk.md) and the account command, on the code above. **Tokens come from the local test issuer**, not from Vercel. Keys were thrown away.
 
-- Account owned by the software test owner: [`CCMPUYGBR64FJ73PXYRQZ4CJPNXLWZ7MT2EL2IDJFIU4JFP36GO4CBUK`](https://stellar.expert/explorer/testnet/contract/CCMPUYGBR64FJ73PXYRQZ4CJPNXLWZ7MT2EL2IDJFIU4JFP36GO4CBUK)
-- Account owned by a passkey, created on the command's page in Chrome with a virtual device: [`CDK4V6HIROY23MLLCYPI7AFPFEJJW26FN6YFU3QEGIIIRWVUTYGTGLWC`](https://stellar.expert/explorer/testnet/contract/CDK4V6HIROY23MLLCYPI7AFPFEJJW26FN6YFU3QEGIIIRWVUTYGTGLWC)
+- Account owned by the software test owner: [`CAZQPJJJFNGHP3UGLVFSOK2QG5MXC7FGNYCMOJBFIC55SITKEK6HW7RY`](https://stellar.expert/explorer/testnet/contract/CAZQPJJJFNGHP3UGLVFSOK2QG5MXC7FGNYCMOJBFIC55SITKEK6HW7RY)
+- Account owned by a passkey, created on the command's page in Chrome with a virtual device: [`CAUX3UTKBGB2SF3EXHGA7YV7EQTLNH4H6W5AK2TCZZMWXSNJG257THPU`](https://stellar.expert/explorer/testnet/contract/CAUX3UTKBGB2SF3EXHGA7YV7EQTLNH4H6W5AK2TCZZMWXSNJG257THPU)
 
 | What | Result |
 |---|---|
-| `create`, software owner | [deployed](https://stellar.expert/explorer/testnet/tx/83f5262a4f83260ba48071deccbe026012d3a96aa8a99cc62da8454613c2670a) |
-| `fund` | [10 XLM](https://stellar.expert/explorer/testnet/tx/1d8527843ec992079408ea415f337d28cf65a5869a4a70bf77af29a8c129d57d) |
-| [Sample function](../sdk/examples/payout.ts) with `vercelSigner` pays 1 XLM | [paid](https://stellar.expert/explorer/testnet/tx/857922d318d1dcff75736e4b33298cb3b1f342fcbcfbb04c412c4f09e7b59401) |
-| `pause` | [succeeded](https://stellar.expert/explorer/testnet/tx/ee1ba594531798beacd13d457184d090d2c080bb139d3557258cb5c082ed3065) |
-| `resume` | [succeeded](https://stellar.expert/explorer/testnet/tx/cee8e4993e78fa5207a0c722ae5eb6c58872d61ec9c6d4643e32798080a64314) |
-| Second payment, saved before sending | [paid](https://stellar.expert/explorer/testnet/tx/0421c681c0acb81b645b170929ece375f45cce8555ded16518d0544347c9d352) |
+| `create`, software owner | [deployed](https://stellar.expert/explorer/testnet/tx/02cad602f7cc91c34f35b4b786e29b496d8d99ad8ac1bd8f5ab13b3b3318f891) |
+| `fund` | [10 XLM](https://stellar.expert/explorer/testnet/tx/e90eee46fe470e088a7616e3f0c45b215a9e9d0f945d3cbd22f5cba06b614549) |
+| [Sample function](../sdk/examples/payout.ts) with `vercelSigner` pays 1 XLM | [paid](https://stellar.expert/explorer/testnet/tx/7378d6045725c6ade3c32e23111eae3dd21dea66a884cdc00df92ea27b0cdd5d) |
+| `pause` | [succeeded](https://stellar.expert/explorer/testnet/tx/b0292ad9688ba4788121c680c4762bdf35187dd35752cab5fb3bb1134eb20828) |
+| `resume` | [succeeded](https://stellar.expert/explorer/testnet/tx/a6d41369d28927c1d889580bbf2e980cd0bd11404aa101a8931f4efca9adcfe5) |
+| Second payment, saved before sending | [paid](https://stellar.expert/explorer/testnet/tx/d43319caab39484f944634c970423d659b405abeee0a334e6f9d08c2f2648745) |
 | The saved payment submitted again | recognized as made, nothing sent, recipient's balance unchanged |
-| Same `pay` call with a plain `Keypair` | [paid](https://stellar.expert/explorer/testnet/tx/610ae2a6cdfb66d2bf20d7df4ea4ffeaabb0cf055a14c5a9a443add78cf095ce) |
-| `withdraw` 1 XLM | [succeeded](https://stellar.expert/explorer/testnet/tx/65542daf5bf31ccba26e31d3daf291df9cb70449a2b485a91637aa5408bbe45c) |
-| `create`, passkey owner | [deployed](https://stellar.expert/explorer/testnet/tx/87a79f0d2d6fb8841598cd97ebb4d7f2553a186e324e1c7281c63da777add218) |
-| `pause` and `resume` with the passkey | [paused](https://stellar.expert/explorer/testnet/tx/44adf20423a79927e49c1b9be2d61a53070f595332d48c5df88eb6e2097d96be), [resumed](https://stellar.expert/explorer/testnet/tx/7bb7ae51d049da9f1c8128a6cd74858597d387621e98a59744292e55c239f945) |
+| Same `pay` call with a plain `Keypair` | [paid](https://stellar.expert/explorer/testnet/tx/928c25e5a0f3c5a5c35b919e2520ad029d80f53655089c6f2b2cea98c1c0a2c5) |
+| `withdraw` 1 XLM | [succeeded](https://stellar.expert/explorer/testnet/tx/8d1df38403bb9cbc1035dcb80945d72474c3487811f60e388d062c08c0554484) |
+| `create`, passkey owner | [deployed](https://stellar.expert/explorer/testnet/tx/1a4a19a11908e65c7c78c659549e6fedb933d7df73ec7b5a1c792ca809f57b03) |
+| `pause` and `resume` with the passkey | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
 
 The sample function reported these refusals, found by the simulation and not sent:
 

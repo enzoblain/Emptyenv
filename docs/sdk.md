@@ -54,7 +54,14 @@ Before reporting a refusal or a failure, the SDK reads again whether the payment
 
 `call.simulate()` asks the network whether the call would pass, and sends nothing.
 
-**The RPC server is not trusted with the payment.** The SDK builds the call from your arguments and signs only if the server asks for exactly that call, with nothing nested. It checks again before each attempt. Requests time out after 10 seconds.
+### What a dishonest RPC server can do
+
+- **It cannot change the payment**: neither recipient, amount, token nor function. The SDK builds the call from your arguments, and signs only if the server asks for exactly that call with nothing nested. It checks again before each attempt.
+- **It cannot use one authorization twice**: the ledger refuses.
+- **It can lie about the result.** It can report a payment that was not made, or hide one that was. The SDK then answers `expired` with `retry: 'new'`, and a new `pay` pays a second time. For a server payment, the account's daily cap still applies.
+- **It can block payments, and raise the network fee**, which the fee key pays.
+
+Use a server you trust: set `STELLAR_RPC_URL`. Requests time out after 10 seconds.
 
 Several functions can share one fee key: a transaction that loses the race for its sequence number is built again with the same authorization.
 
@@ -119,7 +126,8 @@ npm run emptyenv -- create --project prj_... --team my-team --cap 5 --recipient 
 - **Testnet only.** Other networks are refused.
 
 - **A published key the contract cannot use** is skipped and named. The command fails only if none is left.
-- **After a network failure, run the command again.** `fund` writes its transaction to `.emptyenv/pending-transfer.json` before sending it, and looks for it first next time: the same money is not sent twice. An owner action waits until its approval is used or expired, about five minutes at most.
+- **After a network failure, run the command again.** `fund` and `withdraw` write the transfer to `.emptyenv/pending-transfer.json` before sending it. The next `fund` or `withdraw` looks for it first, for about five minutes at most: if it was made and you ask for the same one, nothing is sent again. The other owner actions can be repeated without harm.
+- **If a transfer's result stays unknown,** for example after days, the command gives a link. Look for the transfer there, then delete `.emptyenv/pending-transfer.json`. Run the command again only if the transfer is missing.
 
 ### Keys
 
