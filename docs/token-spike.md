@@ -129,6 +129,8 @@ trait CallVerifier {
 - The caps and allow list never rely on a claim, so they hold even if the verifier is wrong.
 - A KMS verifier would use `secp256r1_verify`, which rejects signatures whose `s` is not in low form: the SDK has to normalize it.
 
+T2 built this: see [architecture](architecture.md) and the [contract interface](api.md).
+
 Until T1b, the contract and SDK are built against a local test issuer. Tests, docs and demos must say so.
 
 ## Toolchain check
