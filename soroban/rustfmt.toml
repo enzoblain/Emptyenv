@@ -1,0 +1,2 @@
+# Repository defaults, so that a personal configuration cannot change the format.
+edition = "2021"

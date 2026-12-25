@@ -1,0 +1,105 @@
+{
+  "description": "Call hashes defined in docs/api.md. Every address is made up. Computed with @stellar/stellar-sdk, checked by the contract tests.",
+  "cases": [
+    {
+      "name": "payment to an account",
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "account": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K",
+      "contract": "CD5TXBATQJODLXA76LARDREPM2GHMKKCJORJ4EVZQXU3VHEZUO6DSVNG",
+      "function": "transfer",
+      "args": [
+        {
+          "type": "address",
+          "value": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K"
+        },
+        {
+          "type": "address",
+          "value": "GBSIFNPLAS26WIQHCFCVGNB7GMHJMLAT7TDOXR2DWZGF4DS3MWHIYEPE"
+        },
+        {
+          "type": "i128",
+          "value": "10000000"
+        }
+      ],
+      "nonce": "1234567890123456789",
+      "signatureExpirationLedger": 1000100,
+      "signaturePayload": "0e5660baac3b5d5d3539cbe55b9bda3de48b127be85bac6b74a85b2c670ff43c",
+      "preimage": "656d707479656e763a63616c6c3a7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720e5660baac3b5d5d3539cbe55b9bda3de48b127be85bac6b74a85b2c670ff43c00000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c0000001200000001fb3b8413825c35dc1ff2c111c48f668c7629424ba29e12b985e9ba9c99a3bc390000000f000000087472616e7366657200000010000000010000000300000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c0000001200000000000000006482b5eb04b5eb2207114553343f330e962c13fcc6ebc743b64c5e0e5b658e8c0000000a00000000000000000000000000989680",
+      "callHash": "ddb5f65cb7953fbbcb0a6a9e5dff3c41302dadfa771598000f156063330f1cbc",
+      "challenge": "3bX2XLeVP7vLCmqeXf88QTAtrfp3FZgADxVgYzMPHLw"
+    },
+    {
+      "name": "payment to a contract, negative nonce, large amount",
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "account": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K",
+      "contract": "CD5TXBATQJODLXA76LARDREPM2GHMKKCJORJ4EVZQXU3VHEZUO6DSVNG",
+      "function": "transfer",
+      "args": [
+        {
+          "type": "address",
+          "value": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K"
+        },
+        {
+          "type": "address",
+          "value": "CBSIFNPLAS26WIQHCFCVGNB7GMHJMLAT7TDOXR2DWZGF4DS3MWHIZAK5"
+        },
+        {
+          "type": "i128",
+          "value": "170141183460469231731687303715884105727"
+        }
+      ],
+      "nonce": "-5",
+      "signatureExpirationLedger": 4294967295,
+      "signaturePayload": "e566719cccf23ce305bce28945c09a4a56f564a2d256ba68f8c73608c65ab626",
+      "preimage": "656d707479656e763a63616c6c3a7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472e566719cccf23ce305bce28945c09a4a56f564a2d256ba68f8c73608c65ab62600000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c0000001200000001fb3b8413825c35dc1ff2c111c48f668c7629424ba29e12b985e9ba9c99a3bc390000000f000000087472616e7366657200000010000000010000000300000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c00000012000000016482b5eb04b5eb2207114553343f330e962c13fcc6ebc743b64c5e0e5b658e8c0000000a7fffffffffffffffffffffffffffffff",
+      "callHash": "de530da649e7acec236a44d90d8f20b21722a11b7ebf4ad065d21672425e5af9",
+      "challenge": "3lMNpknnrOwjakTZDY8gshcioRt-v0rQZdIWckJeWvk"
+    },
+    {
+      "name": "owner pauses the account",
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "account": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K",
+      "contract": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K",
+      "function": "set_paused",
+      "args": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "nonce": "0",
+      "signatureExpirationLedger": 1,
+      "signaturePayload": "74d26086f2940a37efa02877e569c55f6b4e567c94c985e2f0221cd2838555a3",
+      "preimage": "656d707479656e763a63616c6c3a7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd47274d26086f2940a37efa02877e569c55f6b4e567c94c985e2f0221cd2838555a300000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c00000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c0000000f0000000a7365745f70617573656400000000001000000001000000010000000000000001",
+      "callHash": "63fcec25ef84d24b8b74100618aab2c88219781a7a4004273b9d5669426f750e",
+      "challenge": "Y_zsJe-E0kuLdBAGGKqyyIIZeBp6QAQnO51WaUJvdQ4"
+    },
+    {
+      "name": "payment on a local network",
+      "networkPassphrase": "Standalone Network ; February 2017",
+      "account": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K",
+      "contract": "CD5TXBATQJODLXA76LARDREPM2GHMKKCJORJ4EVZQXU3VHEZUO6DSVNG",
+      "function": "transfer",
+      "args": [
+        {
+          "type": "address",
+          "value": "CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K"
+        },
+        {
+          "type": "address",
+          "value": "GBSIFNPLAS26WIQHCFCVGNB7GMHJMLAT7TDOXR2DWZGF4DS3MWHIYEPE"
+        },
+        {
+          "type": "i128",
+          "value": "1"
+        }
+      ],
+      "nonce": "1",
+      "signatureExpirationLedger": 100,
+      "signaturePayload": "39580747508d4d411813f9eaa70dabd4ae65dd0df467538dcca01b879f3dd479",
+      "preimage": "656d707479656e763a63616c6c3a7631baefd734b8d3e48472cff83912375fedbc7573701912fe308af730180f97d74a39580747508d4d411813f9eaa70dabd4ae65dd0df467538dcca01b879f3dd47900000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c0000001200000001fb3b8413825c35dc1ff2c111c48f668c7629424ba29e12b985e9ba9c99a3bc390000000f000000087472616e7366657200000010000000010000000300000012000000013e9996e1549dd561968ac23c2da352cc6480f7c06a0a15a2e85324543611f25c0000001200000000000000006482b5eb04b5eb2207114553343f330e962c13fcc6ebc743b64c5e0e5b658e8c0000000a00000000000000000000000000000001",
+      "callHash": "76ae026a15d87c1cc0127e03145ce39451fb9c8d82f3aa1af1e7635160063176",
+      "challenge": "dq4CahXYfBzAEn4DFFzjlFH7nI2C86oa8edjUWAGMXY"
+    }
+  ]
+}
