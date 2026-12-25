@@ -64,8 +64,8 @@ const $ = (id) => document.getElementById(id);
 const decode = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 const encode = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 
-async function create(step) {
-  const { response, rawId } = await navigator.credentials.create({ publicKey: {
+async function create(step, signal) {
+  const { response, rawId } = await navigator.credentials.create({ signal, publicKey: {
     rp: { id: 'localhost', name: 'Emptyenv' },
     user: { id: crypto.getRandomValues(new Uint8Array(16)), name: step.name, displayName: step.name },
     challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -77,8 +77,8 @@ async function create(step) {
   return { credentialId: encode(rawId), publicKey: encode(spki) };
 }
 
-async function approve(step) {
-  const { response } = await navigator.credentials.get({ publicKey: {
+async function approve(step, signal) {
+  const { response } = await navigator.credentials.get({ signal, publicKey: {
     rpId: 'localhost',
     challenge: decode(step.challenge),
     userVerification: 'required',
@@ -111,40 +111,53 @@ function show(step) {
   $('title').focus();
 }
 
-/** Resolves once the owner decided and the terminal has the answer. */
+const STOPPED = { title: 'The command has stopped waiting', text: 'Look at the terminal for the result. To try again, run the command again.' };
+
+/** Lets the owner answer one step. Returns what cancels it. */
 function decide(step) {
-  return new Promise((resolve) => {
-    let busy = false;
-    const send = async (answer) => {
+  const cancel = new AbortController();
+  let busy = false;
+  const setBusy = (value) => {
+    busy = value;
+    for (const id of ['confirm', 'reject']) {
+      if (value) $(id).setAttribute('aria-disabled', 'true');
+      else $(id).removeAttribute('aria-disabled');
+    }
+  };
+  setBusy(false);
+  const send = async (answer) => {
+    let accepted = false;
+    try {
       const reply = await fetch('answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step: step.id, ...answer }) });
-      if (!reply.ok) throw new Error('refused');
-      resolve();
-    };
-    const run = async (work, failure) => {
-      if (busy) return;
-      busy = true;
-      $('error').hidden = true;
-      $('confirm').setAttribute('aria-disabled', 'true');
-      $('reject').setAttribute('aria-disabled', 'true');
-      try {
-        await work();
-      } catch {
-        $('error').textContent = failure;
-        $('error').hidden = false;
-      } finally {
-        busy = false;
-        $('confirm').removeAttribute('aria-disabled');
-        $('reject').removeAttribute('aria-disabled');
-        $('confirm').textContent = step.action;
-      }
-    };
-    $('confirm').onclick = () => run(async () => {
-      $('confirm').textContent = 'Waiting for the passkey…';
-      const result = await (step.type === 'create' ? create : approve)(step);
-      await send({ result });
-    }, 'The passkey was not used, so nothing changed. Try again, or use the other button to stop the command.');
-    $('reject').onclick = () => run(() => send({ rejected: true }), 'The terminal did not answer. Run the command again.');
-  });
+      accepted = reply.ok;
+    } catch {}
+    // Nobody waits for this answer any more, so trying again cannot help.
+    if (!accepted && !cancel.signal.aborted) show(STOPPED);
+  };
+  $('confirm').onclick = async () => {
+    if (busy) return;
+    setBusy(true);
+    $('error').hidden = true;
+    $('confirm').textContent = 'Waiting for the passkey…';
+    let result;
+    try {
+      result = await (step.type === 'create' ? create : approve)(step, cancel.signal);
+    } catch {
+      if (cancel.signal.aborted) return;
+      $('error').textContent = 'The passkey was not used, so nothing changed. Try again, or use the other button to stop the command.';
+      $('error').hidden = false;
+      $('confirm').textContent = step.action;
+      setBusy(false);
+      return;
+    }
+    await send({ result });
+  };
+  $('reject').onclick = async () => {
+    if (busy) return;
+    setBusy(true);
+    await send({ rejected: true });
+  };
+  return cancel;
 }
 
 (async () => {
@@ -153,21 +166,23 @@ function decide(step) {
     return;
   }
   let last = 0;
+  let decision;
   for (;;) {
     let step;
     try {
+      // Also asked while a decision is open: the command may move on or stop.
       const reply = await fetch('step?after=' + last);
       if (reply.status === 204) continue;
       if (!reply.ok) throw new Error();
       step = await reply.json();
     } catch {
-      show({ title: 'The command has stopped', text: 'Look at the terminal for the result. To try again, run the command again.' });
-      return;
+      step = { ...STOPPED, type: 'done' };
     }
+    decision?.abort();
     last = step.id;
     show(step);
     if (step.type === 'done') return;
-    if (step.action) await decide(step);
+    decision = step.action ? decide(step) : undefined;
   }
 })();
 </script>

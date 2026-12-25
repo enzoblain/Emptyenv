@@ -93,6 +93,7 @@ export class PasskeyPage {
   /** Shows the last step and stops serving the page. */
   async close(message: string): Promise<void> {
     if (!this.#opened) return;
+    this.#answer?.reject(new CliError('The passkey page was closed.'));
     this.#show({ type: 'done', title: message, text: 'Close this tab and go back to the terminal.' });
     // The page asks for it by itself, unless its tab was closed.
     let timer: NodeJS.Timeout | undefined;

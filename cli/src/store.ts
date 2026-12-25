@@ -1,8 +1,8 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Keypair } from '@stellar/stellar-sdk';
 import { CliError } from './failure.ts';
-import type { Network } from './network.ts';
+import { ensureFunded, type Network, type Pending } from './network.ts';
 
 /** Environment variables that hold a secret. All are for testnet only. */
 const SECRETS = ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY', 'EMPTYENV_TEST_ISSUER_KEY'] as const;
@@ -13,6 +13,14 @@ export interface AccountRecord {
   owner: 'passkey' | 'test';
   /** Which passkey to ask for. */
   credentialId?: string;
+}
+
+/** A transfer from the fee key whose result was not known when it was sent. */
+export interface PendingTransfer extends Pending {
+  account: string;
+  token: string;
+  /** In the token's smallest unit. */
+  amount: string;
 }
 
 /**
@@ -57,6 +65,26 @@ export class Store {
     return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as AccountRecord) : undefined;
   }
 
+  /** Remembers a transfer before it is sent, so that no run sends it twice. */
+  savePending(transfer: PendingTransfer): void {
+    this.#prepare();
+    writeFileSync(this.#pendingFile, `${JSON.stringify(transfer, null, 2)}\n`);
+  }
+
+  pending(): PendingTransfer | undefined {
+    return existsSync(this.#pendingFile)
+      ? (JSON.parse(readFileSync(this.#pendingFile, 'utf8')) as PendingTransfer)
+      : undefined;
+  }
+
+  clearPending(): void {
+    rmSync(this.#pendingFile, { force: true });
+  }
+
+  get #pendingFile(): string {
+    return join(this.#folder, 'pending-transfer.json');
+  }
+
   #prepare(): void {
     mkdirSync(this.#folder, { recursive: true, mode: 0o700 });
     writeFileSync(join(this.#folder, '.gitignore'), '*\n');
@@ -65,19 +93,18 @@ export class Store {
 
 /**
  * The key that submits transactions and pays their fees. It has no right over
- * an account's money. Created and funded by friendbot if there is none.
+ * an account's money. Created if there is none. Friendbot funds it whenever it
+ * has no account, so a failure of friendbot is repaired by the next command.
  */
 export async function feeKey(network: Network, store: Store): Promise<Keypair> {
   const secret = process.env.FEE_PAYER_SECRET_KEY;
-  if (secret) {
-    try {
-      return Keypair.fromSecret(secret);
-    } catch {
-      throw new CliError('FEE_PAYER_SECRET_KEY is not a Stellar secret key (S...).');
-    }
+  let key: Keypair;
+  try {
+    key = secret ? Keypair.fromSecret(secret) : Keypair.random();
+  } catch {
+    throw new CliError('FEE_PAYER_SECRET_KEY is not a Stellar secret key (S...).');
   }
-  const key = Keypair.random();
-  store.addSecret('FEE_PAYER_SECRET_KEY', key.secret());
-  await network.server.fundAddress(key.publicKey());
+  if (!secret) store.addSecret('FEE_PAYER_SECRET_KEY', key.secret());
+  await ensureFunded(network, key.publicKey());
   return key;
 }

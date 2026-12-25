@@ -55,9 +55,9 @@ test('issuer keys come from the team, and only usable ones', async () => {
 
   await assert.rejects(fetchSigningKeys(issuer, async () => new Response('', { status: 404 })), /could not be downloaded/);
   for (const change of [{ e: 'Aw' }, { kty: 'EC' }, { alg: 'RS512' }, { n: 'AQAB' }, { kid: 1 }]) {
-    assert.throws(() => readKeySet({ keys: [{ ...KEY, ...change }] }), /cannot check/);
+    assert.throws(() => readKeySet({ keys: [{ ...KEY, ...change }] }), /no key that the contract can use/);
   }
-  assert.throws(() => readKeySet({ keys: [] }), /empty/);
+  assert.throws(() => readKeySet({ keys: [] }), /no key that the contract can use/);
 });
 
 test('constructor arguments follow the contract', () => {

@@ -95,3 +95,49 @@ test('a request is shown as text, never as markup', { skip: !chrome && 'Chrome n
     await browser.close();
   }
 });
+
+/** Text of the page once its title is `title`. */
+const pageAt = (title: string) => `new Promise((resolve) => { const timer = setInterval(() => {
+  if (document.getElementById('title').textContent !== ${JSON.stringify(title)}) return;
+  clearInterval(timer);
+  resolve(document.querySelector('section').innerText);
+}, 50); })`;
+
+test('the page never offers to retry when only the terminal is gone', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
+  const opened = Promise.withResolvers<string>();
+  const page = new PasskeyPage(opened.resolve);
+  const created = page.create('Emptyenv prj_test');
+  const browser = await openTestBrowser(chrome!, await opened.promise);
+  try {
+    await browser.evaluate(pageAt('Create the owner passkey'));
+    // The passkey works, but its answer is not accepted.
+    await browser.evaluate(`(() => {
+      const real = window.fetch;
+      window.fetch = (url, init) => url === 'answer' ? Promise.resolve(new Response('', { status: 409 })) : real(url, init);
+      document.getElementById('confirm').click();
+    })()`);
+    const shown = String(await browser.evaluate(pageAt('The command has stopped waiting')));
+    assert.match(shown, /run the command again/);
+    assert.doesNotMatch(shown, /passkey was not used|Create passkey/);
+  } finally {
+    created.catch(() => {});
+    await browser.close();
+    await page.close('Stopped');
+  }
+});
+
+test('an open decision follows the command when it moves on', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
+  const { page, answer, url, origin } = await openPage();
+  const browser = await openTestBrowser(chrome!, url);
+  try {
+    await browser.evaluate(pageAt(REQUEST.title));
+    // Another tab answers first.
+    await post(url, origin, { step: 1, rejected: true });
+    await assert.rejects(answer, /Rejected/);
+    await browser.evaluate(pageAt('Working in the terminal…'));
+    await page.close('Stopped');
+    await browser.evaluate(pageAt('Stopped'));
+  } finally {
+    await browser.close();
+  }
+});

@@ -21,7 +21,7 @@ export function vercelIssuer(team: string): string {
 /**
  * Downloads the key set an issuer publishes.
  *
- * @throws {CliError} if it is unavailable or holds a key the contract cannot use
+ * @throws {CliError} if it is unavailable or holds no key the contract can use
  */
 export async function fetchSigningKeys(
   issuer: string,
@@ -42,21 +42,31 @@ export async function fetchSigningKeys(
   return readKeySet(keySet);
 }
 
-/** @throws {CliError} if no key is usable, or one is not RSA 2048 with exponent 65537 */
+/**
+ * Keeps the keys the contract can use: RSA 2048 with exponent 65537. The others
+ * are named on stderr, so that one of them does not block a key rotation.
+ *
+ * @throws {CliError} if none is usable
+ */
 export function readKeySet(keySet: unknown): SigningKey[] {
-  const keys = (keySet as { keys?: unknown } | null)?.keys;
-  if (!Array.isArray(keys) || keys.length === 0) throw new CliError('The key set is empty.');
-  return keys.map((key: Record<string, unknown>) => {
-    const modulus = typeof key.n === 'string' ? new Uint8Array(Buffer.from(key.n, 'base64url')) : undefined;
+  const published = (keySet as { keys?: unknown } | null)?.keys;
+  const usable: SigningKey[] = [];
+  for (const key of Array.isArray(published) ? (published as Record<string, unknown>[]) : []) {
+    const modulus = typeof key?.n === 'string' ? new Uint8Array(Buffer.from(key.n, 'base64url')) : undefined;
     if (
-      typeof key.kid !== 'string' ||
-      key.kty !== 'RSA' ||
-      (key.alg !== undefined && key.alg !== 'RS256') ||
-      key.e !== 'AQAB' ||
-      modulus?.length !== 256
+      typeof key?.kid === 'string' &&
+      key.kty === 'RSA' &&
+      (key.alg === undefined || key.alg === 'RS256') &&
+      key.e === 'AQAB' &&
+      modulus?.length === 256
     ) {
-      throw new CliError('The key set holds a key that the contract cannot check: it needs RSA 2048 with exponent 65537.');
+      usable.push({ kid: key.kid, modulus });
+    } else {
+      console.error(`Skipped a published key that the contract cannot use: ${JSON.stringify(key?.kid ?? 'unnamed')}`);
     }
-    return { kid: key.kid, modulus };
-  });
+  }
+  if (usable.length === 0) {
+    throw new CliError('The key set holds no key that the contract can use: it needs RSA 2048 with exponent 65537.');
+  }
+  return usable;
 }

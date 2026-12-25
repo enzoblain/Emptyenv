@@ -1,10 +1,17 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Address, type Keypair, nativeToScVal, Operation, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { accountSigner, AuthorizedCall, type Receipt } from 'emptyenv';
+import {
+  accountSigner,
+  AuthorizedCall,
+  type AuthorizedCallDetails,
+  EmptyenvError,
+  type Receipt,
+} from 'emptyenv';
 import { CliError } from './failure.ts';
 import type { SigningKey } from './issuer.ts';
-import { type Network, read, submit } from './network.ts';
+import { follow, formatAmount, type Network, read, RejectedError, submit } from './network.ts';
 import { type Owner, ownerProof, type Request } from './owner.ts';
+import type { Store } from './store.ts';
 
 /**
  * SHA-256 of the contract code already on testnet, built from `soroban/`. See
@@ -134,9 +141,8 @@ export async function readKey(network: Network, account: string, kid: string): P
   return (await read(network, account, 'signing_key', [text(kid)])) ?? null;
 }
 
-/** An action of the owner: a call and the words that describe it. */
+/** An action of the owner: only a call. The words come from {@link describeCall}. */
 export interface OwnerAction {
-  request: Request;
   /** The called contract; the account itself by default. */
   contract?: string;
   functionName: string;
@@ -146,65 +152,110 @@ export interface OwnerAction {
 /** Every action of the owner this command knows. */
 export const ownerActions = {
   setPaused: (paused: boolean): OwnerAction => ({
-    request: {
-      title: paused ? 'Pause server payments' : 'Resume server payments',
-      details: [['Effect', paused ? 'The server cannot pay until you resume' : 'The server can pay again, within the rules']],
-    },
     functionName: 'set_paused',
     args: [xdr.ScVal.scvBool(paused)],
   }),
-  setDailyCap: (cap: bigint, shown: string): OwnerAction => ({
-    request: { title: 'Change the daily cap', details: [['New cap per UTC day', shown]] },
-    functionName: 'set_daily_cap',
-    args: [i128(cap)],
-  }),
+  setDailyCap: (cap: bigint): OwnerAction => ({ functionName: 'set_daily_cap', args: [i128(cap)] }),
   setRecipient: (recipient: string, allowed: boolean): OwnerAction => ({
-    request: { title: allowed ? 'Allow a recipient' : 'Remove a recipient', details: [['Recipient', recipient]] },
     functionName: 'set_recipient',
     args: [address(recipient), xdr.ScVal.scvBool(allowed)],
   }),
-  addKey: (key: SigningKey, issuer: string): OwnerAction => ({
-    request: { title: 'Trust a new issuer key', details: [['Key', key.kid], ['Published by', issuer]] },
-    functionName: 'add_key',
-    args: [signingKey(key)],
-  }),
-  removeKey: (kid: string): OwnerAction => ({
-    request: { title: 'Stop trusting an issuer key', details: [['Key', kid]] },
-    functionName: 'remove_key',
-    args: [text(kid)],
-  }),
-  withdraw: (account: string, token: string, to: string, amount: bigint, shown: string): OwnerAction => ({
-    request: { title: 'Withdraw money', details: [['Amount', shown], ['Token', token], ['To', to]] },
+  addKey: (key: SigningKey): OwnerAction => ({ functionName: 'add_key', args: [signingKey(key)] }),
+  removeKey: (kid: string): OwnerAction => ({ functionName: 'remove_key', args: [text(kid)] }),
+  withdraw: (account: string, token: string, to: string, amount: bigint): OwnerAction => ({
     contract: token,
     functionName: 'transfer',
     args: [address(account), address(to), i128(amount)],
   }),
 };
 
-/** Has the owner approve an action, without sending it. */
+/**
+ * Says in words what a call does, from the very call that the owner's approval
+ * covers. An unknown call is refused rather than shown vaguely.
+ *
+ * @param decimals - of the account's token; the exact number of units is shown
+ *   too, because this value comes from the network
+ * @throws {CliError} if the call is not one of {@link ownerActions}
+ */
+export function describeCall(call: AuthorizedCallDetails, decimals: number): Request {
+  const args = call.args.map((arg) => scValToNative(arg));
+  const units = (value: bigint) => `${formatAmount(value, decimals)} (${value} units)`;
+  const describe = (title: string, ...details: [string, string][]): Request => ({
+    title,
+    details: [...details, ['Account', call.account]],
+  });
+  if (call.contract !== call.account) {
+    const [from, to, amount] = args;
+    if (call.functionName === 'transfer' && args.length === 3 && from === call.account) {
+      return describe('Withdraw money', ['Amount', units(amount)], ['Token', call.contract], ['To', String(to)]);
+    }
+  } else {
+    const [value, allowed] = args;
+    switch (call.functionName) {
+      case 'set_paused':
+        return value
+          ? describe('Pause server payments', ['Effect', 'The server cannot pay until you resume'])
+          : describe('Resume server payments', ['Effect', 'The server can pay, within the rules']);
+      case 'set_daily_cap':
+        return describe('Change the daily cap', ['New cap per UTC day', units(value)]);
+      case 'set_recipient':
+        return describe(allowed ? 'Allow a recipient' : 'Remove a recipient', ['Recipient', String(value)]);
+      case 'add_key':
+        return describe(
+          'Trust a new issuer key',
+          ['Key', String(value.kid)],
+          ['SHA-256 of its modulus', createHash('sha256').update(value.modulus).digest('hex')],
+        );
+      case 'remove_key':
+        return describe('Stop trusting an issuer key', ['Key', String(value)]);
+    }
+  }
+  throw new CliError('The call to approve is not one this command knows. Nothing was signed.');
+}
+
+/**
+ * Has the owner approve an action, without sending it.
+ *
+ * @param note - shown with the call, for what the call itself does not say
+ */
 export function prepareOwnerAction(
   network: Network,
   feeKey: Keypair,
   account: string,
   owner: Owner,
-  { request, contract = account, functionName, args }: OwnerAction,
+  { contract = account, functionName, args }: OwnerAction,
+  decimals: number,
+  note?: string,
 ): Promise<AuthorizedCall> {
-  const described: Request = { ...request, details: [...request.details, ['Account', account]] };
-  return AuthorizedCall.create({
-    ...network,
-    feeKey,
-    from: accountSigner(account, async (hash) => ownerProof(await owner.approve(hash, described))),
-    contract,
-    functionName,
-    args,
+  const from = accountSigner(account, async (hash, call) => {
+    const { title, details } = describeCall(call, decimals);
+    return ownerProof(await owner.approve(hash, { title, details: note ? [...details, ['Note', note]] : details }));
   });
+  return AuthorizedCall.create({ ...network, feeKey, from, contract, functionName, args });
 }
 
-/** Has the owner approve an action, then sends it. */
+/**
+ * Has the owner approve an action, then sends it. If the result is unclear, it
+ * waits until the approval is used or dead: running the command again then
+ * never does the same thing twice.
+ *
+ * @throws {EmptyenvError}
+ */
 export async function runOwnerAction(
   ...parameters: Parameters<typeof prepareOwnerAction>
 ): Promise<Receipt> {
-  return (await prepareOwnerAction(...parameters)).submit();
+  const call = await prepareOwnerAction(...parameters);
+  try {
+    return await call.submit();
+  } catch (error) {
+    if (!(error instanceof EmptyenvError) || !(error.kind === 'uncertain' || error.hash)) throw error;
+    console.error(`${error.message}\nWaiting until this approval is used or expires, about five minutes at most.`);
+    const receipt = await call.settle();
+    if (receipt) return receipt;
+    throw error.kind === 'uncertain'
+      ? new CliError('The approval expired unused: nothing was changed. Run the command again.')
+      : error;
+  }
 }
 
 /**
@@ -219,34 +270,76 @@ export async function checkOwner(
   account: string,
   owner: Owner,
 ): Promise<void> {
-  const call = await prepareOwnerAction(network, feeKey, account, owner, {
-    request: {
-      title: 'Check that the passkey controls the account',
-      details: [['Effect', 'None: this approval is tested, not sent']],
-    },
+  const call = await prepareOwnerAction(
+    network,
+    feeKey,
+    account,
+    owner,
     // Harmless even if it were sent: a new account is not paused.
-    functionName: 'set_paused',
-    args: [xdr.ScVal.scvBool(false)],
-  });
+    ownerActions.setPaused(false),
+    0,
+    'Checks that the passkey controls the account. It is tested, not sent.',
+  );
   await call.simulate();
 }
 
-/** Sends tokens from the fee key to an account. */
+/**
+ * Sends tokens from the fee key to an account. A transfer whose result was
+ * unknown is followed first, in this run or a later one, so that asking again
+ * never sends the same money twice.
+ *
+ * @returns the transaction that made the transfer
+ * @throws {CliError} if it fails, or if its result is still unknown
+ */
 export async function fundAccount(
   network: Network,
+  store: Store,
   from: Keypair,
   account: string,
   token: string,
   amount: bigint,
 ): Promise<string> {
-  const { hash } = await submit(
-    network,
-    from,
-    Operation.invokeContractFunction({
-      contract: token,
-      function: 'transfer',
-      args: [address(from.publicKey()), address(account), i128(amount)],
-    }),
+  const pending = store.pending();
+  if (pending) {
+    console.error(`An earlier transfer had no known result. Looking for ${pending.hash}.`);
+    const made = await settled(store, () => follow(network.server, pending)).catch((error) => {
+      // It failed, so it moved nothing.
+      if (error instanceof RejectedError) return undefined;
+      throw error;
+    });
+    const same = pending.account === account && pending.token === token && pending.amount === String(amount);
+    console.error(made ? 'It was made.' : 'It was not made and never will be.');
+    if (made && same) {
+      console.error('Nothing was sent again. To send more, run the command once more.');
+      return pending.hash;
+    }
+  }
+  const { hash } = await settled(store, () =>
+    submit(
+      network,
+      from,
+      Operation.invokeContractFunction({
+        contract: token,
+        function: 'transfer',
+        args: [address(from.publicKey()), address(account), i128(amount)],
+      }),
+      {
+        contract: 'token',
+        onSend: (sent) => store.savePending({ ...sent, account, token, amount: String(amount) }),
+      },
+    ),
   );
   return hash;
+}
+
+/** Forgets the pending transfer once its result is known, and only then. */
+async function settled<T>(store: Store, work: () => Promise<T>): Promise<T> {
+  try {
+    const result = await work();
+    store.clearPending();
+    return result;
+  } catch (error) {
+    if (error instanceof RejectedError) store.clearPending();
+    throw error;
+  }
 }

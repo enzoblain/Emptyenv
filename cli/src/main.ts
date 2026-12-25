@@ -1,8 +1,6 @@
-#!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { Address, StrKey } from '@stellar/stellar-sdk';
-import { EmptyenvError } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import {
   checkOwner,
@@ -192,10 +190,7 @@ async function manage(command: string, values: Values, store: Store, page: Passk
   const network = testnet();
   const rules = await readRules(network, account);
   const decimals = await readDecimals(network, rules.token);
-  const amount = (name: 'amount' | 'cap') => {
-    const value = parseAmount(required(values, name), decimals);
-    return { value, shown: formatAmount(value, decimals) };
-  };
+  const amount = (name: 'amount' | 'cap') => parseAmount(required(values, name), decimals);
 
   if (command === 'status') {
     const [issuer, project] = await readIdentity(network, account);
@@ -216,11 +211,9 @@ Issuer:      ${issuer}`);
     case 'resume':
       actions.push(ownerActions.setPaused(command === 'pause'));
       break;
-    case 'set-cap': {
-      const cap = amount('cap');
-      actions.push(ownerActions.setDailyCap(cap.value, cap.shown));
+    case 'set-cap':
+      actions.push(ownerActions.setDailyCap(amount('cap')));
       break;
-    }
     case 'allow':
     case 'disallow': {
       const recipients = (values.recipient ?? []).map(recipientAddress);
@@ -234,7 +227,7 @@ Issuer:      ${issuer}`);
         throw new CliError('This account trusts a test issuer, which publishes no keys.');
       }
       for (const key of await fetchSigningKeys(issuer)) {
-        if ((await readKey(network, account, key.kid)) === null) actions.push(ownerActions.addKey(key, issuer));
+        if ((await readKey(network, account, key.kid)) === null) actions.push(ownerActions.addKey(key));
       }
       if (actions.length === 0) console.log('The account already trusts every published key.');
       break;
@@ -243,17 +236,17 @@ Issuer:      ${issuer}`);
       actions.push(ownerActions.removeKey(required(values, 'kid')));
       break;
     case 'withdraw': {
-      const { value, shown } = amount('amount');
+      const value = amount('amount');
       if (value === 0n) throw new CliError('The amount must be greater than zero.');
-      actions.push(ownerActions.withdraw(account, rules.token, recipientAddress(required(values, 'to')), value, shown));
+      actions.push(ownerActions.withdraw(account, rules.token, recipientAddress(required(values, 'to')), value));
       break;
     }
   }
 
   const key = await feeKey(network, store);
   if (command === 'fund') {
-    const { value } = amount('amount');
-    console.log(`Funded:      ${explorer(await fundAccount(network, key, account, rules.token, value))}`);
+    const value = amount('amount');
+    console.log(`Funded:      ${explorer(await fundAccount(network, store, key, account, rules.token, value))}`);
     return account;
   }
   if (actions.length === 0) return account;
@@ -266,8 +259,8 @@ Issuer:      ${issuer}`);
     throw new CliError("EMPTYENV_TEST_OWNER_KEY is not this account's owner.");
   }
   for (const action of actions) {
-    const { hash } = await runOwnerAction(network, key, account, owner, action);
-    console.log(`${action.request.title}: ${hash ? explorer(hash) : 'done'}`);
+    const { hash } = await runOwnerAction(network, key, account, owner, action, decimals);
+    console.log(`${action.functionName}: ${hash ? explorer(hash) : 'done'}`);
   }
   return account;
 }
@@ -299,16 +292,4 @@ function testOwner(store: Store): TestOwner {
 
 function explorer(hash: string): string {
   return `https://stellar.expert/explorer/testnet/tx/${hash}`;
-}
-
-if (import.meta.main) {
-  try {
-    await run(process.argv.slice(2));
-  } catch (error) {
-    const expected = error instanceof CliError || error instanceof EmptyenvError;
-    // The message only: network errors carry their whole request.
-    const message = error instanceof Error ? error.message : 'unknown';
-    console.error(expected ? message : `Unexpected error: ${message}`);
-    process.exitCode = 1;
-  }
 }

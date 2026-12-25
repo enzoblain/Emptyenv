@@ -9,7 +9,7 @@
     "build": "npm run build --workspaces",
     "check": "npm run check --workspaces",
     "test": "npm test --workspaces",
-    "emptyenv": "node cli/dist/main.js",
+    "emptyenv": "node cli/dist/bin.js",
     "testnet": "npm run testnet -w cli"
   },
   "devDependencies": {

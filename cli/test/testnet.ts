@@ -14,7 +14,7 @@ import { AuthorizedCall, EmptyenvError, pay, preparePayment, vercelSigner, type 
 import { createTestIssuer } from 'emptyenv/testing';
 import { payout } from '../../sdk/examples/payout.ts';
 import { run } from '../src/main.ts';
-import { read, testnet } from '../src/network.ts';
+import { ensureFunded, read, testnet } from '../src/network.ts';
 import { PasskeyPage } from '../src/passkey.ts';
 import { Store } from '../src/store.ts';
 import { findChrome, openTestBrowser } from './browser.ts';
@@ -47,7 +47,7 @@ async function refusal(what: string, payment: Promise<unknown>, code: number): P
 try {
   const store = new Store(folder);
   const recipient = Keypair.random();
-  await network.server.fundAddress(recipient.publicKey());
+  await ensureFunded(network, recipient.publicKey());
   const balance = () =>
     read(network, token, 'balance', [new Address(recipient.publicKey()).toScVal()]) as Promise<bigint>;
   const start = await balance();
@@ -87,7 +87,7 @@ try {
 
   // The same call with a plain key, as before Emptyenv.
   const plain = Keypair.random();
-  await network.server.fundAddress(plain.publicKey());
+  await ensureFunded(network, plain.publicKey());
   step('The same payment from a plain Keypair', link((await pay({ from: plain, feeKey, ...order })).hash));
 
   await run(['withdraw', '--to', feeKey.publicKey(), '--amount', '1'], store);
