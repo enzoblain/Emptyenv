@@ -260,6 +260,20 @@ test('limits end after ten minutes, and count everyone too', () => {
   assert.doesNotThrow(() => count('pay', 'another', 10 * 60_000));
 });
 
+test('one visitor gets five payments a day', () => {
+  const minute = 60_000;
+  for (let use = 0; use < 5; use += 1) count('pay', '192.0.2.1', use * 20 * minute);
+  assert.throws(() => count('pay', '192.0.2.1', 200 * minute), /5 payments.*21 hours/);
+  assert.doesNotThrow(() => count('pay', '192.0.2.2', 200 * minute));
+  assert.doesNotThrow(() => count('pay', '192.0.2.1', 24 * 60 * minute));
+});
+
+test('the many IPv6 addresses of one home are one visitor', () => {
+  for (const address of ['2001:db8:1:2::1', '2001:db8:1:2:a:b:c:d', '2001:0db8:1:2::3']) count('pay', address, 0);
+  assert.throws(() => count('pay', '2001:db8:1:2::4', 0), /Try again/);
+  assert.doesNotThrow(() => count('pay', '2001:db8:1:3::1', 0));
+});
+
 test('the test issuer is used only when asked for in full, and never on Vercel', async () => {
   const places = (env: Record<string, string>) => {
     for (const name of ['DEMO_TOKENS', 'VERCEL', 'VERCEL_ENV']) delete process.env[name];
