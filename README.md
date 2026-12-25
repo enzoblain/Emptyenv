@@ -88,6 +88,7 @@ Full function: [`sdk/examples/payout.ts`](sdk/examples/payout.ts). You also crea
 - **A stolen fee key spends its own XLM and blocks payments,** not the account's money. Replace it.
 - **The cap follows UTC days:** around midnight, up to twice the cap can leave.
 - **With Vercel's tokens, each payment would publish** the team, project, environment and deployment names.
+- **The RSA verification is written by hand and has not been audited:** Soroban has no host function for it, in the [version the contract is built with](https://github.com/stellar/rs-soroban-env/blob/v28.0.2/soroban-env-common/env.json) or in [testnet's](https://github.com/stellar/rs-soroban-env/blob/v30.0.1/soroban-env-common/env.json). It is tested with 263 [official vectors](soroban/testdata/README.md), from Wycheproof and NIST.
 - **Vercel only. Testnet only. No audit.**
 
 ## Similar projects
