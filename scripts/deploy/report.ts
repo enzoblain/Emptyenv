@@ -35,6 +35,34 @@ export interface SpikeReport {
   platformToA: TokenFacts;
 }
 
+/** One result of the spike and the file, in `docs/`, that keeps it. Names sort by date. */
+export interface Measured {
+  file: string;
+  report: SpikeReport;
+}
+
+/**
+ * Applies the switch rule to every result so far, oldest first. One `yes` is
+ * enough for good: a later `no` does not make published tokens safe.
+ *
+ * @returns why the deployment must stop, or undefined to go on
+ */
+export function stopReason(history: Measured[]): string | undefined {
+  const toKms = '\nThe rule in docs/token-spike.md says to switch to Vercel KMS before going on.';
+  if (history.some(({ report }) => report.reexchange === 'yes')) {
+    return `Vercel exchanged a token already bound to one payment for a token bound to another. Tokens are public on the ledger, so anyone could pay with them.${toKms}`;
+  }
+  const last = history.at(-1)?.report;
+  if (last && last.reexchange !== 'no') {
+    return `Repeated runs could not show that Vercel refuses to exchange a token again, which the rule treats as a yes.${toKms}`;
+  }
+  const problems = last ? mismatches(last) : [];
+  if (problems.length > 0) {
+    return `Vercel's token is safe to use, but the contract would refuse it:\n${problems.map((line) => `  - ${line}`).join('\n')}`;
+  }
+  return undefined;
+}
+
 /** Every way in which the token bound to a payment differs from what the contract accepts. */
 export function mismatches({ customAudience, platformToA: token }: SpikeReport): string[] {
   const found: string[] = [];

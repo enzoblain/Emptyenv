@@ -63,6 +63,9 @@ let paid: number;
 /** Runs before each request to the fake deployments. */
 let onRequest: (path: string) => void;
 let previewOpen: boolean;
+let previewBroken: boolean;
+/** Hosts of the previews that were called. */
+let asked: string[];
 let owner: TestOwner;
 let approve: () => void;
 
@@ -114,6 +117,7 @@ const web: typeof fetch = async (address, init = {}) => {
   onRequest(url.pathname);
   if (url.pathname.endsWith('/jwks')) return Response.json(issuer.keySet());
   if (url.pathname === '/api/token-spike') {
+    assert.equal(url.host, 'emptyenv-token-spike.vercel.app');
     assert.equal(headers.get('authorization'), `Bearer ${project('emptyenv-token-spike').env.SPIKE_ACCESS_KEY.value}`);
     assert.equal(headers.get('x-expected-issuer'), 'https://oidc.vercel.com/my-team');
     measured += 1;
@@ -121,6 +125,8 @@ const web: typeof fetch = async (address, init = {}) => {
   }
   if (url.origin !== SITE) {
     const secret = headers.get('x-vercel-protection-bypass') ?? '';
+    asked.push(url.host);
+    if (previewBroken) return Response.json({ problem: { code: 'setup', message: 'a variable is missing' } }, { status: 503 });
     if (!previewOpen || !(secret in project('emptyenv-demo').bypass)) return new Response('sign in', { status: 401 });
     assert.equal(url.pathname, '/api/attack/preview');
     const { good: _, bad, resources } = await authorizeTwice(stage(), stage().recipient, UNIT / 10n, signer('production'), signer('preview'));
@@ -158,12 +164,13 @@ const web: typeof fetch = async (address, init = {}) => {
   return new Response(null, { status: 404 });
 };
 
-function run(options: Options = {}, answer = 'yes'): Promise<void> {
+function run(options: Options = {}, answer = 'yes', interrupted?: Promise<unknown>): Promise<void> {
   const vercel = new Vercel([process.execPath, FAKE]);
   return deployAll(
     { vercel, network: network(), fetch: web, passkeys, ask: async () => answer, say: (line) => printed.push(line), root },
     progress(),
     options,
+    interrupted,
   );
 }
 
@@ -205,6 +212,8 @@ beforeEach(() => {
   onRequest = () => {};
   approve = () => {};
   previewOpen = true;
+  previewBroken = false;
+  asked = [];
   printed = [];
   mock.method(console, 'error', (line: string) => printed.push(line));
   // Every pause ends at once.
@@ -216,6 +225,12 @@ afterEach(() => {
   for (const name of ['FAKE_VERCEL', 'VERCEL_TOKEN', 'VERCEL_PROJECT_ID']) delete process.env[name];
   rmSync(folder, { recursive: true, force: true });
 });
+
+const spikeFiles = () => readdirSync(join(root, 'docs')).filter((name) => /^token-spike-.*\.json$/.test(name)).sort();
+/** Results are named to the second. */
+const nextSecond = async () => {
+  for (const start = Math.floor(Date.now() / 1000); Math.floor(Date.now() / 1000) === start; ) await new Promise(setImmediate);
+};
 
 /** The state after a complete deployment, however many runs it took. */
 function assertDeployedOnce(): void {
@@ -254,8 +269,8 @@ test('one run deploys everything, checks it and records the evidence', async () 
       ['FEE_PAYER_SECRET_KEY', 'production,preview', 'secret'],
     ],
   );
-  assert.match(read('docs/token-spike.md'), /Live result, \d{4}-\d\d-\d\d:\*\* custom audience `yes`, re-exchange `no`.*OIDC is kept/);
-  assert.equal(readdirSync(join(root, 'docs')).filter((name) => /^token-spike-\d{4}-\d\d-\d\d\.json$/.test(name)).length, 1);
+  assert.match(read('docs/token-spike.md'), /Live result, \d{4}-\d\d-\d\d:\*\* custom audience `yes`, re-exchange `no`[\s\S]*Conclusion:\*\* OIDC is kept/);
+  assert.equal(readdirSync(join(root, 'docs')).filter((name) => /^token-spike-\d{4}-\d\d-\d\d-.*\.json$/.test(name)).length, 1);
   assert.match(printed.join('\n'), /Done\. Live site: https:\/\/emptyenv-demo\.vercel\.app/);
   assert.ok(existsSync(join(root, '.emptyenv', `${stage().account}.json`)), "the owner's commands find the passkey");
 });
@@ -439,6 +454,184 @@ test('nothing starts without a sign-in, a team or a yes', async () => {
   assert.equal(testnet.sent, 0);
   assert.equal(existsSync(join(root, '.emptyenv')), false);
 });
+
+test('a stop is remembered: a plain rerun reports it again and measures nothing', async () => {
+  const problem = { ...GOOD, platformToA: { ...GOOD.platformToA, lengthBytes: 5000 } };
+  for (const [report, runs, reason] of [
+    [{ ...GOOD, reexchange: 'yes' }, 1, /STOP[\s\S]*Vercel KMS/],
+    [{ ...GOOD, reexchange: 'inconclusive' }, 3, /STOP[\s\S]*Vercel KMS/],
+    [problem, 1, /STOP[\s\S]*5000 bytes/],
+  ] as [SpikeReport, number, RegExp][]) {
+    rmSync(join(root, '.emptyenv'), { recursive: true, force: true });
+    for (const name of spikeFiles()) rmSync(join(root, 'docs', name));
+    setState({ projects: [] });
+    measured = 0;
+    reports = [...Array<SpikeReport>(runs).fill(report), GOOD];
+    await stops(run(), reason);
+    const before = [read('docs/token-spike.md'), ...spikeFiles().map((name) => read(`docs/${name}`))];
+    await stops(run(), reason);
+    // Even if the keys of the run were deleted: the evidence is in docs/ too.
+    rmSync(join(root, '.emptyenv'), { recursive: true });
+    await stops(run(), reason);
+    assert.equal(measured, runs);
+    assert.deepEqual([read('docs/token-spike.md'), ...spikeFiles().map((name) => read(`docs/${name}`))], before);
+    assert.equal(testnet.sent, 0);
+  }
+});
+
+test('measuring again keeps the earlier result, and a "yes" stays a stop', async () => {
+  reports = [{ ...GOOD, reexchange: 'yes' }, GOOD];
+  await stops(run(), /STOP/);
+  const [first] = spikeFiles();
+  const evidence = read(`docs/${first}`);
+  await nextSecond();
+  await stops(run({ measureAgain: true }), /STOP[\s\S]*Vercel KMS/);
+  assert.equal(measured, 2);
+  assert.equal(spikeFiles().length, 2);
+  assert.equal(read(`docs/${first}`), evidence);
+  assert.match(read('docs/token-spike.md'), /re-exchange `yes`[\s\S]*re-exchange `no`[\s\S]*OIDC is out/);
+  // The state alone is enough as well.
+  for (const name of spikeFiles()) rmSync(join(root, 'docs', name));
+  await stops(run(), /STOP[\s\S]*Vercel KMS/);
+  assert.equal(testnet.sent, 0);
+});
+
+test('measuring again can lift a stop that was not a "yes"', async () => {
+  reports = [{ ...GOOD, platformToA: { ...GOOD.platformToA, lengthBytes: 5000 } }, GOOD];
+  await stops(run(), /5000 bytes/);
+  await nextSecond();
+  await run({ measureAgain: true });
+  assertDeployedOnce();
+});
+
+test('an interruption between inconclusive runs does not give more tries', async () => {
+  reports = [{ ...GOOD, reexchange: 'inconclusive' }];
+  onRequest = (path) => {
+    if (path === '/api/token-spike' && measured === 2) throw new Error('socket closed');
+  };
+  await stops(run(), /did not report/);
+  onRequest = () => {};
+  await stops(run(), /STOP/);
+  assert.equal(measured, 3);
+});
+
+test('the spike project can be deleted as advised, after a stop or after a pass', async () => {
+  const without = () => setState({ projects: state().projects.filter(({ name }: { name: string }) => name !== 'emptyenv-token-spike') });
+  reports = [{ ...GOOD, platformToA: { ...GOOD.platformToA, lengthBytes: 5000 } }, GOOD];
+  await stops(run(), /project delete/);
+  without();
+  await stops(run(), /5000 bytes/);
+  await nextSecond();
+  await run({ measureAgain: true });
+  without();
+  await run();
+  assert.equal(testnet.deployed, 1);
+  assert.equal(paid, 1);
+});
+
+const bypasses = () => Object.keys(project('emptyenv-demo').bypass).length;
+const BY_HAND = /may remain[\s\S]*Protection Bypass for Automation, "emptyenv deploy, temporary"/;
+const last = () => progress().steps;
+
+test('an access whose creation had no answer is revoked', async () => {
+  setState({ losesAccess: true });
+  await stops(run(), /socket closed/);
+  assert.equal(bypasses(), 0);
+  await run();
+  assertDeployedOnce();
+});
+
+test('a failed revocation is never followed by "Done", also after the step by hand', async () => {
+  setState({ fails: '"revoke"' });
+  await stops(run(), BY_HAND);
+  assert.equal(bypasses(), 1);
+  await stops(run(), BY_HAND);
+  const { bad, resources } = await authorizeTwice(stage(), stage().recipient, UNIT / 10n, signer('production'), signer('preview'));
+  const { hash } = await sendUnchecked(stage(), bad, resources)();
+  await stops(run({ previewTransaction: hash }), BY_HAND);
+  assert.doesNotMatch(printed.join('\n'), /Done\./);
+  setState({ fails: undefined });
+  await run({ previewTransaction: hash });
+  assertDeployedOnce();
+});
+
+test('an access left by any earlier run is revoked by the next one', async () => {
+  await run();
+  const current = state();
+  current.projects[1].bypass = { left: { note: 'emptyenv deploy, temporary' }, theirs: { note: 'CI of someone' } };
+  setState(current);
+  await run();
+  assert.deepEqual(Object.keys(project('emptyenv-demo').bypass), ['theirs']);
+});
+
+test('Ctrl+C while the preview pays revokes the access, and the next run continues', async () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let open = 0;
+  onRequest = (path) => {
+    if (path !== '/api/attack/preview') return;
+    open = bypasses();
+    resolve();
+  };
+  await stops(run({}, 'yes', promise), /Interrupted/);
+  assert.equal(open, 1, 'it was open at that moment');
+  assert.equal(bypasses(), 0);
+  onRequest = () => {};
+  await run();
+  assert.equal(testnet.deployed, 1);
+  assert.equal(bypasses(), 0);
+});
+
+test('Ctrl+C ends a deployment that is running', async () => {
+  setState({ hangs: true });
+  const deploying = async () => {
+    while (!calls().some(({ command }) => command === 'deploy')) await new Promise(setImmediate);
+  };
+  const start = Date.now();
+  await stops(run({}, 'yes', deploying()), /Interrupted/);
+  assert.ok(Date.now() - start < 30_000);
+});
+
+test('signed out with an access still open, it says where to remove it', async () => {
+  setState({ fails: '"revoke"' });
+  await stops(run(), BY_HAND);
+  printed = [];
+  setState({ user: undefined });
+  await stops(run(), /npx vercel login/);
+  assert.match(printed.join('\n'), BY_HAND);
+});
+
+for (const xlm of [false, true]) {
+  test(`the evidence says what was asked${xlm ? ', in test XLM' : ''}`, async () => {
+    await run({ testXlm: xlm });
+    const token = xlm ? 'test XLM' : 'test USDC';
+    const titles = (JSON.parse(read('demo/recorded.json')) as { title: string }[]).map(({ title }) => title);
+    assert.equal(titles[0], `The server pays 1 ${token}`);
+    assert.equal(titles[3], `A new payment of 0.1 ${token}, asked by a preview deployment`);
+    assert.ok(read('docs/testnet.md').includes(`asks for a new payment of 0.1 ${token}`));
+  });
+}
+
+test('the public address is a domain of the project, not a generated name', async () => {
+  await run();
+  assert.equal(last().liveUrl, SITE);
+});
+
+test('a preview that failed is replaced by a new one', async () => {
+  previewBroken = true;
+  await stops(run(), /a variable is missing/);
+  previewBroken = false;
+  await run();
+  assertDeployedOnce();
+  assert.equal(new Set(asked).size, 2);
+});
+
+for (const command of ['api', 'env add', 'env list', 'deploy']) {
+  test(`a sign-in lost before "vercel ${command}" stops with the command to run, and starts none`, async () => {
+    setState({ signsOutAt: command });
+    await stops(run(), /You are not signed in to Vercel\. Sign in with: npx vercel login/);
+    assert.equal(existsSync(join(folder, 'sign-in-started')), false);
+  });
+}
 
 test('a later run with another team is refused', async () => {
   await run();

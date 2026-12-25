@@ -18,6 +18,7 @@ const HELP = `npm run deploy -- [options]
 
   --dry-run                     print every step; sends and writes nothing
   --scope <team>                Vercel team, if you have several
+  --measure-again               run the token spike once more; earlier results are kept
   --test-xlm                    pay test XLM if nobody sells test USDC
   --preview-transaction <hash>  refusal made by hand on the preview deployment
 
@@ -36,6 +37,8 @@ function passkeyPage(): Passkeys {
 
 async function ask(question: string): Promise<string> {
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  // The terminal would keep Ctrl+C for itself.
+  terminal.on('SIGINT', () => process.kill(process.pid, 'SIGINT'));
   try {
     return await terminal.question(question);
   } finally {
@@ -52,6 +55,7 @@ async function main(): Promise<void> {
         help: { type: 'boolean' },
         scope: { type: 'string' },
         'test-xlm': { type: 'boolean' },
+        'measure-again': { type: 'boolean' },
         'preview-transaction': { type: 'string' },
       },
     }));
@@ -70,11 +74,21 @@ async function main(): Promise<void> {
   }
   const vercel = realVercel();
   const passkeys = passkeyPage();
+  const interrupted = new Promise<void>((resolve) => {
+    // Once each: a second Ctrl+C ends the program at once.
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+      process.once(signal, () => {
+        console.log('\nStopping. Closing any temporary access first...');
+        resolve();
+      });
+    }
+  });
   try {
     await deployAll(
       { vercel, network: testnet(), fetch, passkeys, ask, say: (line) => console.log(line), root },
       progress,
-      { scope: values.scope, testXlm: values['test-xlm'], previewTransaction },
+      { scope: values.scope, testXlm: values['test-xlm'], measureAgain: values['measure-again'], previewTransaction },
+      interrupted,
     );
     await passkeys.close('The site is deployed');
   } catch (error) {

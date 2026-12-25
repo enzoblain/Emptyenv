@@ -39,7 +39,7 @@ Neither the documentation nor the source settles it.
 
 `spike/` is one Vercel function without dependencies. It exchanges its own token for A and for B, then tries to turn the A token into one for B by three paths: directly, through a token requested without an audience, and through one for the platform's default audience. Its report holds lengths, claim names, durations, statuses and yes/no answers. Before replying it searches the report for any 16-character piece of every token it saw, and fails instead of answering if it finds one. It logs nothing. An access key stops strangers from spending the exchange quota.
 
-`npm run deploy` runs it as its first step: see [Deploy the site](deploy.md). It creates the project `emptyenv-token-spike` with a random access key, reads the report, and writes the facts to `docs/token-spike-<date>.json`. It repeats an `inconclusive` run twice, applies the [switch rule](#choice-and-switch-rule), and checks that the contract can read the token. If either check fails, it stops before any account or site exists.
+`npm run deploy` runs it as its first step: see [Deploy the site](deploy.md). It creates the project `emptyenv-token-spike` with a random access key, reads the report, and writes the facts to a new `docs/token-spike-<date>.json`. It repeats an `inconclusive` run twice, applies the [switch rule](#choice-and-switch-rule), and checks that the contract can read the token. If either check fails, it stops before any account or site exists, and stops again on every later run. `-- --measure-again` adds a result without replacing the earlier ones; one `yes` stays a stop.
 
 If the reply is `no OIDC token`, check the OIDC setting in the project's *Settings → Security*, then run the command again.
 

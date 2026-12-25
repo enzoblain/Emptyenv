@@ -18,7 +18,7 @@
   },
   {
     "step": "replay",
-    "title": "The same payment, sent again as it was",
+    "title": "A payment already made, sent again as it was",
     "result": "refused, 8 Replayed",
     "because": "This authorization was already used.",
     "transaction": "ec83a0db6c4c235ebd96b1a2601209760b6286f07be4d2499eabd412b03afb90",

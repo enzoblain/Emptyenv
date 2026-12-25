@@ -1,8 +1,8 @@
 /** Checks of the deployed site, from outside, as a visitor and on the ledger. */
-import { Address, rpc, scValToNative, type xdr } from '@stellar/stellar-sdk';
+import { rpc, scValToNative, type xdr } from '@stellar/stellar-sdk';
 import { refusalCode } from 'emptyenv';
 import { CliError } from '../../cli/src/failure.ts';
-import type { Network } from '../../cli/src/network.ts';
+import { formatAmount, type Network } from '../../cli/src/network.ts';
 import type { AttackResult, EnvironmentList, Problem, Status } from '../../demo/lib/types.ts';
 import { patiently, refusal } from '../demo/ledger.ts';
 import type { Progress, Recorded } from './progress.ts';
@@ -184,18 +184,24 @@ async function fromLedger(
     },
     say,
   );
-  if (!matches(found) || payer(found.envelopeXdr) !== account) {
+  const transfer = transferOf(found.envelopeXdr);
+  if (!matches(found) || transfer?.from !== account) {
     throw new CliError(`Transaction ${transaction} is not ${what} from ${account}.`);
   }
-  return { transaction, ledger: found.ledger, at: new Date(Number(found.createdAt) * 1000).toISOString().replace('.000', '') };
+  return {
+    transaction,
+    ledger: found.ledger,
+    at: new Date(Number(found.createdAt) * 1000).toISOString().replace('.000', ''),
+    amount: formatAmount(transfer.amount, 7),
+  };
 }
 
-/** Who a transaction takes money from, if it is a token transfer. */
-function payer(envelope: xdr.TransactionEnvelope): string | undefined {
+/** What a transaction asks to move, if it is a token transfer. */
+function transferOf(envelope: xdr.TransactionEnvelope): { from: string; amount: bigint } | undefined {
   if (envelope.type !== 'envelopeTypeTx') return undefined;
   const body = envelope.value.tx.operations[0]?.body;
   if (body?.type !== 'invokeHostFunction' || body.value.hostFunction.type !== 'hostFunctionTypeInvokeContract') return undefined;
   const { functionName, args } = body.value.hostFunction.value;
-  const from = functionName.toString() === 'transfer' && args[0] ? (scValToNative(args[0]) as unknown) : undefined;
-  return typeof from === 'string' || from instanceof Address ? String(from) : undefined;
+  if (functionName.toString() !== 'transfer' || args.length !== 3) return undefined;
+  return { from: String(scValToNative(args[0]!)), amount: scValToNative(args[2]!) as bigint };
 }

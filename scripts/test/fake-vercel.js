@@ -49,10 +49,13 @@ if (command === 'whoami') {
   console.log(JSON.stringify({ loggedIn: false }));
   process.exit(1);
 }
-// The real one starts a sign-in here.
-if (!state.user) fail('not signed in');
+// The real one starts a sign-in here if it believes that an AI agent runs it.
+if (!state.user || state.signsOutAt === command) {
+  if (!process.env.CI) writeFileSync(join(folder, 'sign-in-started'), '');
+  fail('Error: No existing credentials found. Please run `vercel login` or pass "--token"');
+}
 if (values['--scope'] !== 'my-team') fail('wrong team');
-if (state.fails === command) fail(`${command} failed: ${input}`);
+if (state.fails && (state.fails === command || input.includes(state.fails))) fail(`${command} failed: ${input}`);
 
 const find = (id) => state.projects.find((project) => project.id === id) ?? fail('no such project');
 const body = () => JSON.parse(input);
@@ -82,6 +85,11 @@ if (command === 'api') {
     const { generate, revoke } = body();
     if (generate) project.bypass[`${'b'.repeat(31)}${Object.keys(project.bypass).length}`] = { scope: 'automation-bypass', note: generate.note };
     if (revoke) delete project.bypass[revoke.secret];
+    if (generate && state.losesAccess) {
+      state.losesAccess = false;
+      writeFileSync(file, JSON.stringify(state));
+      fail('socket closed');
+    }
     answer({ protectionBypass: project.bypass });
   }
   if (method === 'PATCH' && !rest) {
@@ -89,7 +97,18 @@ if (command === 'api') {
     answer(project);
   }
   const { bypass, env, ...rest2 } = project;
-  answer({ ...rest2, protectionBypass: bypass, targets: { production: { alias: [`${project.name}-git-long.vercel.app`, `${project.name}.vercel.app`] } } });
+  if (rest === '/domains') {
+    answer({
+      domains: [
+        { name: 'pending.example.com', verified: false },
+        { name: 'old.vercel.app', verified: true, redirect: `${project.name}.vercel.app` },
+        { name: 'demo.example.com', verified: true },
+        { name: `${project.name}.vercel.app`, verified: true, redirect: null, gitBranch: null },
+      ],
+    });
+  }
+  // Shorter than the public one, and behind the sign-in.
+  answer({ ...rest2, protectionBypass: bypass, targets: { production: { alias: ['x-team.vercel.app', `${project.name}.vercel.app`] } } });
 }
 if (command === 'env add') {
   if (input === '') fail('no value on stdin');
@@ -100,12 +119,13 @@ if (command === 'env list') {
   answer({ envs: Object.entries(find(values['--project']).env).map(([key, { value }]) => ({ key, value })) });
 }
 if (command === 'deploy') {
+  if (state.hangs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
   const project = find(values['--project']);
   const from = values['--cwd'];
   if (project.rootDirectory && !existsSync(join(from, project.rootDirectory))) fail('no root directory');
   const target = values['--prod'] ? 'production' : 'preview';
   state.deployments.push({ project: project.name, target, files: readdirSync(from, { recursive: true }) });
   const url = `${project.name}-${state.deployments.length}.vercel.app`;
-  answer({ status: 'ok', deployment: { id: 'dpl_1', url, productionUrl: null, readyState: 'READY', target } });
+  answer({ status: 'ok', deployment: { id: 'dpl_1', url, productionUrl: 'https://x-team.vercel.app', readyState: 'READY', target } });
 }
 fail(`unknown command ${command}`);

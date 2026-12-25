@@ -3,10 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { CliError } from '../../cli/src/failure.ts';
 import { vercelIssuer } from '../../cli/src/issuer.ts';
 import { type AccountTools, prepareAccount } from './account.ts';
-import { recordSite, recordSpike, SITE_EVIDENCE } from './evidence.ts';
+import { recordedSpikes, recordSite, recordSpikes, SITE_EVIDENCE } from './evidence.ts';
 import { fingerprint, SITE_FILES, trackedFiles, withCopy } from './files.ts';
 import type { Progress, Project, Recorded } from './progress.ts';
-import { mismatches, type SpikeReport } from './report.ts';
+import { publishable, type SpikeReport, stopReason } from './report.ts';
 import { checkRefusal, checkSite, FORBIDDEN, payFromPreview, payOnce } from './site.ts';
 import type { Vercel } from './vercel.ts';
 
@@ -21,6 +21,7 @@ const SPIKE_TIMEOUT_MS = 200_000;
 const BETWEEN_RUNS_MS = 30_000;
 /** The preview copies a payment of the last day: older than this, make another. */
 const PAYMENT_KEPT_MS = 20 * 3_600_000;
+const REVOKE_ATTEMPTS = 3;
 const CLOCK_MARGIN_MS = 5 * 60_000;
 
 /** Settings of each project, sent after its creation. */
@@ -47,6 +48,8 @@ export interface Tools extends AccountTools {
 export interface Options {
   scope?: string | undefined;
   testXlm?: boolean | undefined;
+  /** Runs the token spike once more, whatever it said before. */
+  measureAgain?: boolean | undefined;
   /** Refusal made by hand, if the preview could not be reached from here. */
   previewTransaction?: string | undefined;
 }
@@ -54,18 +57,54 @@ export interface Options {
 /**
  * Deploys the spike, then the site, and checks both. Stops with a
  * {@link CliError} that says what to do; the next run continues from there.
+ * However it ends, the temporary access to previews is closed first, or the
+ * user is told where to remove it.
+ *
+ * @param interrupted - resolves when the user wants to stop, as with Ctrl+C
  */
-export async function deployAll(tools: Tools, progress: Progress, options: Options = {}): Promise<void> {
+export async function deployAll(
+  tools: Tools,
+  progress: Progress,
+  options: Options = {},
+  interrupted: Promise<unknown> = new Promise(() => {}),
+): Promise<void> {
+  const work = steps(tools, progress, options);
+  // After an interruption nobody waits for it any more.
+  work.catch(() => {});
+  let summary: string | undefined;
+  let failure: unknown;
+  try {
+    summary = await Promise.race([
+      work,
+      interrupted.then(() => {
+        throw new CliError('Interrupted. Run the command again to continue.');
+      }),
+    ]);
+  } catch (error) {
+    failure = error;
+  }
+  try {
+    await closeAccess(await tools.vercel.takeOver(), progress);
+  } catch (error) {
+    if (!failure) throw error;
+    tools.say(`WARNING: ${(error as Error).message}`);
+  }
+  if (failure) throw failure;
+  tools.say(summary!);
+}
+
+async function steps(tools: Tools, progress: Progress, options: Options): Promise<string> {
   const changed = new Set<string>();
   await confirmTeam(tools, progress, options.scope);
-  await passSpike(tools, progress, changed);
-  await deploySite(tools, progress, options, changed);
+  // Left by a run that could not close it.
+  await closeAccess(tools.vercel, progress);
+  await passSpike(tools, progress, options.measureAgain ?? false, changed);
+  return deploySite(tools, progress, options, changed);
 }
 
 async function confirmTeam({ vercel, ask, say }: Tools, progress: Progress, wanted?: string): Promise<void> {
   const { steps } = progress;
   const user = await vercel.whoami();
-  if (!user) throw new CliError('You are not signed in to Vercel. Sign in with: npx vercel login\nThen run this command again.');
   const team = wanted ?? steps.team ?? user.team ?? (user.teams.length === 1 ? user.teams[0] : undefined);
   if (!team) throw new CliError(`You belong to several Vercel teams. Choose one: npm run deploy -- --scope <team>\nTeams: ${user.teams.join(', ')}`);
   if (!user.teams.includes(team) && user.team !== team) throw new CliError(`${user.username} is not in the Vercel team ${team}.`);
@@ -93,12 +132,21 @@ It writes facts into docs/ and demo/recorded.json. It commits and pushes nothing
 
 /** Finds or creates a project. One that this command did not create is never touched. */
 async function ensureProject({ vercel, say }: Tools, progress: Progress, kind: 'spike' | 'site'): Promise<string> {
-  const known = progress.steps[kind];
-  if (known?.id) return known.id;
+  let known = progress.steps[kind];
   const { name } = CREATION[kind];
   const { projects } = (await vercel.api(`/v10/projects?search=${name}&limit=100`)) as {
     projects: { id: string; name: string; createdAt?: number }[];
   };
+  if (known?.id) {
+    if (projects.some(({ id }) => id === known!.id)) return known.id;
+    if (kind === 'site') {
+      throw new CliError(
+        `The project ${name} was deleted or renamed. The account only trusts that project. If you renamed it, give it its name back. If you deleted it, delete ${progress.folder} to start over with a new account.`,
+      );
+    }
+    // Deleting the spike after a measurement is what this command advises.
+    known = undefined;
+  }
   const existing = projects.find((project) => project.name === name);
   if (existing && !(known && (existing.createdAt ?? 0) >= known.asked - CLOCK_MARGIN_MS)) {
     throw new CliError(`The team already has a project named ${name} that this command did not create. Rename or delete it, then run the command again.`);
@@ -113,64 +161,70 @@ async function ensureProject({ vercel, say }: Tools, progress: Progress, kind: '
   return id;
 }
 
-/** Public address of a project, which Vercel leaves outside the sign-in. */
-async function productionUrl({ vercel }: Tools, project: string, deployed: string | undefined): Promise<string> {
-  if (deployed) return deployed;
-  const { targets } = await vercel.api(`/v9/projects/${project}`);
-  const names = ((targets?.production?.alias ?? []) as string[]).filter((alias) => alias.endsWith('.vercel.app'));
-  const [shortest] = names.sort((a, b) => a.length - b.length);
-  if (!shortest) throw new CliError('Vercel did not give the public address of the deployment. Run the command again.');
-  return `https://${shortest}`;
+/**
+ * Public address of a project. Only the project's own domains are outside the
+ * sign-in: the names that Vercel generates for each deployment or team are not
+ * in this list, but the CLI may answer with one of them.
+ */
+async function productionUrl({ vercel }: Tools, project: string): Promise<string> {
+  const { domains } = (await vercel.api(`/v9/projects/${project}/domains?production=true&redirects=false&limit=100`)) as {
+    domains: { name: string; verified?: boolean; redirect?: string | null; gitBranch?: string | null }[];
+  };
+  const usable = domains.filter(({ verified, redirect, gitBranch }) => verified !== false && !redirect && !gitBranch).map(({ name }) => name);
+  // The one that Vercel gave works at once; a custom one may wait for its DNS.
+  const chosen = usable.find((name) => name.endsWith('.vercel.app')) ?? usable[0];
+  if (!chosen) throw new CliError('The project has no public address. Add a domain in its settings, then run the command again.');
+  return `https://${chosen}`;
 }
 
 /** Applies the switch rule of `docs/token-spike.md`. Nothing else starts before it says to go on. */
-async function passSpike(tools: Tools, progress: Progress, changed: Set<string>): Promise<void> {
+async function passSpike(tools: Tools, progress: Progress, again: boolean, changed: Set<string>): Promise<void> {
   const { vercel, say, root } = tools;
   const { steps } = progress;
-  if (steps.spikePassed) {
-    say(`Token spike already passed on ${steps.spikePassed}.`);
+  const remove = `The spike is no longer needed. To remove it: npx vercel project delete ${SPIKE_PROJECT} --scope ${steps.team}`;
+  // From both places: one may have been deleted or never committed.
+  const history = () => {
+    const all = new Map([...recordedSpikes(root), ...(steps.measured ?? [])].map((one) => [one.file, one]));
+    return [...all.values()].sort((a, b) => (a.file < b.file ? -1 : 1));
+  };
+  const conclude = () => {
+    const files = recordSpikes(root, history(), steps.team!);
+    for (const file of files) changed.add(file);
+    const reason = stopReason(history());
+    if (!reason) return;
+    const made = steps.site?.id
+      ? `The site and the account of an earlier run still exist: delete the project ${SITE_PROJECT} to take the site down.`
+      : 'No account and no site were created.';
+    throw new CliError(`STOP. ${reason}\nThe facts are in ${files.join(' and ')}. ${made}\n${remove}\nThis result is kept: running the command again stops here. To measure once more: npm run deploy -- --measure-again`);
+  };
+  if (!again && (steps.measured || stopReason(history()))) {
+    conclude();
+    say('The token spike already passed.');
     return;
   }
+
   const project = await ensureProject(tools, progress, 'spike');
   if (!steps.spikeKey) progress.save({ spikeKey: randomBytes(32).toString('hex') });
   const key = steps.spikeKey!;
   await vercel.addVariable(project, 'SPIKE_ACCESS_KEY', key, 'production', 'secret');
   say('Deploying the token spike...');
-  const { productionUrl: deployed } = await withCopy(`${root}/spike`, trackedFiles(`${root}/spike`, ['.']), (folder) =>
-    vercel.deploy(project, folder, 'production'),
-  );
-  const url = await productionUrl(tools, project, deployed);
-
-  let report: SpikeReport | undefined;
-  for (let run = 1; run <= SPIKE_RUNS; run += 1) {
-    if (run > 1) await new Promise((resolve) => setTimeout(resolve, BETWEEN_RUNS_MS));
+  await withCopy(`${root}/spike`, trackedFiles(`${root}/spike`, ['.']), (folder) => vercel.deploy(project, folder, 'production'));
+  const url = await productionUrl(tools, project);
+  for (let run = (steps.unclearRuns ?? 0) + 1; ; run += 1) {
     say(`Measuring Vercel's tokens (run ${run}). This can take three minutes...`);
-    report = await measure(tools, url, key, vercelIssuer(steps.team!));
-    if (report.reexchange !== 'inconclusive') break;
+    const report = await measure(tools, url, key, vercelIssuer(steps.team!));
+    if (report.reexchange === 'inconclusive' && run < SPIKE_RUNS) {
+      progress.save({ unclearRuns: run });
+      await new Promise((resolve) => setTimeout(resolve, BETWEEN_RUNS_MS));
+      continue;
+    }
+    publishable(report, steps.team!);
+    // Kept before anything else: an interruption must not lose a "yes".
+    const file = `token-spike-${new Date().toISOString().slice(0, 19).replaceAll(/[T:]/g, '-')}.json`;
+    progress.save({ measured: [...(steps.measured ?? []), { file, report }], unclearRuns: 0 });
+    break;
   }
-  const { reexchange } = report!;
-  const problems = mismatches(report!);
-  const conclusion =
-    reexchange !== 'no'
-      ? 'By the switch rule, OIDC is out: use Vercel KMS.'
-      : problems.length > 0
-        ? 'The contract does not accept this token as it is.'
-        : 'OIDC is kept.';
-  const day = new Date().toISOString().slice(0, 10);
-  for (const file of recordSpike(root, report!, steps.team!, day, conclusion)) changed.add(file);
-  const written = `The facts are in ${[...changed].join(' and ')}. No account and no site were created.`;
-  const remove = `The spike is no longer needed. To remove it: npx vercel project delete ${SPIKE_PROJECT} --scope ${steps.team}`;
-  if (reexchange !== 'no') {
-    const why =
-      reexchange === 'yes'
-        ? 'Vercel exchanged a token already bound to one payment for a token bound to another. Tokens are public on the ledger, so anyone could pay with them.'
-        : `${SPIKE_RUNS} runs could not show that Vercel refuses this, which the rule treats as a yes.`;
-    throw new CliError(`STOP. ${why}\nThe rule in docs/token-spike.md says to switch to Vercel KMS before going on.\n${written}\n${remove}`);
-  }
-  if (problems.length > 0) {
-    throw new CliError(`STOP. Vercel's token is safe to use, but the contract would refuse it:\n${problems.map((line) => `  - ${line}`).join('\n')}\n${written}\n${remove}`);
-  }
-  progress.save({ spikePassed: day });
+  conclude();
   say(`Go: a token bound to one payment cannot be exchanged for another, and the contract can read it.\n${remove}`);
 }
 
@@ -187,7 +241,7 @@ async function measure({ fetch }: Tools, url: string, key: string, issuer: strin
   return body;
 }
 
-async function deploySite(tools: Tools, progress: Progress, options: Options, changed: Set<string>): Promise<void> {
+async function deploySite(tools: Tools, progress: Progress, options: Options, changed: Set<string>): Promise<string> {
   const { vercel, say, root } = tools;
   const { steps } = progress;
   const project = await ensureProject(tools, progress, 'site');
@@ -210,8 +264,8 @@ async function deploySite(tools: Tools, progress: Progress, options: Options, ch
     const print = fingerprint(root, files);
     if (steps.deployed !== print || !steps.liveUrl) {
       say('Deploying the site to production...');
-      const { productionUrl: deployed } = await withCopy(root, files, (folder) => vercel.deploy(project, folder, 'production'));
-      progress.save({ liveUrl: await productionUrl(tools, project, deployed), deployed: print });
+      await withCopy(root, files, (folder) => vercel.deploy(project, folder, 'production'));
+      progress.save({ liveUrl: await productionUrl(tools, project), deployed: print });
     }
     return steps.liveUrl!;
   };
@@ -229,14 +283,14 @@ async function deploySite(tools: Tools, progress: Progress, options: Options, ch
     progress.save({ refusal: await checkRefusal(tools, transaction, account) });
   }
   const { payment, refusal } = steps as { payment: Recorded; refusal: Recorded };
-  recordSite(root, { url, account, payment, refusal });
+  recordSite(root, { url, account, token: `test ${steps.token}`, payment, refusal });
   for (const file of SITE_EVIDENCE) changed.add(file);
   // The page shows what was just recorded.
   await publish();
   await checkSite(tools, url, expected, [refusal.transaction]);
 
   const link = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
-  say(`
+  return `
 Done. Live site: ${url}
 
 Checked on the live site and on the ledger:
@@ -252,54 +306,93 @@ To put them in a pull request, after adding the live link to README.md:
   git push -u origin docs/demo-live
   gh pr create --fill
 
-The keys of the fee key and the visitor wallet are in ${progress.folder} only. Keep that folder to run this command again.`);
+The keys of the fee key and the visitor wallet are in ${progress.folder} only. Keep that folder to run this command again.`;
 }
 
 /** Deploys a preview and has it try to pay. */
 async function refusedPreview(tools: Tools, progress: Progress, project: string): Promise<string> {
   const { vercel, say, root } = tools;
-  if (!progress.steps.previewUrl) {
+  const tracked = trackedFiles(root, SITE_FILES);
+  const files = fingerprint(root, tracked);
+  if (progress.steps.preview?.files !== files) {
     say('Deploying one preview...');
-    const { url } = await withCopy(root, trackedFiles(root, SITE_FILES), (folder) => vercel.deploy(project, folder, 'preview'));
-    progress.save({ previewUrl: url });
+    const url = await withCopy(root, tracked, (folder) => vercel.deploy(project, folder, 'preview'));
+    progress.save({ preview: { url, files } });
   }
-  const url = progress.steps.previewUrl!;
+  const { url } = progress.steps.preview!;
   say('Asking the preview to pay...');
   try {
-    return await withBypass(tools, project, (headers) => payFromPreview(tools, url, headers));
+    const headers = await openAccess(vercel, progress, project);
+    try {
+      return await payFromPreview(tools, url, headers);
+    } catch (error) {
+      // Its code or its variables may be wrong: the next run makes another.
+      progress.save({ preview: undefined });
+      throw error;
+    }
   } catch (error) {
     throw new CliError(`${error instanceof Error ? error.message : 'Unknown error.'}
 If this continues, do this step by hand: open ${url} in the browser where you are signed in to Vercel, press "Pay from a preview deployment", copy the hash of the transaction, then run:
   npm run deploy -- --preview-transaction <hash>`);
+  } finally {
+    // Now, and not only at the end: later deployments would receive the secret.
+    await closeAccess(vercel, progress);
   }
 }
 
 /**
  * Opens the project's protected deployments to this program only, with a
- * documented secret that is revoked right after. The protection itself is not
- * changed: https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation
+ * documented secret. The protection itself is not changed:
+ * https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation
+ *
+ * @returns the header to send with each request
  */
-async function withBypass<T>({ vercel, say }: Tools, project: string, work: (headers: Record<string, string>) => Promise<T>): Promise<T> {
-  const path = `/v1/projects/${project}/protection-bypass`;
-  const ours = (bypasses: Record<string, { note?: string }> = {}) =>
-    Object.keys(bypasses).filter((secret) => bypasses[secret]?.note === BYPASS_NOTE);
-  const revoke = async (secrets: string[]) => {
-    for (const secret of secrets) {
-      vercel.hide(secret);
-      await vercel.api(path, 'PATCH', { revoke: { secret, regenerate: false } });
+async function openAccess(vercel: Vercel, progress: Progress, project: string): Promise<Record<string, string>> {
+  // Before the request: its answer can be lost.
+  progress.save({ accessOpen: true });
+  const { protectionBypass } = await vercel.api(`/v1/projects/${project}/protection-bypass`, 'PATCH', { generate: { note: BYPASS_NOTE } });
+  const [secret] = ours(protectionBypass);
+  if (!secret) throw new CliError('Vercel did not give a temporary access to the preview.');
+  vercel.hide(secret);
+  return { 'x-vercel-protection-bypass': secret };
+}
+
+/** Secrets that this command made. */
+const ours = (bypasses: Record<string, { note?: string }> = {}) =>
+  Object.keys(bypasses).filter((secret) => bypasses[secret]?.note === BYPASS_NOTE);
+
+/**
+ * Revokes every access that this command made, then looks again.
+ *
+ * @throws {CliError} saying where to remove it by hand, if one may remain
+ */
+async function closeAccess(vercel: Vercel, progress: Progress): Promise<void> {
+  const { site, accessOpen } = progress.steps;
+  if (!site?.id) return;
+  // Without a confirmed sign-in, only what is on disk is known.
+  let closed = !vercel.scope && !accessOpen;
+  let gone = false;
+  for (let attempt = 1; vercel.scope && !closed && attempt <= REVOKE_ATTEMPTS; attempt += 1) {
+    try {
+      const { projects } = (await vercel.api(`/v10/projects?search=${SITE_PROJECT}&limit=100`)) as { projects: { id: string }[] };
+      gone = !projects.some(({ id }) => id === site.id);
+      if (gone) break;
+      const left = async () => ours((await vercel.api(`/v9/projects/${site.id}`)).protectionBypass);
+      for (const secret of await left()) {
+        vercel.hide(secret);
+        await vercel.api(`/v1/projects/${site.id}/protection-bypass`, 'PATCH', { revoke: { secret, regenerate: false } });
+      }
+      closed = (await left()).length === 0;
+    } catch {
+      // Tried again, then explained.
     }
-  };
-  // Left by a run that was interrupted.
-  await revoke(ours((await vercel.api(`/v9/projects/${project}`)).protectionBypass));
-  const { protectionBypass } = await vercel.api(path, 'PATCH', { generate: { note: BYPASS_NOTE } });
-  const secrets = ours(protectionBypass);
-  try {
-    if (!secrets[0]) throw new CliError('Vercel did not give a temporary access to the preview.');
-    secrets.forEach((secret) => vercel.hide(secret));
-    return await work({ 'x-vercel-protection-bypass': secrets[0] });
-  } finally {
-    await revoke(secrets).catch(() => {
-      say(`WARNING: the temporary access to previews was not revoked. Remove "${BYPASS_NOTE}" in the settings of ${SITE_PROJECT}, Deployment Protection. The next run tries again.`);
-    });
   }
+  // Deleted or renamed. The step that needs the project explains it.
+  if (gone && !accessOpen) return;
+  if (!closed) {
+    throw new CliError(
+      `A temporary access to the previews of ${SITE_PROJECT} may remain. Run the command again to remove it, or remove it by hand on vercel.com: project ${SITE_PROJECT}, Settings, Deployment Protection, Protection Bypass for Automation, "${BYPASS_NOTE}".${gone ? ` If you deleted the project, the access is gone too: delete ${progress.folder}.` : ''}`,
+    );
+  }
+  if (accessOpen) progress.save({ accessOpen: false });
 }

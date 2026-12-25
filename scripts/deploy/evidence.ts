@@ -1,12 +1,12 @@
 /** Writes what was measured into the repository. Running it twice changes nothing more. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REFUSALS } from 'emptyenv';
 import { CliError } from '../../cli/src/failure.ts';
 import type { Recorded as Shown } from '../../demo/lib/types.ts';
 import { refusal } from '../demo/ledger.ts';
 import type { Recorded } from './progress.ts';
-import { publishable, type SpikeReport } from './report.ts';
+import { type Measured, mismatches, publishable, stopReason, type SpikeReport } from './report.ts';
 import { WRONG_ENVIRONMENT } from './site.ts';
 
 const EXPLORER = 'https://stellar.expert/explorer/testnet';
@@ -17,31 +17,52 @@ const RECORDED = 'demo/recorded.json';
 /** Files that {@link recordSite} writes. */
 export const SITE_EVIDENCE = [RECORDED, LEDGER_DOC];
 
+/** Results of the spike already in the repository, oldest first. */
+export function recordedSpikes(root: string): Measured[] {
+  return readdirSync(join(root, 'docs'))
+    .filter((name) => /^token-spike-.*\.json$/.test(name))
+    .sort()
+    .map((file) => ({ file, report: JSON.parse(readFileSync(join(root, 'docs', file), 'utf8')) as SpikeReport }));
+}
+
 /**
- * Keeps the facts of one spike run in a dated file, and links it from the
- * spike's page.
+ * Keeps each result of the spike in its own file, and lists all of them in the
+ * spike's page. A file that exists is never written again.
  *
- * @returns the files written
+ * @returns the files that hold the evidence
  */
-export function recordSpike(root: string, report: SpikeReport, team: string, day: string, conclusion: string): string[] {
-  const facts = `docs/token-spike-${day}.json`;
-  writeFileSync(join(root, facts), publishable(report, team));
-  const { lengthBytes, lifetimeSeconds } = report.platformToA;
-  replaceBlock(
-    join(root, SPIKE_DOC),
-    'live-result',
-    `- **Live result, ${day}:** custom audience \`${report.customAudience}\`, re-exchange \`${report.reexchange}\`, token of ${lengthBytes ?? 'unknown'} bytes that lives ${lifetimeSeconds ?? 'unknown'} seconds. ${conclusion} All facts: [${facts.slice(5)}](${facts.slice(5)}).`,
-  );
-  return [facts, SPIKE_DOC];
+export function recordSpikes(root: string, history: Measured[], team: string): string[] {
+  for (const { file, report } of history) {
+    const path = join(root, 'docs', file);
+    if (!existsSync(path)) writeFileSync(path, publishable(report, team));
+  }
+  const lines = history.map(({ file, report }) => {
+    const { lengthBytes, lifetimeSeconds } = report.platformToA;
+    const readable = mismatches(report).length === 0 ? 'the contract can read it' : 'the contract cannot read it as it is';
+    return `- **Live result, ${file.slice(12, 22)}:** custom audience \`${report.customAudience}\`, re-exchange \`${report.reexchange}\`, token of ${lengthBytes ?? 'unknown'} bytes that lives ${lifetimeSeconds ?? 'unknown'} seconds; ${readable}. All facts: [${file}](${file}).`;
+  });
+  const choice = stopReason(history)
+    ? history.some(({ report }) => report.reexchange === 'yes') || history.at(-1)?.report.reexchange !== 'no'
+      ? 'By the switch rule, OIDC is out: use Vercel KMS.'
+      : 'OIDC is safe, but the contract must change first.'
+    : 'OIDC is kept.';
+  replaceBlock(join(root, SPIKE_DOC), 'live-result', [...lines, `- **Conclusion:** ${choice}`].join('\n'));
+  return [...history.map(({ file }) => `docs/${file}`), SPIKE_DOC];
 }
 
 /** Records the payment and the refusal of the live site, for its page and for the docs. */
-export function recordSite(root: string, live: { url: string; account: string; payment: Recorded; refusal: Recorded }): void {
+export function recordSite(root: string, live: { url: string; account: string; token: string; payment: Recorded; refusal: Recorded }): void {
   const file = join(root, RECORDED);
   const because = REFUSALS[WRONG_ENVIRONMENT]!.message;
   const results: Record<string, Partial<Shown>> = {
-    pay: { result: 'accepted', transaction: live.payment.transaction, at: live.payment.at },
-    preview: { result: refusal(WRONG_ENVIRONMENT), because, transaction: live.refusal.transaction, at: live.refusal.at },
+    pay: { title: `The server pays ${live.payment.amount} ${live.token}`, result: 'accepted', transaction: live.payment.transaction, at: live.payment.at },
+    preview: {
+      title: `A new payment of ${live.refusal.amount} ${live.token}, asked by a preview deployment`,
+      result: refusal(WRONG_ENVIRONMENT),
+      because,
+      transaction: live.refusal.transaction,
+      at: live.refusal.at,
+    },
   };
   const recorded = (JSON.parse(readFileSync(file, 'utf8')) as Shown[]).map((entry) =>
     results[entry.step] ? { ...entry, ...results[entry.step], tokens: 'Vercel' } : entry,
@@ -59,8 +80,8 @@ export function recordSite(root: string, live: { url: string; account: string; p
 
 | What | Result | Ledger, date and time (UTC) |
 |---|---|---|
-${row('The production deployment pays 1', 'paid', live.payment)}
-${row('A preview deployment asks for a payment', `refused, ${WRONG_ENVIRONMENT} \`${REFUSALS[WRONG_ENVIRONMENT]!.name}\``, live.refusal)}`,
+${row(`The production deployment pays ${live.payment.amount} ${live.token}`, 'paid', live.payment)}
+${row(`A preview deployment asks for a new payment of ${live.refusal.amount} ${live.token}`, `refused, ${WRONG_ENVIRONMENT} \`${REFUSALS[WRONG_ENVIRONMENT]!.name}\``, live.refusal)}`,
   );
 }
 

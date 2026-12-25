@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pending } from '../../cli/src/network.ts';
+import type { Measured } from './report.ts';
 
 /** A Vercel project made by this command. */
 export interface Project {
@@ -15,6 +16,8 @@ export interface Recorded {
   ledger: number;
   /** Ledger close time, UTC. */
   at: string;
+  /** Amount asked, such as `0.1`. */
+  amount: string;
 }
 
 /** Everything needed to continue after an interruption. Each part is saved before it is used. */
@@ -23,8 +26,10 @@ export interface Steps {
   team?: string;
   spike?: Project;
   spikeKey?: string;
-  /** Day on which the report allowed OIDC. */
-  spikePassed?: string;
+  /** Inconclusive runs in a row, of the measurement in progress. */
+  unclearRuns?: number;
+  /** Every result of the spike, oldest first. None is ever replaced. */
+  measured?: Measured[];
   site?: Project;
   /** Testnet only. Secret keys of the fee key and of the visitor wallet. */
   feeKey?: string;
@@ -44,7 +49,10 @@ export interface Steps {
   /** Authorized payment, sealed by the site: sending it twice pays once. */
   sealed?: string;
   payment?: Recorded;
-  previewUrl?: string;
+  /** A preview that has not failed. */
+  preview?: { url: string; files: string };
+  /** A temporary access to previews may exist: set before it is asked for, cleared once it is known to be gone. */
+  accessOpen?: boolean;
   refusal?: Recorded;
 }
 
