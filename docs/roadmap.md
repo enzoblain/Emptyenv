@@ -1,0 +1,49 @@
+# Roadmap
+
+Who builds what, and when, until the Stellar Hacks: Full Orbit submission. Every agent picks its task here and works only on it.
+
+Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: one Claude account is shared by four projects.
+
+## Who is who
+| Person | Role | Claude accounts | Time zone | Owns (folders) |
+|--------|------|-----------------|-----------|----------------|
+| enzoblain | Decisions, device tests, accounts, submission | 1 (shared) | Europe/Paris | everything |
+
+## Milestones
+| When | Milestone |
+|------|-----------|
+| Dec 25 | T1: riskiest assumption tested, go or no-go |
+| Dec 28 | End-to-end demo on testnet |
+| Dec 29, 09:00 | Crunch start |
+| Dec 29, 20:30 | Merge freeze |
+| Dec 29, 21:00 | Submission deadline |
+
+## Shared groundwork (blocks everything else)
+| # | Task | When | Depends on | Branch | Files | Done when | Status |
+|---|------|------|------------|--------|-------|-----------|--------|
+| T1 | Repository skeleton, CI, and a Vercel token spike: custom audience, length, expiry, re-exchange of an exchanged token (hard) | Dec 25 | — | `feat/skeleton` | /, spike/ | docs/token-spike.md answers each question with evidence and no token in the repository, and picks OIDC or the KMS fallback | ⬜ |
+
+## Track A — build · enzoblain, single account
+| # | Task | When | Depends on | Branch | Files | Done when | Status |
+|---|------|------|------------|--------|-------|-----------|--------|
+| T2 | Smart account contract: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account` | contracts/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding | ⬜ |
+| T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/sdk` | sdk/, cli/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet | ⬜ |
+| T4 | Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3 | `feat/demo` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values | ⬜ |
+| T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/replay` | scripts/ | A clean clone replays every case with a test issuer and says so | ⬜ |
+
+## Assembly and submission
+| # | Task | When | Depends on | Branch | Files | Done when | Status |
+|---|------|------|------------|--------|-------|-----------|--------|
+| T6 | README, limits, comparison with Nilkey and Vercel KMS, live link | Dec 28 | T4, T5 | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command | ⬜ |
+
+## Crunch mode (from Dec 29, 09:00)
+- Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
+
+## Parallel-work rules
+- One task = one Claude Code session, in its own worktree.
+- Two tasks run at the same time only if their files do not overlap.
+- Contract interfaces are fixed by the contract task; changing one afterwards means updating every task that depends on it first.
+- When a task changes status, update its row here in the same pull request.
+
+## If we fall behind
+Cut in this order: visual polish, secondary screens, then any case that is not in the demo script. Never cut the one-command launch, the refusal tests or the written limits.
