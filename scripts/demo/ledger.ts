@@ -129,7 +129,7 @@ export async function simulate(
     if (reason === 'unknown error') throw error;
     return {
       result: `refused, ${reason}`,
-      because: reason === NOT_AUTHORIZED ? 'Testnet gives this same code for any proof that does not verify.' : undefined,
+      because: reason === NOT_AUTHORIZED ? 'Testnet gives this same code for any proof that cannot be read or verified.' : undefined,
     };
   }
 }
