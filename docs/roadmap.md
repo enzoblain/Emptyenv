@@ -24,12 +24,14 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, and a Vercel token spike: custom audience, length, expiry, re-exchange of an exchanged token (hard) | Dec 25 | — | `feat/skeleton` | /, spike/ | docs/token-spike.md answers each question with evidence and no token in the repository, and picks OIDC or the KMS fallback | ⬜ |
 
 ## Track A — build · enzoblain, single account
+Features, each merged into `main` when finished: `feature/account` (T2, T3); `feature/demo` (T4, T5). T1 and T6 go straight to `main`.
+
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T2 | Smart account contract: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account` | soroban/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding | ⬜ |
-| T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/sdk` | sdk/, cli/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet | ⬜ |
-| T4 | **UI** Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3 | `feat/demo` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values | ⬜ |
-| T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/replay` | scripts/ | A clean clone replays every case with a test issuer and says so | ⬜ |
+| T2 | Smart account contract: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account-contract` | soroban/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding | ⬜ |
+| T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/account-sdk` | sdk/, cli/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet | ⬜ |
+| T4 | **UI** Demo site on Vercel: payout, thief button, replay and preview refusals (hard) | Dec 27 | T3 | `feat/demo-site` | demo/ | The live site pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values; UI skills from docs/agents/ui.md applied, ux-audit clean | ⬜ |
+| T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/demo-replay` | scripts/ | A clean clone replays every case with a test issuer and says so | ⬜ |
 
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
