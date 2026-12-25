@@ -15,7 +15,11 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { callHash, readCall } from 'emptyenv';
+import { accountAddress } from '../../cli/src/account.ts';
+import type { Network } from '../../cli/src/network.ts';
 import { isApprovedBy } from '../../cli/src/owner.ts';
+
+const bytesOf = (value: unknown) => (value instanceof Uint8Array ? value : (value as { toBytes(): Uint8Array }).toBytes());
 
 /** What the constructor received. */
 interface Config {
@@ -56,12 +60,16 @@ export class FakeTestnet {
   /** Takes each transaction, but never says so. */
   losesAnswers = false;
   sent = 0;
+  /** Accounts created. */
+  deployed = 0;
   /** Issuer that the account says it trusts, instead of the one it checks. */
   statedIssuer: string | undefined;
   /** XLM of every ordinary account, in its smallest unit. */
   xlm = 100_000_000_000n;
   /** Daily cap, instead of the one that the account was created with. */
   cap: bigint | undefined;
+  /** Someone sells USDC for XLM. */
+  sellsUsdc = false;
   /** The latest ledger. */
   ledger = 1000;
 
@@ -116,7 +124,11 @@ export class FakeTestnet {
       return this.#accounts.has(address) ? [{ val: { type: 'account', value: { seqNum: 1n, balance: this.xlm } } }] : [];
     }
     if (key.type === 'contractCode') return this.codeInstalled ? [{}] : [];
-    return key.type === 'contractData' && this.#used.has(key.value.key.toXdr('base64')) ? [{}] : [];
+    if (key.type !== 'contractData') return [];
+    if (key.value.key.type === 'scvLedgerKeyContractInstance') {
+      return Address.fromScAddress(key.value.contract).toString() === this.#account ? [{}] : [];
+    }
+    return this.#used.has(key.value.key.toXdr('base64')) ? [{}] : [];
   }
 
   #simulate(transaction: Transaction) {
@@ -134,14 +146,21 @@ export class FakeTestnet {
     this.sent += 1;
     const id = Buffer.from(transaction.hash()).toString('hex');
     const envelopeXdr = transaction.toEnvelope();
-    // Nobody trades here: a purchase fails on the ledger.
+    const closed = { ledger: this.ledger, createdAt: Math.floor(Date.now() / 1000), envelopeXdr };
+    // Only a purchase is not a call. Without a seller it fails on the ledger.
     if (transaction.operations[0]?.type !== 'invokeHostFunction') {
-      this.#transactions.set(id, { status: 'FAILED', envelopeXdr });
+      const bought = transaction.operations.find((operation) => operation.type === 'pathPaymentStrictReceive');
+      if (this.sellsUsdc && bought) {
+        const amount = BigInt(Math.round(Number(bought.destAmount) * 1e7));
+        this.#balances.set(bought.destination, (this.#balances.get(bought.destination) ?? 0n) + amount);
+      }
+      this.#transactions.set(id, { ...closed, status: this.sellsUsdc ? 'SUCCESS' : 'FAILED' });
+      if (this.losesAnswers) throw new Error('socket closed');
       return { status: 'PENDING', hash: id };
     }
     try {
       const { retval } = this.#execute(transaction, true);
-      this.#transactions.set(id, { status: 'SUCCESS', envelopeXdr, returnValue: retval });
+      this.#transactions.set(id, { ...closed, status: 'SUCCESS', returnValue: retval });
       const [operation] = transaction.operations;
       if (operation?.type === 'invokeHostFunction' && operation.func.type === 'hostFunctionTypeInvokeContract') {
         const { functionName, args } = operation.func.value;
@@ -151,7 +170,7 @@ export class FakeTestnet {
       }
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      this.#transactions.set(id, { status: 'FAILED', envelopeXdr, diagnosticEventsXdr: this.#events(error) });
+      this.#transactions.set(id, { ...closed, status: 'FAILED', diagnosticEventsXdr: this.#events(error) });
     }
     if (this.losesAnswers) throw new Error('socket closed');
     return { status: 'PENDING', hash: id };
@@ -163,7 +182,7 @@ export class FakeTestnet {
     if (operation?.type !== 'invokeHostFunction') throw new Error('unexpected operation');
     const { func, auth = [] } = operation;
     if (func.type === 'hostFunctionTypeUploadContractWasm') {
-      const wasm = func.value instanceof Uint8Array ? func.value : (func.value as { toBytes(): Uint8Array }).toBytes();
+      const wasm = bytesOf(func.value);
       if (commit) {
         this.uploaded = wasm;
         this.codeInstalled = true;
@@ -171,8 +190,13 @@ export class FakeTestnet {
       return { retval: xdr.ScVal.scvBytes(hash(wasm)) };
     }
     if (func.type === 'hostFunctionTypeCreateContractV2') {
-      const account = StrKey.encodeContract(hash(func.toXdr()));
+      const from = func.value.contractIdPreimage;
+      if (from.type !== 'contractIdPreimageFromAddress') throw new Error('unexpected deployer');
+      const { address, salt } = from.value;
+      const deployer = Address.fromScAddress(address).toString();
+      const account = accountAddress({ networkPassphrase: Networks.TESTNET } as Network, deployer, bytesOf(salt));
       if (commit) {
+        this.deployed += 1;
         const [owner, token, cap, recipients, verifier] = func.value.constructorArgs.map((arg) => scValToNative(arg));
         this.#account = account;
         this.#config = { owner, token, cap, recipients, verifier };

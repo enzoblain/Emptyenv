@@ -62,11 +62,10 @@ Testnet's RPC servers forget transactions after about seven days. The page shows
 
 ## What a deployment needs
 
-For roadmap tasks T4b and T4c. Nothing here has been tried on Vercel.
+`npm run deploy` does all of it: see [Deploy the site](deploy.md). It has never run against the real Vercel.
 
-1. **An account that trusts Vercel**, created with `npm run emptyenv -- create --project prj_... --team ... --token USDC:<issuer> --cap 200.5 --recipient G...`, and funded with several days of cap plus 0.5, for example 601.5. [Neither may be a whole number](#the-daily-cap). The issuer's public address is `USDC` in [`demo/local/setup.ts`](../demo/local/setup.ts). The fee key and the visitor wallet need a USDC trustline first: `buyUsdc` in the same file makes both and buys the USDC. The balance should stay above the cap plus 0.1, or the "more than the daily cap" attempt is left out.
-2. **A Vercel project** with Root Directory `demo`, files outside it included, Node 24 and OIDC enabled. Installing at the root builds the SDK.
-3. **Variables**, for production and preview: `EMPTYENV_ACCOUNT_ID`, `DEMO_RECIPIENT`, `FEE_PAYER_SECRET_KEY`. Never `DEMO_TOKENS` or `EMPTYENV_TEST_ISSUER_KEY`.
-4. **One preview deployment, made by hand.** Pushed branches deploy nothing: [`demo/vercel.json`](../demo/vercel.json) turns that off for every branch but `main`, to save the daily quota. That setting is about commits, so the preview comes from the Vercel CLI: `vercel deploy`, without `--prod`, at the root of the repository linked to the project. Production must exist first: [Vercel makes the first deployment of a project a production one](https://vercel.com/docs/cli/deploy#prod), even without `--prod`.
-5. **The refusal of a real preview:** make one payment on production, open the preview deployment (signed in), press "Pay from a preview deployment", and add the transaction to `demo/recorded.json` with `"step": "preview"` and `"tokens": "Vercel"`, and to `docs/testnet.md`. The live page then shows it in step 4. The preview copies the resources of a production payment of the last day, so the order matters.
-6. **Time:** the routes ask for up to 60 seconds (`maxDuration`).
+- **An account that trusts Vercel**, with a daily cap of 200.5 and a balance of 601.5 test USDC. [Neither may be a whole number](#the-daily-cap). The balance should stay above the cap plus 0.1, or the "more than the daily cap" attempt is left out.
+- **A Vercel project** with Root Directory `demo`, files outside it included, Node 24 and team issuer tokens. [`demo/vercel.json`](../demo/vercel.json) installs from the root of the repository, which builds the SDK: installing from `demo/` fails.
+- **Three variables**, for production and preview: `EMPTYENV_ACCOUNT_ID`, `DEMO_RECIPIENT`, `FEE_PAYER_SECRET_KEY`. Never `DEMO_TOKENS` or `EMPTYENV_TEST_ISSUER_KEY`.
+- **One preview deployment, made by the command.** Pushed branches deploy nothing: `demo/vercel.json` turns that off for every branch but `main`, to save the daily quota. Production must exist first: [Vercel makes the first deployment of a project a production one](https://vercel.com/docs/cli/deploy#prod). The preview copies the resources of a production payment of the last day, so the order matters.
+- **Time:** the routes ask for up to 60 seconds (`maxDuration`).

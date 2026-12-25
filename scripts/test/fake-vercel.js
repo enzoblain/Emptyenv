@@ -1,0 +1,111 @@
+// Stands in for the Vercel CLI. It keeps its projects in a folder, notes every
+// call, and refuses any option that the real command was not checked to accept.
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const OPTIONS = {
+  whoami: ['--json'],
+  api: ['-X', '--input'],
+  'env add': ['--environment', '--project', '--type', '--force', '--yes'],
+  'env list': ['--project', '--json'],
+  deploy: ['--cwd', '--project', '--prod', '--yes', '--json'],
+};
+const FLAGS = ['--json', '--force', '--yes', '--prod', '--non-interactive'];
+const FORBIDDEN = ['VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID', 'VERCEL_AUTOMATION_BYPASS_SECRET'];
+
+const folder = process.env.FAKE_VERCEL;
+const file = join(folder, 'state.json');
+const state = JSON.parse(readFileSync(file, 'utf8'));
+const args = process.argv.slice(2);
+const input = readFileSync(0, 'utf8');
+
+const values = {};
+const words = [];
+for (let i = 0; i < args.length; i += 1) {
+  if (!args[i].startsWith('-')) words.push(args[i]);
+  else if (FLAGS.includes(args[i])) values[args[i]] = true;
+  else values[args[i]] = args[(i += 1)];
+}
+const command = words[0] === 'env' ? `env ${words[1]}` : words[0];
+appendFileSync(join(folder, 'calls.jsonl'), `${JSON.stringify({ command, args, input })}\n`);
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+function answer(value) {
+  writeFileSync(file, JSON.stringify(state));
+  console.log(JSON.stringify(value));
+  process.exit(0);
+}
+
+for (const name of Object.keys(values)) {
+  if (![...(OPTIONS[command] ?? []), '--non-interactive', '--scope'].includes(name)) fail(`unknown option ${name}`);
+}
+if (!values['--non-interactive']) fail('would ask a question');
+if (FORBIDDEN.some((name) => process.env[name])) fail('took its settings from the environment');
+if (command === 'whoami') {
+  if (state.user) answer(state.user);
+  console.log(JSON.stringify({ loggedIn: false }));
+  process.exit(1);
+}
+// The real one starts a sign-in here.
+if (!state.user) fail('not signed in');
+if (values['--scope'] !== 'my-team') fail('wrong team');
+if (state.fails === command) fail(`${command} failed: ${input}`);
+
+const find = (id) => state.projects.find((project) => project.id === id) ?? fail('no such project');
+const body = () => JSON.parse(input);
+
+if (command === 'api') {
+  const [path, query] = words[1].split('?');
+  const method = values['-X'] ?? 'GET';
+  if (method === 'GET' && path === '/v10/projects') {
+    const search = new URLSearchParams(query).get('search');
+    answer({ projects: state.projects.filter(({ name }) => name.includes(search)) });
+  }
+  if (method === 'POST' && path === '/v11/projects') {
+    const { name } = body();
+    if (state.projects.some((project) => project.name === name)) fail('409 conflict');
+    const project = { ...body(), id: name.includes('spike') ? 'prj_spike' : 'prj_site', createdAt: Date.now(), env: {}, bypass: {} };
+    state.projects.push(project);
+    if (state.losesCreation) {
+      state.losesCreation = false;
+      writeFileSync(file, JSON.stringify(state));
+      fail('socket closed');
+    }
+    answer(project);
+  }
+  const [, id, rest] = /^\/v\d+\/projects\/([^/]+)(\/.*)?$/.exec(path) ?? fail('unknown path');
+  const project = find(id);
+  if (method === 'PATCH' && rest === '/protection-bypass') {
+    const { generate, revoke } = body();
+    if (generate) project.bypass[`${'b'.repeat(31)}${Object.keys(project.bypass).length}`] = { scope: 'automation-bypass', note: generate.note };
+    if (revoke) delete project.bypass[revoke.secret];
+    answer({ protectionBypass: project.bypass });
+  }
+  if (method === 'PATCH' && !rest) {
+    Object.assign(project, body());
+    answer(project);
+  }
+  const { bypass, env, ...rest2 } = project;
+  answer({ ...rest2, protectionBypass: bypass, targets: { production: { alias: [`${project.name}-git-long.vercel.app`, `${project.name}.vercel.app`] } } });
+}
+if (command === 'env add') {
+  if (input === '') fail('no value on stdin');
+  find(values['--project']).env[words[2]] = { value: input, environments: values['--environment'], type: values['--type'] };
+  answer({});
+}
+if (command === 'env list') {
+  answer({ envs: Object.entries(find(values['--project']).env).map(([key, { value }]) => ({ key, value })) });
+}
+if (command === 'deploy') {
+  const project = find(values['--project']);
+  const from = values['--cwd'];
+  if (project.rootDirectory && !existsSync(join(from, project.rootDirectory))) fail('no root directory');
+  const target = values['--prod'] ? 'production' : 'preview';
+  state.deployments.push({ project: project.name, target, files: readdirSync(from, { recursive: true }) });
+  const url = `${project.name}-${state.deployments.length}.vercel.app`;
+  answer({ status: 'ok', deployment: { id: 'dpl_1', url, productionUrl: null, readyState: 'READY', target } });
+}
+fail(`unknown command ${command}`);

@@ -104,7 +104,7 @@ Refused in simulation, not sent:
 
 ## Demo site
 
-Run on 2026-12-25 with `npm run site`: the [demo site](demo-site.md) on a computer, paying Circle's test USDC. **Tokens come from the local test issuer**, not from Vercel. The page shows these four transactions, from [`demo/recorded.json`](../demo/recorded.json).
+Run on 2026-12-25 with `npm run site`: the [demo site](demo-site.md) on a computer, paying Circle's test USDC. **Tokens come from the local test issuer**, not from Vercel. These four were the first content of [`demo/recorded.json`](../demo/recorded.json), which the page shows.
 
 - Account: [`CCNF2UM7ZD63IYMVJTMITA7K252LQ6FJCPQYVVXBFVW6XFDYTOR5CF6S`](https://stellar.expert/explorer/testnet/contract/CCNF2UM7ZD63IYMVJTMITA7K252LQ6FJCPQYVVXBFVW6XFDYTOR5CF6S)
 
@@ -138,6 +138,12 @@ Two paths of the site that need time or Vercel were run on testnet by hand, the 
 |---|---|
 | A payment sent again after its token expired | [refused, 19 `Expired`](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
 | The path of a real preview deployment, with the test issuer in place of Vercel's token endpoint | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/25758adb62ab892b6a53e68530d69d253e0efb90c66e4e08720d0f12c069840e) |
+
+## Live site
+
+<!-- live-site -->
+Not deployed yet. [`npm run deploy`](deploy.md) writes its evidence here.
+<!-- /live-site -->
 
 ## Contract code
 

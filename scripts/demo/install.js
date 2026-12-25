@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
 if (Number(process.versions.node.split('.')[0]) < 24) {
-  console.error(`The demo needs Node 24 or later. This is Node ${process.versions.node}.`);
+  console.error(`This command needs Node 24 or later. This is Node ${process.versions.node}.`);
   process.exit(1);
 }
 if (!existsSync(`${root}node_modules/emptyenv/dist/index.js`) || !isUpToDate()) {
@@ -16,7 +16,7 @@ if (!existsSync(`${root}node_modules/emptyenv/dist/index.js`) || !isUpToDate()) 
   try {
     execSync('npm ci --no-audit --no-fund', { cwd: root, stdio: 'inherit' });
   } catch {
-    console.error('npm ci failed. Check the network, then run the demo again.');
+    console.error('npm ci failed. Check the network, then run the command again.');
     process.exit(1);
   }
 }

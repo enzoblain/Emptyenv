@@ -13,7 +13,7 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 | When | Milestone |
 |------|-----------|
 | Dec 25 | T1: spike ready, provisional choice of OIDC |
-| Before Dec 27 | T1b: riskiest assumption tested live, go or no-go |
+| Before Dec 27 | T4c, first step: riskiest assumption tested live, go or no-go |
 | Dec 28 | End-to-end demo on testnet |
 | Dec 29, 09:00 | Crunch start |
 | Dec 29, 20:30 | Merge freeze |
@@ -23,18 +23,18 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
 | T1 | Repository skeleton, CI, and a ready-to-deploy Vercel token spike: custom audience, length, expiry, re-exchange of an exchanged token (hard) | Dec 25 | — | `feat/skeleton` | /, spike/ | docs/token-spike.md gives the documented answer to each question, marks the live one pending, and makes a provisional choice; spike tests pass in CI; no token in the repository | ✅ |
-| T1b | Live Vercel token result: deploy the spike, record the report, confirm OIDC or switch to KMS, remove `spike/` | as soon as unblocked | T1, the user's Vercel account | `docs/token-spike-live` | docs/, spike/ | Every "pending" in docs/token-spike.md is replaced by a measured fact and the choice is final | ⛔ blocked: no Vercel account yet |
+| T1b | Live Vercel token result: merged into T4c, whose command measures it first | — | — | — | — | See T4c | ➡️ T4c |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/account` (T2, T3); `feature/demo` (T4, T4b, T5). T1, T1b and T6 go straight to `main`.
+Features, each merged into `main` when finished: `feature/account` (T2, T3); `feature/demo` (T4, T4b, T4c, T5). T1 and T6 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
 | T2 | Smart account contract, built against a local test issuer (and announced as such) until T1b: token or KMS signature check, caps, allow list, kill switch, key rotation (hard) | Dec 26 | T1 | `feat/account-contract` | soroban/, contracts/, docs/ | Tests refuse: wrong project, preview, replay, other call, expired token, over cap, unknown recipient, duplicate or malformed JSON claims, bad padding. Interface in docs/api.md, evidence in docs/testnet.md, shared hashes in contracts/ | ✅ |
 | T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/account-sdk` | sdk/, cli/, docs/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet. Usage in docs/sdk.md, evidence in docs/testnet.md; tokens from the test issuer until T1b | ✅ |
 | T4 | **UI** Demo site, built and verified locally with the test issuer: payout, thief button, replay and preview refusals (hard) | Dec 25 | T3 | `feat/demo-site` | demo/, docs/ | `npm run site` pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values; UI skills from docs/agents/ui.md applied, ux-audit clean. See [demo-site.md](demo-site.md) | ✅ |
-| T4b | One-command deployment of the spike and the site, dry-run tested | Dec 26 | T4 | `feat/demo-deploy` | scripts/, demo/, spike/, docs/ | One command prepares the account and deploys both; its dry run shows every step without a Vercel account; it follows [what a deployment needs](demo-site.md#what-a-deployment-needs) | ⬜ |
-| T4c | Live deployment of the site, with a recorded refusal of a real preview token | as soon as unblocked | T4b, T1b, the user's Vercel account | `docs/demo-live` | demo/recorded.json, docs/, README.md | The live site pays with Vercel tokens; its link is in the README; the preview refusal in `demo/recorded.json` comes from Vercel | ⛔ blocked: no Vercel account yet |
+| T4b | One-command deployment of the spike and the site, dry-run tested | Dec 26 | T4 | `feat/demo-deploy` | scripts/, cli/, demo/, spike/, docs/ | One command prepares the account and deploys both; its dry run shows every step without a Vercel account; it follows [what a deployment needs](demo-site.md#what-a-deployment-needs). `npm run deploy`, see [deploy.md](deploy.md); never run against the real Vercel | ✅ |
+| T4c | Live run of [`npm run deploy`](deploy.md): token result (was T1b), go or no-go on OIDC, live site, recorded refusal of a real preview token | as soon as unblocked | T4b, the user's Vercel sign-in and passkey | `docs/demo-live` | demo/recorded.json, docs/, README.md | docs/token-spike.md links the measured facts and the choice is final; the live site pays with Vercel tokens; its link is in the README; the preview refusal in `demo/recorded.json` comes from Vercel; the spike project is deleted | ⛔ blocked: waits for the user |
 | T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/demo-replay` | scripts/, contracts/, docs/ | A clean clone replays every case with a test issuer and says so: `npm run demo`, evidence in docs/testnet.md | ✅ |
 
 ## Assembly and submission

@@ -42,7 +42,7 @@ flowchart LR
 
 The account contract recomputes the hash, then checks its rules and the token. Details, traps and limits: [docs/architecture.md](docs/architecture.md).
 
-**Status:** the contract, the SDK, the account command, the [demo below](#try-it) and the [demo site](#run-the-demo-site) work on testnet with tokens from a local **test issuer**, not yet with Vercel's. The site is not deployed yet.
+**Status:** the contract, the SDK, the account command, the [demo below](#try-it) and the [demo site](#run-the-demo-site) work on testnet with tokens from a local **test issuer**, not yet with Vercel's. The site is not deployed yet: [one command](docs/deploy.md) does it.
 
 ## Try it
 
@@ -124,7 +124,7 @@ soroban/    smart account contract (Rust)
 sdk/        vercelSigner and payments (TypeScript)
 cli/        account creation and owner command (TypeScript)
 contracts/  built contract, and example data shared with its clients
-scripts/    one-command demo on testnet (TypeScript)
+scripts/    one-command demo and one-command deployment (TypeScript)
 docs/       contract interface, architecture, testnet evidence, roadmap
 demo/       demo site (Next.js)
 spike/      throwaway Vercel function that measures OIDC tokens
