@@ -82,7 +82,7 @@ for (const [code, title] of [
   [19, 'Token that expired a minute ago'],
 ] as const) {
   test(`an account that forgets refusal ${code} fails the demo`, async () => {
-    testnet.forgets.add(code);
+    testnet.account.forgets.add(code);
     assert.equal(await play(), false);
     assert.deepEqual(failures(), [title]);
     assert.match(output(), new RegExp(`Not as expected:.* ${title.slice(0, 12)}`));
@@ -90,7 +90,7 @@ for (const [code, title] of [
 }
 
 test('an account that accepts preview tokens fails the demo, on the ledger too', async () => {
-  testnet.forgets.add(18);
+  testnet.account.forgets.add(18);
   assert.equal(await play(), false);
   assert.deepEqual(failures(), [
     "With a preview's token",
@@ -100,7 +100,7 @@ test('an account that accepts preview tokens fails the demo, on the ledger too',
 });
 
 test('an account that accepts any well-formed owner approval fails the demo', async () => {
-  testnet.acceptsAnyOwner = true;
+  testnet.account.acceptsAnyOwner = true;
   assert.equal(await play(), false);
   assert.deepEqual(failures(), ["The thief forges the owner's approval with his own P-256 key"]);
 });
@@ -167,7 +167,7 @@ test('a silent testnet stops the demo with the step that failed', async () => {
 
 for (const [what, setup, status, message] of [
   ['a good account', '', 0, /Finished in/],
-  ['an account that accepts preview tokens', 'testnet.forgets.add(18);', 1, /Not as expected/],
+  ['an account that accepts preview tokens', 'testnet.account.forgets.add(18);', 1, /Not as expected/],
   ['a silent testnet', 'testnet.beforeAnswer = () => { throw new Error("closed"); };', 1, /remaining cases were not tried/],
 ] as const) {
   test(`the command exits with ${status} on ${what}`, () => {
