@@ -64,6 +64,18 @@ test('fund: a transfer that never was included is sent again', async () => {
   assert.equal(network.made.size, 1);
 });
 
+for (const [what, trouble, message] of [
+  ['refused by the network', { refusal: 'TRY_AGAIN_LATER' }, /did not accept the transaction \(TRY_AGAIN_LATER\)/],
+  ['that failed on the ledger', { fails: true }, /failed on the ledger/],
+] as const) {
+  test(`fund: a transfer ${what} is known to have moved nothing`, async () => {
+    Object.assign(network, trouble);
+    await assert.rejects(run(FUND, store), message);
+    assert.equal(store.pending(), undefined, 'the next command has nothing to look for');
+    assert.deepEqual(network.calls, []);
+  });
+}
+
 test('fund: a different transfer is still made after the first is found', async () => {
   network.beforeAnswer = outage;
   await assert.rejects(run(FUND, store));

@@ -45,7 +45,7 @@ export interface Call {
 export class FakeTestnet {
   ledger = 1000;
   accountExists = true;
-  /** Successful transfers and calls, by transaction. */
+  /** Result of each transaction that the ledger holds. */
   made = new Map<string, string>();
   sent = 0;
   /** What `getTransaction` does before it answers. */
@@ -61,6 +61,10 @@ export class FakeTestnet {
   forgets = false;
   /** Loses the transaction instead of including it. */
   drop = false;
+  /** Refuses each transaction with this status instead of taking it. */
+  refusal: 'ERROR' | 'TRY_AGAIN_LATER' | undefined;
+  /** Includes each transaction, but as a failed one. */
+  fails = false;
   simulationError: string | undefined;
   /** Changes the call that the simulation asks to authorize. */
   tamper = (args: xdr.ScVal[]) => args;
@@ -113,7 +117,10 @@ export class FakeTestnet {
     mock.method(server, 'sendTransaction', async (tx: Transaction) => {
       this.sent += 1;
       const hash = Buffer.from(tx.hash()).toString('hex');
-      if (!this.drop) {
+      if (this.refusal) return { status: this.refusal, hash };
+      if (this.fails) {
+        this.made.set(hash, 'FAILED');
+      } else if (!this.drop) {
         this.made.set(hash, 'SUCCESS');
         returned.set(hash, this.#include(tx));
       }
@@ -300,7 +307,7 @@ export function startBench(): Bench {
 /** Undoes {@link startBench}, and forgets the keys that the test made. */
 export function stopBench({ folder }: Bench): void {
   mock.restoreAll();
-  for (const name of ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY', 'EMPTYENV_TEST_ISSUER_KEY', 'EMPTYENV_ACCOUNT_ID']) {
+  for (const name of ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY', 'EMPTYENV_TEST_ISSUER_KEY', 'EMPTYENV_ACCOUNT_ID', 'STELLAR_NETWORK_PASSPHRASE']) {
     delete process.env[name];
   }
   rmSync(folder, { recursive: true });

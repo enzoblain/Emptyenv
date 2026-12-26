@@ -9,6 +9,7 @@ import { CONTRACT_CODE } from '../src/deployment.ts';
 import { run } from '../src/main.ts';
 import type { Request } from '../src/owner.ts';
 import type { PasskeyPage } from '../src/passkey.ts';
+import { Store } from '../src/store.ts';
 import { TestOwner } from '../src/test-keys.ts';
 import { ACCOUNT, type Bench, type FakeTestnet, startBench, stopBench, TOKEN } from './fake-testnet.ts';
 
@@ -90,6 +91,13 @@ test('create: the keys made for one account serve the next one', async () => {
   await create(...BY_TEST_KEYS);
   assert.deepEqual(settings().owner, first.owner);
   assert.deepEqual(settings().verifier.keys, first.verifier.keys);
+});
+
+test('create: a later command finds the saved keys by itself', async () => {
+  await create(...BY_TEST_KEYS);
+  delete process.env.EMPTYENV_TEST_OWNER_KEY;
+  await run(['pause', '--account', ACCOUNT], new Store(bench.folder));
+  assert.deepEqual(network.calls.map(({ functionName }) => functionName), ['set_paused']);
 });
 
 test('create: --token and --wasm choose the token and the code', async () => {

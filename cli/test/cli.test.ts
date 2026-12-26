@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mock, test } from 'node:test';
@@ -12,6 +12,7 @@ import { formatAmount, parseAmount, recipientAddress, tokenAddress } from '../sr
 import { isApprovedBy, ownerProof, signatureFromDer } from '../src/owner.ts';
 import { Store } from '../src/store.ts';
 import { TestOwner } from '../src/test-keys.ts';
+import { startBench, stopBench } from './fake-testnet.ts';
 
 const RECIPIENT = Keypair.random().publicKey();
 const KEY = { kid: 'k', kty: 'RSA', alg: 'RS256', e: 'AQAB', n: Buffer.alloc(256, 0xff).toString('base64url') };
@@ -129,7 +130,25 @@ test('generated keys stay in a private folder that git ignores', (t) => {
   assert.equal(store.account('CDEF'), undefined);
 });
 
-test('mistakes are explained before anything is created', async () => {
+test('a key is never added to a file that others can read', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'emptyenv-'));
+  const error = mock.method(console, 'error', () => {});
+  t.after(() => {
+    error.mock.restore();
+    delete process.env.EMPTYENV_TEST_OWNER_KEY;
+    rmSync(folder, { recursive: true });
+  });
+  const store = new Store(folder);
+  writeFileSync(store.secretsFile, '# copied from another computer\n', { mode: 0o644 });
+  store.addSecret('EMPTYENV_TEST_OWNER_KEY', 'a+b/c==');
+  assert.equal(statSync(store.secretsFile).mode & 0o777, 0o600);
+});
+
+test('mistakes are explained before anything is created', async (t) => {
+  // Without it, a mistake that is no longer seen would reach testnet and Vercel.
+  const bench = startBench();
+  t.after(() => stopBench(bench));
+  const download = mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }));
   const create = ['create', '--project', 'prj_test', '--cap', '5', '--recipient', RECIPIENT];
   const mistakes: [string[], RegExp][] = [
     [['create'], /--project/],
@@ -137,13 +156,14 @@ test('mistakes are explained before anything is created', async () => {
     [[...create, '--team', 'a', '--test-issuer'], /who signs the tokens/],
     [[...create, '--team', 'a', '--environment', 'preview'], /production/],
     [[...create, '--team', 'a', '--owner', 'me'], /passkey or test/],
-    [[...create, '--team', 'a', '--key-delay', '0'], /key-delay/],
+    ...['0', '1.5', '721', 'day'].map((delay): [string[], RegExp] => [[...create, '--team', 'a', '--key-delay', delay], /key-delay/]),
     [['create', '--project', 'p', '--cap', '5', '--team', 'a'], /recipient/],
     [['explode'], /Unknown command/],
     [['pause', '--account', RECIPIENT], /--account/],
     [['pause', '--secret', 'x'], /--secret/],
     [['pause', 'now'], /Unexpected/],
   ];
-  const store = new Store(join(tmpdir(), 'emptyenv-never-created'));
-  for (const [args, message] of mistakes) await assert.rejects(run(args, store), message);
+  for (const [args, message] of mistakes) await assert.rejects(run(args, bench.store), message);
+  assert.equal(download.mock.callCount(), 0);
+  assert.equal(bench.network.sent, 0);
 });

@@ -150,6 +150,12 @@ test('the owner is the one recorded at the creation, unless an option says other
   assert.deepEqual(closed, ['Done', 'Done', 'Done', 'The command failed']);
 });
 
+test('no command works on another network than testnet', async () => {
+  process.env.STELLAR_NETWORK_PASSPHRASE = Networks.PUBLIC;
+  await assert.rejects(command('fund', '--amount', '1'), /only be created on testnet/);
+  assert.equal(network.sent, 0);
+});
+
 test('EMPTYENV_ACCOUNT_ID names the account, and --account wins', async () => {
   process.env.EMPTYENV_ACCOUNT_ID = ACCOUNT;
   assert.equal(await run(['status'], bench.store), ACCOUNT);
