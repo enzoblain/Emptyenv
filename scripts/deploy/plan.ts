@@ -1,5 +1,6 @@
 import type { Steps } from './progress.ts';
-import { BOTH, CREATION, SETTINGS, SITE_PROJECT, SPIKE_PROJECT } from './steps.ts';
+import { CREATION, SETTINGS, SITE_PROJECT, SPIKE_PROJECT } from './projects.ts';
+import { BOTH } from './publish.ts';
 import { commands, VERCEL_CLI } from './vercel.ts';
 
 /**

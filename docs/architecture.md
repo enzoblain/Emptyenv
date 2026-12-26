@@ -79,9 +79,12 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 | [`cli/src/owner.ts`](../cli/src/owner.ts), [`test-keys.ts`](../cli/src/test-keys.ts) | the owner's proof; software keys for automated runs |
 | [`cli/src/store.ts`](../cli/src/store.ts) | generated testnet keys, account records and the pending transfer, on disk |
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
-| [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo: every case, in order |
+| [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo, in order: a new account ([`setup.ts`](../scripts/demo/setup.ts)), a payment, the thief ([`theft.ts`](../scripts/demo/theft.ts)), what else is refused ([`refusals.ts`](../scripts/demo/refusals.ts)), the pause |
 | [`scripts/demo/ledger.ts`](../scripts/demo/ledger.ts) | sends refused calls on purpose, which the SDK never does |
 | [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | forged and malformed proofs; the site uses both files too |
+| [`scripts/deploy/steps.ts`](../scripts/deploy/steps.ts) | one-command deployment, in order: the team, the [token spike](token-spike.md) ([`spike.ts`](../scripts/deploy/spike.ts)), the site ([`publish.ts`](../scripts/deploy/publish.ts)) and its refused preview ([`preview.ts`](../scripts/deploy/preview.ts)) |
+| [`scripts/deploy/progress.ts`](../scripts/deploy/progress.ts) | what the deployment saves before each step, so that a repeated run never creates or pays twice |
+| [`scripts/deploy/preview-access.ts`](../scripts/deploy/preview-access.ts) | the temporary access to previews, revoked however the deployment ends |
 | [`demo/lib/server/`](../demo/lib/server) | server of the [demo site](demo-site.md): payment, attacks, limits, safe errors |
 | [`demo/local/`](../demo/local) | runs the site on a computer, with a new account and the test issuer |
 

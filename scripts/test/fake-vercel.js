@@ -84,7 +84,9 @@ if (command === 'api') {
   if (method === 'PATCH' && rest === '/protection-bypass') {
     const { generate, revoke } = body();
     if (generate) project.bypass[`${'b'.repeat(31)}${Object.keys(project.bypass).length}`] = { scope: 'automation-bypass', note: generate.note };
-    if (revoke) delete project.bypass[revoke.secret];
+    if (revoke && !state.ignoresRevocation) delete project.bypass[revoke.secret];
+    // Unless told otherwise, a revoked secret is replaced by a new one.
+    if (revoke && revoke.regenerate !== false) project.bypass[`${'c'.repeat(31)}0`] = { scope: 'automation-bypass' };
     if (generate && state.losesAccess) {
       state.losesAccess = false;
       writeFileSync(file, JSON.stringify(state));

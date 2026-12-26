@@ -6,7 +6,6 @@ import {
   Account,
   Address,
   Asset,
-  buildAuthorizationEntryPreimage,
   contract,
   hash as sha256,
   nativeToScVal,
@@ -17,16 +16,14 @@ import {
   type Transaction,
   xdr,
 } from '@stellar/stellar-sdk';
-import { callHash, readCall } from 'emptyenv';
 import { isApprovedBy } from '../src/owner.ts';
 import { TestOwner } from '../src/test-keys.ts';
+import { bytesOf, readApproval, readSigned, rulesValue, signingKeyValue, unsignedEntry } from './fake-contract.ts';
 
 export const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
 export const TOKEN = Asset.native().contractId(Networks.TESTNET);
 const now = () => Math.floor(Date.now() / 1000);
 const WRONG_TYPE = 'HostError: Error(Value, UnexpectedType)';
-const symbol = (type: 'i128' | null = null): ['symbol', 'i128' | null] => ['symbol', type];
-const bytesOf = (value: unknown) => (value instanceof Uint8Array ? value : (value as { toBytes(): Uint8Array }).toBytes());
 
 export const outage = () => {
   throw new Error('socket closed');
@@ -213,24 +210,13 @@ export class FakeTestnet {
       case 'token.balance':
         return nativeToScVal(this.balances.get(argument!) ?? 0n, { type: 'i128' });
       case 'account.rules':
-        return nativeToScVal(
-          {
-            owner: this.owner,
-            paused: this.paused,
-            token: new Address(this.token),
-            daily_cap: this.dailyCap,
-            spent_today: this.spentToday,
-          },
-          { type: { owner: symbol(), paused: symbol(), token: symbol(), daily_cap: symbol('i128'), spent_today: symbol('i128') } },
-        );
+        return rulesValue(this);
       case 'account.identity':
         return nativeToScVal(this.identity);
       case 'account.is_recipient':
         return xdr.ScVal.scvBool(this.recipients.has(argument!));
-      case 'account.signing_key': {
-        const modulus = this.keys.get(argument!);
-        return modulus ? nativeToScVal({ modulus }, { type: { modulus: symbol() } }) : xdr.ScVal.scvVoid();
-      }
+      case 'account.signing_key':
+        return signingKeyValue(this.keys.get(argument!));
       default:
         return undefined;
     }
@@ -258,46 +244,26 @@ export class FakeTestnet {
     }
     assert.ok(func.type === 'hostFunctionTypeInvokeContract');
     this.calls.push(readable(func.value));
-    const credentials = auth[0]?.credentials;
-    if (credentials?.type === 'sorobanCredentialsAddressV2') {
-      assert.ok(this.#accepts(auth[0]!), 'sent with a wrong approval');
-      const { nonce } = credentials.value;
-      this.used.add(xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce })).toXdr('base64'));
+    const [approval] = auth;
+    const signed = approval && readSigned(approval, ACCOUNT);
+    if (signed) {
+      assert.ok(this.#accepts(approval), 'sent with a wrong approval');
+      this.used.add(signed.nonceKey);
     }
     return xdr.ScVal.scvVoid();
   }
 
   /** Whether the owner approved this very call, as the contract checks it. */
   #accepts(entry: xdr.SorobanAuthorizationEntry): boolean {
-    const { credentials } = entry;
-    if (this.refusesOwner || credentials.type !== 'sorobanCredentialsAddressV2') return false;
-    const { signature, signatureExpirationLedger } = credentials.value;
-    const [kind, proof] = [scValToNative(signature)].flat();
-    if (kind !== 'Owner') return false;
-    const preimage = buildAuthorizationEntryPreimage(entry, signatureExpirationLedger, Networks.TESTNET);
-    const wanted = callHash(readCall(preimage, sha256(preimage.toXdr()), ACCOUNT));
-    const assertion = { authenticatorData: proof.authenticator_data, clientData: proof.client_data, signature: proof.signature };
-    const { challenge } = JSON.parse(Buffer.from(assertion.clientData).toString());
-    return challenge === Buffer.from(wanted).toString('base64url') && isApprovedBy(this.owner, assertion);
+    const signed = readSigned(entry, ACCOUNT);
+    if (this.refusesOwner || signed?.kind !== 'Owner') return false;
+    const { assertion, forThisCall } = readApproval(signed);
+    return forThisCall && isApprovedBy(this.owner, assertion);
   }
 
   #unsigned({ contractAddress, functionName, args }: xdr.InvokeContractArgs): xdr.SorobanAuthorizationEntry {
-    return new xdr.SorobanAuthorizationEntry({
-      credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
-        new xdr.SorobanAddressCredentials({
-          address: new Address(ACCOUNT).toScAddress(),
-          nonce: (this.nonce += 1n),
-          signatureExpirationLedger: 0,
-          signature: xdr.ScVal.scvVoid(),
-        }),
-      ),
-      rootInvocation: new xdr.SorobanAuthorizedInvocation({
-        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-          new xdr.InvokeContractArgs({ contractAddress, functionName, args: this.tamper([...args]) }),
-        ),
-        subInvocations: [],
-      }),
-    });
+    const call = new xdr.InvokeContractArgs({ contractAddress, functionName, args: this.tamper([...args]) });
+    return unsignedEntry(ACCOUNT, (this.nonce += 1n), call);
   }
 }
 
