@@ -19,14 +19,35 @@ Can a Vercel function get a token bound to one exact payment, and is that token 
 | (c) Expiry | Function tokens [last two hours](https://vercel.com/docs/oidc/reference), and Vercel reuses one [for the first part of that time](https://vercel.com/docs/oidc/access-other-services). The lifetime of an *exchanged* token is not documented; the endpoint returns an `expiry` that the package reads. | `platformToA.lifetimeSeconds` |
 | (d) Exchange a token for audience A again, for audience B | **Not answered.** See below. | `reexchange` |
 
+Vercel's pages do not answer (c) for an exchanged token, nor (d). A third party measured both on its own team: see [below](#measured-by-a-third-party).
+
 ### Re-exchange: what the evidence shows
 
-Neither the documentation nor the source settles it.
+Neither Vercel's documentation nor the package's source settles it.
 
 - The package posts `{ token, aud, jti? }` to `https://oidc.vercel.com/~token` with **no other credential** ([source](https://github.com/vercel/vercel/blob/main/packages/oidc/src/exchange-vercel-oidc-token.ts)). If the server accepts an exchanged token, anyone who reads one on the ledger can exchange it, from anywhere.
 - The package does not check whether its input was already exchanged. Any refusal would come from the server, whose code is not public.
 - The [changelog entry](https://vercel.com/changelog/custom-oidc-token-audiences) says a compromised provider cannot replay its token against another provider. That is the intent, and only true if re-exchange is refused; the entry does not mention re-exchange.
 - The same entry says an exchanged token carries an `act` claim with the original token's audience and issue time, "providing an auditable delegation chain". A chain could mean that several exchanges are allowed.
+
+### Measured by a third party
+
+**These are not our measurements.** Kilo runs a service that uses the same exchange, and published [its results](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), from three runs on throwaway projects of its own Vercel team on 2026-11-25 and 26. We read them on 2026-12-26 and did not repeat them.
+
+| What Kilo measured | What it means for a payment |
+|---|---|
+| Exchanging an exchanged token is refused: status 401, "Token has already been exchanged" | a token read on the ledger could not be turned into one for another payment |
+| The exchanged token has the same `exp` as the function's token | it lives two hours at most, the [documented life](https://vercel.com/docs/oidc/reference) of a function token |
+| In a burst, about 100 exchanges succeed, then 429; the quota refills within about 65 seconds. It is shared by the project or the team, not kept per deployment. Slower steady rates passed: 25 every 3 seconds, 50 every 8 seconds; how long they ran is not stated | each payment needs its own exchange, so a burst of more than about 100 payments may fail |
+| `scope` equals `sub` for function, custom-environment and personal tokens | `scope` does not tell what kind of token it is. Kilo concludes that a build's token cannot be told from a function's; it does not report measuring a build's token |
+
+What this does not prove for us:
+
+- **The indirect paths.** Kilo exchanged an exchanged token again directly. Our spike also goes through a token requested without an audience and through the platform's default audience.
+- **Our own team and project.** Vercel documents neither the refusal nor the quota, so either may differ or change.
+- **Our audience and our contract.** Kilo used addresses as audiences, not a 64-character hash, and no contract read its tokens.
+
+So a `no` is likely, and the [switch rule](#choice-and-switch-rule) stays the same: only our own measurement decides.
 
 ### Facts T2 needs
 

@@ -2,7 +2,7 @@
 
 Run on 2026-12-25. Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", **133 (8.9%, 95% interval 7.5% to 10.4%) ask for a Stellar secret key in an environment variable.** An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check: it took 30 for a server or an unattended service, and only **6 clearly for a server that pays**. Account balances were not looked at.
 
-This count does **not** show that many servers hold a key to real money, and must not be quoted as if it did.
+This count does **not** show that many servers hold a key to real money, and must not be quoted as if it did. What other sources say, and do not say: [other evidence](#other-evidence).
 
 ## Reproduce it
 
@@ -92,6 +92,22 @@ An AI coding agent, the one that wrote the script, read 50 matches drawn at rand
 - **False positives:** none seen in 50, which still allows about 7% (95% upper bound). This says whether the repository holds such a variable name, on excerpts only.
 - **A server that pays:** 6 of 50 (12%, 95% interval 5.6% to 23.8%). With all 8 unclear ones, 14 of 50 (28%, 17.5% to 41.7%). Applied to the 8.9% of run 3, that is 1.1% to 2.5% of the sampled repositories; counting the uncertainty of the two shares of 50, about 0.5% to 3.7%; counting that of the sample as well, about 0.4% to 4.3%. These are products of bounds, a rough range and not a proper interval.
 - **Real money:** balances were not looked at.
+
+## Other evidence
+
+Read on 2026-12-26. **None of it shows demand for Emptyenv:** it has no user, and we found no direct request for it.
+
+**Official guides that put a paying key in a variable.** We have not tried Emptyenv with either.
+
+- Stellar's [x402 quickstart](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) reads the payer's key from `STELLAR_PRIVATE_KEY` in `.env`. It warns that a secret key gives full access, and keeps `.env` files for hot wallets on testnet.
+- The Stellar Disbursement Platform is configured with [`DISTRIBUTION_SEED`](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp), the private key of the host's distribution account. Payments through the platform reached $4.5 million in the third quarter of 2026, over 13,484 payments ([Blockworks report](https://blockworks.com/api/investor-report/stellar-token-holder-report-q3-2026/pdf), page 13). The report does not say how these organizations keep their keys.
+
+**Environment variables that were read by attackers.** Neither report names a Stellar key.
+
+- **Vercel, April 2026:** an attacker inside Vercel's systems [decrypted variables not marked "sensitive"](https://vercel.com/kb/bulletin/vercel-april-2026-security-incident) of a limited group of customers. Vercel's advice includes marking secrets as sensitive, which also protects them from being read back.
+- **React2Shell:** CloudSEK [reported on 2026-11-30](https://www.cloudsek.com/blog/react2keys-react2shell-ai-powered-credential-theft) one campaign that took over 50,000 credentials from more than 19,000 victims, by its own count, from environment variables and secret files. The attacker ran code on the servers. With Emptyenv such an attacker could still pay within the rules: there would only be no permanent key to take away.
+
+**Signs that the market is small.** One author who read the ledger [found 398 x402 payments on Stellar](https://fizzl.eu/research/x402-stellar-payments-october-2026/), worth $3.93 in all, from 13 August to 26 October 2026. We found no figure on how many Stellar developers use Vercel.
 
 ## Limits
 

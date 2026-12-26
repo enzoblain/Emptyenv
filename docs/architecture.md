@@ -27,7 +27,7 @@ Until [the live site](deploy.md) runs, the issuer is a **local test issuer**. Th
 | Fee key, on the server | submit transactions and pay their fees; a thief can also send away its whole balance or change its signers, so that payments stop until the server gets a new fee key | move the account's money or change its rules |
 | Production function of the project | pay allowed recipients in one token, under the daily cap | change a rule, call anything else |
 | Owner's passkey | everything, including withdrawing | |
-| Anyone who reads a used token on the ledger | nothing with that token, unless Vercel exchanges it for another audience ([open question](token-spike.md#re-exchange-what-the-evidence-shows)) | |
+| Anyone who reads a used token on the ledger | nothing with that token, unless Vercel exchanges it for another audience. A third party [measured that Vercel refuses](token-spike.md#measured-by-a-third-party); we have not measured it yet | |
 
 ## Modules of the contract
 
@@ -114,11 +114,12 @@ The contract does not renew its own code: that costs tens of XLM and would fall 
 ## Limits
 
 - **Malicious code in the production function**, or a stolen function token, can pay within the rules.
-- **A stolen function token cannot be revoked.** It stays usable until it expires, and works again after `resume`: stay paused until the tokens issued before the theft have expired. A function token lasts [two hours](https://vercel.com/docs/oidc/reference). The thief can exchange it for payment tokens while it is valid; how long those live is not documented or measured, and the contract only refuses a token that has more than 24 hours left.
+- **A stolen function token cannot be revoked.** It stays usable until it expires, and works again after `resume`: stay paused until the tokens issued before the theft have expired. A function token lasts [two hours](https://vercel.com/docs/oidc/reference). The thief can exchange it for payment tokens while it is valid. Vercel does not document how long those live; Kilo, a third party, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that they keep the expiry of the function's token. We have not measured it, and the contract only refuses a token that has more than 24 hours left.
 - **A stolen fee key** cannot touch the account's money, but can spend its own balance and block payments until the server gets a new one.
 - **Each payment publishes its token**, which with Vercel's names the team, project, environment and deployment.
 - **Vercel is trusted:** whoever holds its signing key can pay within the rules.
-- **A production build may be able to pay** with its own token: the contract checks the environment, not the kind of token. Not verified on Vercel.
+- **A production build may be able to pay** with its own token, which Vercel [documents](https://vercel.com/docs/oidc/reference) as lasting one hour. The contract checks the environment, not the kind of token, and we know of no claim that tells them apart: Kilo, a third party, [found on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that `scope` only repeats `sub` in the tokens it measured, and concludes that build code must be trusted like the deployment's own. So trust everything that runs in a production build, dependencies included. We have not verified it on Vercel.
+- **A burst of payments may hit Vercel's quota.** Each payment needs a new exchange. The same third party measured about 100 in a burst, then refusals until the quota refilled, within about 65 seconds, for the project or the whole team. Vercel documents no limit that we found. See [what was measured](token-spike.md#measured-by-a-third-party).
 - **The cap follows UTC days.** Around midnight, up to twice the cap can leave in a short time.
 - **The owner's passkey is the only way to recover.** If it is lost, funds can only leave as server payments. Use a synced passkey.
 - **The key delay protects against a wrong key, not a stolen passkey**, which can withdraw at once.
