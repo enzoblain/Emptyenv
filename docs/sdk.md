@@ -59,9 +59,14 @@ Before reporting a refusal or a failure, the SDK reads again whether the payment
 - **It cannot change the payment**: neither recipient, amount, token nor function. The SDK builds the call from your arguments, and signs only if the server asks for exactly that call with nothing nested. It checks again before each attempt.
 - **It cannot use one authorization twice**: the ledger refuses.
 - **It can lie about the result.** It can report a payment that was not made, or hide one that was. The SDK then answers `expired` with `retry: 'new'`, and a new `pay` pays a second time. For a server payment, the account's daily cap still applies.
+- **It can make an authorization last longer.** The SDK sets the expiry from the ledger number that the server reports, 60 ledgers later by default. A server that reports a higher number gets a signature that lives longer, and can keep it and send it later. A server payment still ends with its Vercel token. A plain `Keypair` payment or an owner's approval, such as a withdrawal or `resume`, has no other expiry. It stays the same call, usable once. This was read in the code, not tried.
 - **It can block payments, and raise the network fee**, which the fee key pays.
 
 Use a server you trust: set `STELLAR_RPC_URL`. Requests time out after 10 seconds.
+
+### Many payments at once
+
+Each payment asks Vercel to exchange a token. Vercel documents no limit that we found. Kilo, a third party, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) about 100 exchanges in a burst, then status 429 until the quota refilled, within about 65 seconds, shared by the project or the team. We have not measured ours. Spread large batches, and expect `kind: 'token'` when the quota is used up: nothing was signed, so a new `pay` is safe.
 
 Several functions can share one fee key: a transaction that loses the race for its sequence number is built again with the same authorization.
 
