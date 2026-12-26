@@ -1,32 +1,38 @@
 # Submission text
 
-**Internal note, not to be pasted:** this text says the same as the [README](../README.md): change both together. The tagline below goes in the DoraHacks tagline field; the description to paste starts under the line.
+This text says the same as the [README](../README.md): change both together. The tagline goes in the DoraHacks tagline field; the description starts under the line.
 
 **Tagline, ready to paste:** Pay on Stellar from your Vercel app with no key to the money on the server.
 
-**End of the internal note. The text to paste starts here.**
+**The text to paste starts here.**
 
 ---
 
 ## Emptyenv
 
-**Pay on Stellar from your Vercel app with no key to the money on the server: the only key left there is a small fee key that pays network fees and has no right over the money.**
+**Pay on Stellar from your Vercel app, within a daily cap and an allow list, with no key to the money on the server.** A small fee key stays there: it pays network fees and has no right over the money.
 
 Repository: https://github.com/enzoblain/Emptyenv
 
-**Status:** Stellar testnet only, not audited. **Nothing has run on Vercel yet:** every identity token so far comes from a local test issuer that plays Vercel, and the site is not online. One open question decides the design: would Vercel exchange a token already published on the ledger for a new one? If it would, OIDC tokens are replaced by Vercel KMS.
+**Status:** Stellar testnet only, not audited. **Nothing has run on Vercel yet:** every identity token so far comes from a local test issuer that plays Vercel, and the site is not online.
+
+**The open question:** a payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, measured that refusal on its own Vercel team on 2026-11-25: https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md. Our own measurement is still to do. If Vercel accepts, Vercel KMS replaces the tokens.
 
 ### Problem
 
-When an app that pays from its server keeps the account's secret key in an environment variable, whoever reads it once can send the money anywhere, from anywhere, and no rule on the account stops them.
+**For whom:** a Vercel app that sends money by itself: rewards, refunds, payouts. If the account's secret key is in an environment variable, whoever reads it once can send the money anywhere.
 
-Of 1,500 public repositories drawn at random from those matching a search for "stellar" or "soroban", 133 ask for a Stellar secret key in an environment variable, not necessarily the key of an app that pays. An AI agent read 50 matches of an earlier run from short masked excerpts, with no human check: 6 were clearly a server that spends or releases money, 24 another server or service, 12 deployment, tests, tools or examples, and 8 unclear. Method and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
+- **Official guides show it.** Stellar's x402 quickstart reads the payer's key from `.env`, for testnet hot wallets only (https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide). The Stellar Disbursement Platform pays out with `DISTRIBUTION_SEED` (https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp). We have not tried Emptyenv with either.
+- **Environment variables get stolen.** In April 2026 an attacker decrypted variables not marked "sensitive" of some Vercel customers (https://vercel.com/kb/bulletin/vercel-april-2026-security-incident). In November 2026 CloudSEK reported over 50,000 credentials stolen through the React2Shell flaw (https://www.cloudsek.com/blog/react2keys-react2shell-ai-powered-credential-theft). Neither names a Stellar key, and code running in production can pay within the rules.
+- **Public code does it.** Of 1,500 random results of a search for "stellar" or "soroban", 133 ask for a Stellar secret key in a variable. An AI agent read 50 matches of an earlier run, unchecked by a person: 6 were clearly a server that pays.
+
+**The evidence of demand is weak:** no user yet, and no direct request found. Method, sources and limits: https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md
 
 ### Solution
 
 The money sits in a smart account, a Soroban contract. For each payment the server asks Vercel for an identity token whose audience is the hash of that exact call. The contract verifies the RSA signature, the project, the `production` environment and the hash, then applies its rules: daily cap, allowed recipients, a pause that the owner controls with a passkey.
 
-In code already moved to the Emptyenv SDK, which calls its `pay` with a separate fee key, one line changes: the payer becomes `vercelSigner({ account })` instead of `Keypair.fromSecret(...)`.
+The user first creates the account with its cap, recipients and passkey, sends it money, sets a separate fee key and moves the code to the SDK's `pay`. Then one line changes: the payer becomes `vercelSigner({ account })` instead of `Keypair.fromSecret(...)`.
 
 ### Demo
 
@@ -48,24 +54,33 @@ npm run site    # the same on a page, at http://localhost:3219
 | Working product | A preview's token refused, the same call with a test-issuer token that names the production environment paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
 | Working product | A replay refused | https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5 |
 | Innovation | A server's deployment identity (project, production and not preview) as the signature of a payment, with the payment rules in the contract | https://github.com/enzoblain/Emptyenv/tree/main/soroban/src/verifier |
-| Market fit | For Vercel apps that pay: an SDK signer, a command that creates the account, a kill switch | https://github.com/enzoblain/Emptyenv/blob/main/docs/sdk.md |
+| Market fit | For Vercel apps that send money by themselves. Sourced facts on keys in environment variables; evidence of demand is weak, and we say so | https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md |
 | Code quality | Contract, SDK, command and site tests in CI; the deployed code is rebuilt and compared byte for byte | https://github.com/enzoblain/Emptyenv/blob/main/.github/workflows/ci.yml |
 
 Transactions are from 2026-12-25; their results are written in https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md. Explorer links work until testnet is reset. Account contract of one full demo run: `CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO` (https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
 
 ### Similar projects
 
-Tying a signed identity token to one call is not new. What we add is whose identity it is, a server's deployment, with the payment rules in the contract.
+Tying an identity token to one call is not new. What we add: the chain checks which deployment asks for which call, and applies the payment rules.
 
-- **Nilkey** (https://github.com/lidxgoesgiri/nilkey): the same mechanism for GitHub Actions, to upgrade a contract without a stored key. It is ahead of us: real GitHub tokens on testnet, a public site and API, and a second repository that uses it.
-- **LetMeIn** (https://github.com/astrorehan/letmein, same hackathon): a Soroban contract checks Google's token, bound to one action, to recover a person's account.
-- **Vercel KMS** (https://vercel.com/docs/kms, beta): signs without a key in the environment and publishes no token. Vercel advises one issuer per project and environment, so a contract trusting that key gets the separation, enforced by Vercel rather than read by the contract. We found no spending limit in its documentation. It is our fallback.
-- Zero-knowledge Google logins on Stellar (StellaRay, stellar-zklogin) are a different approach.
+| | Who holds the key | What the chain verifies | Cap and recipients on chain |
+|---|---|---|---|
+| **Emptyenv** | Vercel (its token key); only a fee key is on the server | Vercel's signature, project, environment, exact call | both |
+| **Vercel KMS** (beta) | Vercel | that key's signature | not found |
+| **Vercel OIDC + AWS KMS**, not tested by us | AWS | that key's signature | not found |
+| **OpenZeppelin smart accounts** | the signers you choose | their signatures and the account's rules | cap; recipients in a release candidate |
+| **OpenZeppelin Relayer** | a keystore file or a cloud KMS | that key's signature | not found |
+| **Crossmint wallets** | the signer you choose | that signer | offered; on-chain enforcement on Stellar not found |
+| **LetMeIn** (same hackathon) | the user (passkey), Google for recovery | the passkey, or Google's token for one action | cap on the Google login; recipients not found |
+| **Nilkey** | GitHub (its token key) | GitHub's signature, repository, workflow, exact call | allowed calls, for contract upgrades; cap not found |
+
+The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptyenv/blob/main/docs/comparison.md. The KMS options publish no token and need no hand-written RSA; Vercel KMS is our fallback. **Nilkey is ahead of us:** real GitHub tokens on testnet, a public site and API, a second repository using it.
 
 ### Limits
 
-- Malicious code in the server, or a stolen function token, pays within the rules. Code running in a production build may also be able to pay with the build's token (not verified).
-- A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours for a function token; the life of a token exchanged from it is not documented or measured.
+- Malicious code in the server, or a stolen function token, pays within the rules. Trust the code of a production build too, dependencies included: we know of no way to tell its token from a function's.
+- A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours, and Kilo, a third party, measured on 2026-11-25 that a token exchanged from it keeps the same expiry (https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md).
+- A burst of more than about 100 payments may fail: each needs an exchange, and the same measurement got about 100, then errors until the quota refilled, within about 65 seconds.
 - Vercel is trusted: whoever holds its signing key can pay within the rules. If Vercel changes its key, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
 - A stolen passkey can withdraw everything. A lost one cannot be recovered.
 - A stolen fee key spends its own XLM and blocks payments, not the account's money.
