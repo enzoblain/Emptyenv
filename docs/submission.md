@@ -2,7 +2,7 @@
 
 This text says the same as the [README](../README.md): change both together. The tagline goes in the DoraHacks tagline field; the description starts under the line.
 
-**Tagline, ready to paste:** Pay on Stellar from your Vercel app with no key to the money on the server.
+**Tagline, ready to paste:** Pay on Stellar from your Vercel app with no key to the money on the server, only a small fee key.
 
 **The text to paste starts here.**
 
@@ -16,7 +16,7 @@ Repository: https://github.com/enzoblain/Emptyenv
 
 **Status:** Stellar testnet only, not audited. **Nothing has run on Vercel yet:** every identity token so far comes from a local test issuer that plays Vercel, and the site is not online.
 
-**The open question:** a payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, measured that refusal on its own Vercel team on 2026-11-25: https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md. Our own measurement is still to do. If Vercel accepts, Vercel KMS replaces the tokens.
+**The open question:** a payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, measured that refusal on its own Vercel team on 2026-11-25: https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md. Our own measurement is still to do. If Vercel accepts, we must switch to Vercel KMS, which is not built.
 
 ### Problem
 
@@ -30,7 +30,7 @@ Repository: https://github.com/enzoblain/Emptyenv
 
 ### Solution
 
-The money sits in a smart account, a Soroban contract. For each payment the server asks Vercel for an identity token whose audience is the hash of that exact call. The contract verifies the RSA signature, the project, the `production` environment and the hash, then applies its rules: daily cap, allowed recipients, a pause that the owner controls with a passkey.
+The money sits in a smart account, a Soroban contract. For each payment the server asks Vercel for an identity token whose audience is the hash of that exact call. The contract applies its rules (daily cap, allowed recipients, a pause that the owner controls with a passkey), then verifies the RSA signature, the project, the `production` environment and the hash.
 
 The user first creates the account with its cap, recipients and passkey, sends it money, sets a separate fee key and moves the code to the SDK's `pay`. Then one line changes: the payer becomes `vercelSigner({ account })` instead of `Keypair.fromSecret(...)`.
 
@@ -65,16 +65,16 @@ Tying an identity token to one call is not new. What we add: the chain checks wh
 
 | | Who holds the key | What the chain verifies | Cap and recipients on chain |
 |---|---|---|---|
-| **Emptyenv** | Vercel (its token key); only a fee key is on the server | Vercel's signature, project, environment, exact call | both |
+| **Emptyenv** | Vercel (its token key); only a fee key is on the server | Vercel's signature, project, environment, exact call (test tokens so far) | both |
 | **Vercel KMS** (beta) | Vercel | that key's signature | not found |
 | **Vercel OIDC + AWS KMS**, not tested by us | AWS | that key's signature | not found |
 | **OpenZeppelin smart accounts** | the signers you choose | their signatures and the account's rules | cap; recipients in a release candidate |
-| **OpenZeppelin Relayer** | a keystore file or a cloud KMS | that key's signature | not found |
-| **Crossmint wallets** | the signer you choose | that signer | offered; on-chain enforcement on Stellar not found |
+| **OpenZeppelin Relayer** | a keystore file, a cloud KMS or Turnkey | that key's signature | not found |
+| **Crossmint wallets** | the signer you choose | that signer | offered on Stellar; Crossmint says its rules are enforced on chain, without naming Stellar |
 | **LetMeIn** (same hackathon) | the user (passkey), Google for recovery | the passkey, or Google's token for one action | cap on the Google login; recipients not found |
 | **Nilkey** | GitHub (its token key) | GitHub's signature, repository, workflow, exact call | allowed calls, for contract upgrades; cap not found |
 
-The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptyenv/blob/main/docs/comparison.md. The KMS options publish no token and need no hand-written RSA; Vercel KMS is our fallback. **Nilkey is ahead of us:** real GitHub tokens on testnet, a public site and API, a second repository using it.
+The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptyenv/blob/main/docs/comparison.md. The KMS options publish no token and need no hand-written RSA; Vercel KMS is our fallback, not built. **Nilkey is ahead of us:** real GitHub tokens on testnet, a public site and API, a second repository using it.
 
 ### Limits
 

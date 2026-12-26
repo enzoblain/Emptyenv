@@ -4,7 +4,7 @@
 
 ## How it works
 
-For each payment the server asks for an identity token made for that exact call, and the account, a Soroban contract that holds the money, checks the token's signature, project, `production` environment and call, then its own rules, before it pays.
+For each payment the server asks for an identity token made for that exact call, and the account, a Soroban contract that holds the money, checks its own rules, then the token's signature, project, `production` environment and call, before it pays.
 
 ```mermaid
 flowchart LR
@@ -27,23 +27,23 @@ git clone https://github.com/enzoblain/Emptyenv.git && cd Emptyenv && npm run de
 
 ## The open question
 
-A payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, [measured that refusal](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) on its own Vercel team on 2026-11-25. Ours is still to do: [`npm run deploy`](docs/deploy.md) starts with it. If Vercel accepts, [Vercel KMS](https://vercel.com/docs/kms) replaces the tokens. [What is known](docs/token-spike.md#measured-by-a-third-party).
+A payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, [measured that refusal](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) on its own Vercel team on 2026-11-25. Ours is still to do: [`npm run deploy`](docs/deploy.md) starts with it. If Vercel accepts, we must switch to [Vercel KMS](https://vercel.com/docs/kms), which is [not built](docs/architecture.md#switching-to-vercel-kms). [What is known](docs/token-spike.md#measured-by-a-third-party).
 
 ## Recorded run
 
 ![Recording of the local demo site, under a banner saying that its tokens are not from Vercel. A payment is accepted. Then these are refused: no token, the fee key alone, a replay, a preview's token, and with a stolen function token a payment to the thief and one over the daily cap.](docs/images/demo-site.webp)
 
-56 seconds, looping: the local site on Stellar testnet, 2026-12-25. **This is not a run on Vercel:** a local test issuer plays it. Still screens with captions; the waits are shortened. [Its account and transactions](docs/testnet.md#the-recording).
+56 seconds, looping: the local site on Stellar testnet, 2026-12-25. **This is not a run on Vercel:** a local test issuer plays it. Captions added, waits shortened. [Its account and transactions](docs/testnet.md#the-recording).
 
 ## The demo
 
-`npm run demo` creates an account on Stellar testnet, pays from it, then attacks it. Each line shows what was expected, what happened, and a transaction link or the word "simulation". It fails if one differs.
+`npm run demo` creates an account on Stellar testnet, pays from it, then attacks it. Each line shows what was expected, what happened, and a transaction link or "simulation".
 
-`npm run site` does the same on a page, at http://localhost:3219. Its keys are thrown away. With a Node newer than 24, ignore the `EBADENGINE` warning for `emptyenv-demo`.
+`npm run site` does the same on a page, at http://localhost:3219. Its keys are thrown away. On a newer Node, ignore the `EBADENGINE` warning for `emptyenv-demo`.
 
 ## Claims and proof
 
-From 2026-12-25 on testnet, with tokens of the local test issuer. [Testnet evidence](docs/testnet.md) keeps each result: explorer links work until testnet is reset. Account of one `npm run demo` run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
+From 2026-12-25 on testnet, with tokens of the local test issuer. [Testnet evidence](docs/testnet.md) keeps each result: explorer links work until testnet is reset. Account of one demo run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
 
 | Claim | Proof |
 |---|---|
@@ -98,12 +98,12 @@ Tying an identity token to one call is not new. What we add: the chain checks wh
 
 | | Who holds the key | What the chain verifies | Cap and recipients on chain |
 |---|---|---|---|
-| **Emptyenv** | Vercel (its token key); only a fee key is on the server | Vercel's signature, project, environment, exact call | both |
+| **Emptyenv** | Vercel (its token key); only a fee key is on the server | Vercel's signature, project, environment, exact call (test tokens so far) | both |
 | **Vercel KMS** (beta) | Vercel | that key's signature | not found |
 | **Vercel OIDC + AWS KMS**, not tested by us | AWS | that key's signature | not found |
 | **OpenZeppelin smart accounts** | the signers you choose | their signatures and the account's rules | cap; recipients in a release candidate |
-| **OpenZeppelin Relayer** | a keystore file or a cloud KMS | that key's signature | not found |
-| **Crossmint wallets** | the signer you choose | that signer | offered; on-chain enforcement on Stellar not found |
+| **OpenZeppelin Relayer** | a keystore file, a cloud KMS or Turnkey | that key's signature | not found |
+| **Crossmint wallets** | the signer you choose | that signer | offered on Stellar; Crossmint says its rules are enforced on chain, without naming Stellar |
 | **LetMeIn** (same hackathon) | the user (passkey), Google for recovery | the passkey, or Google's token for one action | cap on the Google login; recipients not found |
 | **Nilkey** | GitHub (its token key) | GitHub's signature, repository, workflow, exact call | allowed calls, for contract upgrades; cap not found |
 
@@ -111,7 +111,7 @@ Tying an identity token to one call is not new. What we add: the chain checks wh
 
 ## Unfinished, and next
 
-- **The live run on Vercel:** [`npm run deploy`](docs/deploy.md), so far only tested against a fake Vercel.
+- **The live run on Vercel:** [`npm run deploy`](docs/deploy.md), so far tested against a fake Vercel.
 - The package is not on npm. An audit comes before any real money.
 
 ## Built with Stellar
