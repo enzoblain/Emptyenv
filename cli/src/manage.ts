@@ -101,7 +101,7 @@ function byOwner(listActions: (context: Context) => OwnerAction[] | Promise<Owne
     if (actions.length === 0) return;
     const owner = findOwner(context);
     for (const action of actions) {
-      const receipt = await runOwnerAction([network, key, account, owner, action, decimals]);
+      const receipt = await runOwnerAction({ network, feeKey: key, account, owner, action, decimals });
       console.log(`${action.functionName}: ${evidence(receipt)}`);
     }
   };

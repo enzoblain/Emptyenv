@@ -281,7 +281,9 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
   report.step('The owner pauses the account');
   const pause = await patient(
     'pause the account',
-    submitOnce(() => prepareOwnerAction(network, feeKey, account, owner, ownerActions.setPaused(true), 7)),
+    submitOnce(() =>
+      prepareOwnerAction({ network, feeKey, account, owner, action: ownerActions.setPaused(true), decimals: 7 }),
+    ),
   );
   sent('The owner uses the kill switch', 'accepted', pause);
   await tried('A correct payment while paused', refusal(1), { from: withToken(production) });

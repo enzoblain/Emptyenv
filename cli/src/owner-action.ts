@@ -83,20 +83,29 @@ export function describeCall(call: AuthorizedCallDetails, decimals: number): Req
   throw new CliError('The call to approve is not one this command knows. Nothing was signed.');
 }
 
-/**
- * Has the owner approve an action, without sending it.
- *
- * @param note - shown with the call, for what the call itself does not say
- */
-export function prepareOwnerAction(
-  network: Network,
-  feeKey: Keypair,
-  account: string,
-  owner: Owner,
-  { contract = account, functionName, args }: OwnerAction,
-  decimals: number,
-  note?: string,
-): Promise<AuthorizedCall> {
+/** An action, who approves it and who pays its fees. */
+export interface OwnerRequest {
+  network: Network;
+  feeKey: Keypair;
+  account: string;
+  owner: Owner;
+  action: OwnerAction;
+  /** Of the account's token, to show amounts to the owner. */
+  decimals: number;
+  /** Shown with the call, for what the call itself does not say. */
+  note?: string;
+}
+
+/** Has the owner approve an action, without sending it. */
+export function prepareOwnerAction({
+  network,
+  feeKey,
+  account,
+  owner,
+  action: { contract = account, functionName, args },
+  decimals,
+  note,
+}: OwnerRequest): Promise<AuthorizedCall> {
   const from = accountSigner(account, async (hash, call) => {
     const { title, details } = describeCall(call, decimals);
     return ownerProof(await owner.approve(hash, { title, details: note ? [...details, ['Note', note]] : details }));
@@ -114,10 +123,10 @@ export function prepareOwnerAction(
  *   action may still have been done
  */
 export async function runOwnerAction(
-  parameters: Parameters<typeof prepareOwnerAction>,
+  request: OwnerRequest,
   record: (call: AuthorizedCall) => void = () => {},
 ): Promise<Receipt> {
-  const call = await prepareOwnerAction(...parameters);
+  const call = await prepareOwnerAction(request);
   record(call);
   try {
     return await call.submit();
@@ -145,15 +154,15 @@ export async function checkOwner(
   account: string,
   owner: Owner,
 ): Promise<void> {
-  const call = await prepareOwnerAction(
+  const call = await prepareOwnerAction({
     network,
     feeKey,
     account,
     owner,
     // Harmless even if it were sent: a new account is not paused.
-    ownerActions.setPaused(false),
-    0,
-    'Checks that the passkey controls the account. It is tested, not sent.',
-  );
+    action: ownerActions.setPaused(false),
+    decimals: 0,
+    note: 'Checks that the passkey controls the account. It is tested, not sent.',
+  });
   await call.simulate();
 }
