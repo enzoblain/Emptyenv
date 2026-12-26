@@ -1,6 +1,6 @@
 # Repository hygiene and code comments
 
-Read when your task adds files, dependencies or folders, and before opening a pull request. Judges read the repository.
+Read when your task adds files, dependencies or folders, and before opening a pull request. The repository is public.
 
 - No dependencies, build output, caches, logs, coverage, OS or editor files: they belong in `.gitignore`.
 - No file over 5 MB (the hook blocks it): compress images, link videos.
@@ -17,7 +17,7 @@ Read when your task adds files, dependencies or folders, and before opening a pu
 - **Test behavior, not source text.** A test that compares exact CSS or code strings proves nothing.
 - **No duplicated logic.** Look for an existing helper before writing one; the second copy becomes a shared function.
 - **No hand-written cryptography** when a maintained library or a platform function does it. If there is no choice, say so in the README limits and test it with official vectors.
-- **Dependencies are current**: the audit command of each package manager (`npm audit` at the root, `cargo audit` in `soroban/`) must report no known vulnerability, in every folder that has a lockfile.
+- **Dependencies are current**: the audit command of each package manager (`npm audit` at the root, `cargo audit` in `soroban/`) must report no known vulnerability, in every folder that has a lockfile. **One documented exception:** the three vulnerabilities in `soroban/Cargo.lock` listed in [architecture, Limits](../architecture.md#limits). They are absent from the contract's WebAssembly, only native builds such as the tests use them, and no compatible update fixes them. The same place explains the other warnings of `cargo audit`. Any other vulnerability must be fixed.
 
 ## Comments
 
@@ -29,7 +29,7 @@ Read when your task adds files, dependencies or folders, and before opening a pu
 
 - Build passes, tests run; no scratch files, debug output or dead code left.
 - No secret outside environment variables, and no personal path (`/Users/<name>/...`, `/home/<name>/...`) in any file.
-- `CLAUDE.md` matches the repository: commands, folders and hosting, with no `TBD` for something that now exists. It is public, and judges read it.
+- `CLAUDE.md` matches the repository: commands, folders and hosting, with no `TBD` for something that now exists. It is public.
 - README and docs reflect the change (`docs/agents/docs.md`).
 - Commits are conventional, on a task branch; the PR is open, with a review requested when required.
 - The roadmap row and PR body say everything the next session needs.

@@ -2,12 +2,12 @@
 
 Who builds what, and when, until the Stellar Hacks: Full Orbit submission. Every agent picks its task here and works only on it.
 
-Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: one Claude account is shared by four projects.
+Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets.
 
 ## Who is who
-| Person | Role | Claude accounts | Time zone | Owns (folders) |
-|--------|------|-----------------|-----------|----------------|
-| enzoblain | Decisions, device tests, accounts, submission | 1 (shared) | Europe/Paris | everything |
+| Person | Role | Time zone | Owns (folders) |
+|--------|------|-----------|----------------|
+| enzoblain | Decisions, device tests, accounts, submission | Europe/Paris | everything |
 
 ## Milestones
 | When | Milestone |
@@ -42,8 +42,8 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 |---|------|------|------------|--------|-------|-----------|--------|
 | T6 | README, limits, comparison with Nilkey and Vercel KMS, [submission text](submission.md). The live link moved to T4c: the site is not online | Dec 28 | T4, T5 | `docs/submission` | README.md, docs/ | Every claim links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ✅ without a live link |
 | T7 | Reproducible count of how common the problem is | Dec 25 | T6 | `docs/problem-count` | scripts/count/, docs/, README.md | [problem.md](problem.md) gives the queries, rule, sample, an AI agent's reading of matches and limits; one sentence in the README and the submission text links to it; the rule is tested in CI | ✅ |
-| T8 | A short recording of the demo site for judges who install nothing | Dec 25 | T6 | `docs/site-recording` | docs/images/, README.md, docs/ | An animated image of the real local site under 5 MB shows a payment then the refusals with captions, says it is not a run on Vercel, and is in the README and linked from the submission text | ✅ |
-| T9 | Last wording fixes from a severe-judge review, and the recording made again with its transactions written down | Dec 25 | T8 | `docs/judge-wording` | README.md, docs/, demo/components/demo.tsx | No claim on refusals, the one-line change, the count or the test tokens goes further than its proof; the recording matches the site and [testnet.md](testnet.md#the-recording) lists its transactions | ✅ |
+| T8 | A short recording of the demo site for readers who install nothing | Dec 25 | T6 | `docs/site-recording` | docs/images/, README.md, docs/ | An animated image of the real local site under 5 MB shows a payment then the refusals with captions, says it is not a run on Vercel, and is in the README and linked from the submission text | ✅ |
+| T9 | Last wording fixes from a strict review, and the recording made again with its transactions written down | Dec 25 | T8 | #14 | README.md, docs/, demo/components/demo.tsx | No claim on refusals, the one-line change, the count or the test tokens goes further than its proof; the recording matches the site and [testnet.md](testnet.md#the-recording) lists its transactions | ✅ |
 | T10 | Repository rules brought up to the current templates and to the repository as it is | Dec 26 | T9 | `docs/agent-rules` | CLAUDE.md, docs/ | `docs/agents/` matches the templates, repository rules kept; `CLAUDE.md` lists the real folders and commands; no personal path in any file | ✅ |
 | T11 | Official test vectors for the hand-written RSA verification, and its limits written down | Dec 26 | T10 | `test/rsa-vectors` | soroban/, README.md, docs/ | 275 vectors, 257 from Wycheproof and 18 from NIST, run in CI, which fails if their number changes; the contract's code is unchanged; the limits say that the verification is written by hand and not audited; the advisories left in `soroban/` are explained in [architecture.md](architecture.md#limits) | ✅ |
 | T12 | Two long SDK files split by responsibility, with no change of behavior | Dec 26 | T11 | `refactor/sdk-split` | sdk/, README.md, docs/ | No SDK source file is over 300 lines and no test file over 500; public types, messages, saved payments and network requests are the same; payments saved before the split are restored by a test | ✅ |
@@ -51,6 +51,7 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 | T14 | The account command tested from its options to the ledger, and its last duplicates removed | Dec 26 | T13 | `test/cli-commands` | cli/, scripts/, demo/, docs/ | On a network in memory, tests check the calls of each command, with argument types compared to those the contract's code declares, what the owner is shown, what `create` asks for and saves, and what is refused before any approval; a test that reaches a real network or opens a browser fails; the pull request lists the faults injected in `cli/src` and those not caught; balances and explorer addresses have one source; commands, messages and stored formats are the same | ✅ |
 | T15 | The demo and deployment scripts split by responsibility, with no change of behavior, and an unstable test fixed | Dec 26 | T14 | `refactor/scripts-split` | scripts/, cli/test/, demo/test/, README.md, docs/ | No source file of `scripts/` is over 300 lines and no test file over 500; both testnets in memory share the contract's side; a deployment stopped at any point by the old code is continued by the new one, and the reverse, with the same requests, saves and messages; the Ctrl+C test no longer reads a half-written file; the pull request lists the faults injected and those not caught | ✅ |
 | T16 | The deployment compared with the real Vercel CLI, API and documentation before its first run | Dec 26 | T15 | `fix/deploy-cli-check` | scripts/, docs/ | Every command, option, answer and exit code used is found in the source of the pinned CLI, and every request in the API description; the fake CLI answers like the real one and refuses what it refuses; a lost session, a missing connection, a failed build and a protected production address are each named; the install and the build succeed from only the uploaded files; what only a real run can tell is listed | ✅ |
+| T17 | What third parties already measured or documented, a sourced problem, a comparison table and a README whose first screen is enough | Dec 26 | T16 | `docs/sourced-claims` | README.md, docs/ | Every figure and statement about others links to a source read for this task; third-party measurements are named as such and dated; [comparison.md](comparison.md) gives the source of each cell; the README is not longer than before; [problem.md](problem.md#other-evidence) says that the evidence of demand is weak; the list below matches the new wording | ✅ |
 
 ### Sentences to update after the live run (T4c)
 
@@ -58,14 +59,15 @@ Each of these is true only until Vercel has been measured. `npm run deploy` rewr
 
 | File | What to update |
 |---|---|
-| [README](../README.md) | the "Nothing has run on Vercel yet" note; the recorded run (local site, test issuer); add the live link and live transactions; "Claims and proof" says test tokens; the lifetime in "Limits"; "would publish" the names; Nilkey "It is ahead of us" and the KMS comparison; "Unfinished, and next" |
-| [submission.md](submission.md) | "Status", "Demo" (live link, the recorded run), "Similar projects", "Limits" (lifetime, "would publish"), "Unfinished", the criteria table |
-| [architecture.md](architecture.md) | "The site is not deployed yet"; "has never seen a token signed by Vercel"; the open question in "Who can do what"; "Switching to Vercel KMS" (keep or remove); the unmeasured token lifetime and the unverified build token in "Limits" |
+| [README](../README.md) | "not yet run on Vercel" in the first paragraph; add the live link under the diagram; "Three proofs ... with test tokens" (add live transactions); "State"; "The open question" (our result replaces it, Kilo's stays as a source); "Recorded run" (local site, test issuer); "Claims and proof" says test tokens; in "Limits", the lifetime, the build token, the quota and "would publish"; Nilkey "is ahead of us" and the KMS lines of "Similar projects"; "Unfinished, and next" |
+| [submission.md](submission.md) | "Status" and "The open question", "Demo" (live link, the recorded run), "Similar projects", "Limits" (lifetime, build token, quota, "would publish"), "Unfinished", the criteria table |
+| [comparison.md](comparison.md) | "So far with test tokens only"; Nilkey "is ahead of us"; "nothing has run on Vercel yet" |
+| [architecture.md](architecture.md) | "The site is not deployed yet"; "has never seen a token signed by Vercel"; "we have not measured it yet" in "Who can do what"; "Switching to Vercel KMS" (keep or remove); in "Limits", "We have not measured it" (lifetime), "We have not verified it on Vercel" (build token) and the quota |
 | [demo-site.md](demo-site.md) | "It is not deployed yet"; "It has never run against the real Vercel" |
 | [deploy.md](deploy.md) | "It has never run against the real Vercel"; "Not verified on Vercel" |
-| [sdk.md](sdk.md) | "Nothing here has run on Vercel yet" |
+| [sdk.md](sdk.md) | "Nothing here has run on Vercel yet"; "We have not measured ours" (quota) |
 | [testnet.md](testnet.md) | "The size of a real Vercel token is not known yet" |
-| [token-spike.md](token-spike.md) | "Provisional choice"; "That a real team's tokens are signed by them is unverified"; "Until the live result, ..." |
+| [token-spike.md](token-spike.md) | "Provisional choice"; "That a real team's tokens are signed by them is unverified"; "Measured by a third party" (compare with our result); "Until the live result, ..." |
 
 The comment on `MAX_TOKEN` in `soroban/src/verifier/token.rs` also calls the length unmeasured; change it only if the contract is rebuilt.
 
@@ -78,7 +80,7 @@ Tasks marked **UI** follow [docs/agents/ui.md](agents/ui.md). Load these skills 
 ## Parallel-work rules
 - One root folder per component. Smart contracts live in `soroban/`; `contracts/` holds the built contract and the example data exchanged between components, tested from both sides.
 - The task that creates a component adds its CI job in the same pull request and lists it in the `needs` of the final `ci` job.
-- One task = one Claude Code session, in its own worktree.
+- One task = one session, in its own worktree.
 - Two tasks run at the same time only if their files do not overlap.
 - Contract interfaces are fixed by the contract task; changing one afterwards means updating every task that depends on it first.
 - When a task changes status, update its row here in the same pull request.
