@@ -60,6 +60,22 @@ test('reports why the account refused, before sending', async () => {
   assert.equal(network.tokensIssued, 1);
 });
 
+test('a fee key without an account sends nothing, and the same call pays once it has one', async () => {
+  const { feeAccount } = network;
+  const call = await preparePayment(payment());
+  network.feeAccount = undefined;
+  const error = await failure(call.submit());
+  assert.equal(error.kind, 'failed');
+  assert.equal(error.retry, 'same');
+  assert.match(error.message, /not sent: the fee key has no account/);
+  assert.equal(network.sent.length, 0);
+
+  network.feeAccount = feeAccount;
+  assert.ok((await error.call!.submit()).hash);
+  assert.equal(network.sent.length, 1);
+  assert.equal(network.tokensIssued, 1);
+});
+
 test('reports a refusal on the ledger with its transaction', async () => {
   network.onSend = [
     (hash) => {
