@@ -112,6 +112,21 @@ export function refusalCode(
   return undefined;
 }
 
+/**
+ * Says why the network rejected a call: the account's own reason if `events`
+ * hold one, `reason` otherwise.
+ */
+export function explainRejection(
+  reason: string,
+  events: readonly xdr.DiagnosticEvent[] | undefined,
+  account: string,
+): { kind: ErrorKind; message: string; refusal?: { code: number; name: string } } {
+  const code = refusalCode(events, account);
+  if (code === undefined) return { kind: 'failed', message: `The call failed: ${reason}.` };
+  const { name, message } = REFUSALS[code] ?? { name: 'Unknown', message: 'Unknown reason.' };
+  return { kind: 'refused', message: `${message} (${code} ${name})`, refusal: { code, name } };
+}
+
 function contractCode(value: xdr.ScVal | undefined): number | undefined {
   return value?.type === 'scvError' && value.error.type === 'sceContract'
     ? value.error.contractCode

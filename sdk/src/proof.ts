@@ -1,6 +1,7 @@
 import { xdr } from '@stellar/stellar-sdk';
 import type { AuthorizedCallDetails } from './call-hash.ts';
 import { EmptyenvError } from './errors.ts';
+import { toHex } from './hex.ts';
 import type { TokenSource } from './token-source.ts';
 
 /**
@@ -47,8 +48,4 @@ export function tokenProver(source: TokenSource): Prover {
       xdr.ScVal.scvBytes(new TextEncoder().encode(token)),
     ]);
   };
-}
-
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

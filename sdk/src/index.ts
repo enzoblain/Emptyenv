@@ -1,16 +1,9 @@
-export {
-  AuthorizedCall,
-  pay,
-  preparePayment,
-  readAccount,
-  type CallOptions,
-  type Connection,
-  type Payer,
-  type PaymentOptions,
-  type Receipt,
-} from './authorized-call.ts';
+export type { CallOptions, Payer } from './authorize.ts';
+export { AuthorizedCall } from './authorized-call.ts';
 export { callHash, callHashPreimage, readCall, type AuthorizedCallDetails } from './call-hash.ts';
 export { EmptyenvError, hostError, refusalCode, REFUSALS, type ErrorDetails, type ErrorKind } from './errors.ts';
+export { readAccount, type Connection } from './network.ts';
+export { pay, preparePayment, type PaymentOptions } from './payment.ts';
 export { tokenProver, type Prover } from './proof.ts';
 export {
   accountSigner,
@@ -19,3 +12,4 @@ export {
   type VercelSignerOptions,
 } from './signer.ts';
 export { vercelTokenSource, type TokenSource } from './token-source.ts';
+export type { Receipt } from './usage.ts';

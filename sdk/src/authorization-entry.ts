@@ -1,0 +1,46 @@
+/** Reads a Soroban authorization entry, and compares it with the requested call. */
+import { Address, xdr } from '@stellar/stellar-sdk';
+
+/** The one call that was asked for. Never taken from the RPC server's answers. */
+export interface RequestedCall {
+  contract: string;
+  functionName: string;
+  args: xdr.ScVal[];
+}
+
+/** Whether `entry` authorizes the requested call, byte for byte, and nothing else. */
+export function isExactly(entry: xdr.SorobanAuthorizationEntry, request: RequestedCall): boolean {
+  const requested = new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(request.contract).toScAddress(),
+        functionName: request.functionName,
+        args: request.args,
+      }),
+    ),
+    subInvocations: [],
+  });
+  return entry.rootInvocation.toXdr('base64') === requested.toXdr('base64');
+}
+
+/** Whether `address`, and not the transaction's source, must sign `entry`. */
+export function isFor(entry: xdr.SorobanAuthorizationEntry, address: string): boolean {
+  return entry.credentials.type !== 'sorobanCredentialsSourceAccount' && addressOf(entry) === address;
+}
+
+/** The address that signs `entry`. */
+export function addressOf(entry: xdr.SorobanAuthorizationEntry): string {
+  return Address.fromScAddress(credentialsOf(entry).address).toString();
+}
+
+/** @throws {TypeError} if the entry has no credentials of its own */
+export function credentialsOf(entry: xdr.SorobanAuthorizationEntry): xdr.SorobanAddressCredentials {
+  const { credentials } = entry;
+  switch (credentials.type) {
+    case 'sorobanCredentialsAddress':
+    case 'sorobanCredentialsAddressV2':
+      return credentials.value;
+    default:
+      throw new TypeError(`unsupported credentials: ${credentials.type}`);
+  }
+}
