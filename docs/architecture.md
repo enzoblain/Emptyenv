@@ -46,7 +46,7 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 
 - **Contract:** another verifier replaces `verifier/token.rs`, `verifier/rsa.rs`, their tests, the constructor's `verifier` argument and errors 10 to 21. The call hash, rules and replay protection stay. `add_key`, `remove_key`, `signing_key` and `identity` live in `token.rs` and disappear with it.
 - **Command:** `create`, `status`, `add-keys`, `remove-key` and [`cli/src/issuer.ts`](../cli/src/issuer.ts) depend on them.
-- **SDK:** besides a new `Prover`, [`authorized-call.ts`](../sdk/src/authorized-call.ts) reads the expiry from the token to know how long the ledger remembers a payment. A wrong KMS signature, checked with `secp256r1_verify`, stops the host without a contract error code, so the SDK would report `failed`, not `refused`.
+- **SDK:** besides a new `Prover`, [`usage.ts`](../sdk/src/usage.ts) reads the expiry from the token to know how long the ledger remembers a payment. A wrong KMS signature, checked with `secp256r1_verify`, stops the host without a contract error code, so the SDK would report `failed`, not `refused`.
 - **Demo, site and deployment:** they build and attack tokens, so they change too.
 
 ## Modules of the clients
@@ -55,8 +55,13 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 |---|---|
 | [`sdk/src/signer.ts`](../sdk/src/signer.ts) | `vercelSigner`, used where stellar-sdk takes a `Keypair` |
 | [`sdk/src/call-hash.ts`](../sdk/src/call-hash.ts) | call hash, checked against [`contracts/call-hash.json`](../contracts/call-hash.json) |
-| [`sdk/src/proof.ts`](../sdk/src/proof.ts), [`token-source.ts`](../sdk/src/token-source.ts) | the only two files that know the proof is a Vercel token |
-| [`sdk/src/authorized-call.ts`](../sdk/src/authorized-call.ts) | one authorization: second simulation, sending, retries, what was used |
+| [`sdk/src/proof.ts`](../sdk/src/proof.ts), [`token-source.ts`](../sdk/src/token-source.ts) | get the Vercel token and make it the proof; only `usage.ts` also looks inside it |
+| [`sdk/src/payment.ts`](../sdk/src/payment.ts) | `pay` and `preparePayment`: a token transfer as one authorized call |
+| [`sdk/src/authorize.ts`](../sdk/src/authorize.ts) | first simulation, check that the server asks for the requested call, signature |
+| [`sdk/src/authorized-call.ts`](../sdk/src/authorized-call.ts) | one authorization: second simulation, sending, retries |
+| [`sdk/src/usage.ts`](../sdk/src/usage.ts) | whether the ledger holds the authorization as used, which makes a retry safe |
+| [`sdk/src/saved-call.ts`](../sdk/src/saved-call.ts) | text of a saved call, readable by later versions |
+| [`sdk/src/authorization-entry.ts`](../sdk/src/authorization-entry.ts), [`transaction.ts`](../sdk/src/transaction.ts), [`network.ts`](../sdk/src/network.ts) | what the four above share: reading an entry, building the transaction, the RPC server |
 | [`sdk/src/testing.ts`](../sdk/src/testing.ts) | local test issuer, a separate entry point |
 | [`cli/src/account.ts`](../cli/src/account.ts) | deployment, checks and owner actions |
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
