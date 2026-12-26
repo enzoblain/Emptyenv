@@ -134,6 +134,7 @@ npm run emptyenv -- create --project prj_... --team my-team --cap 5 --recipient 
 
 - **A published key the contract cannot use** is skipped and named. The command fails only if none is left.
 - **After a network failure, run the command again.** `fund` and `withdraw` write the transfer to `.emptyenv/pending-transfer.json` before sending it. The next `fund` or `withdraw` looks for it first, for about five minutes at most: if it was made and you ask for the same one, nothing is sent again. The other owner actions can be repeated without harm.
+- **After a failure of `create`, read its last lines first.** The account's address and passkey are saved in `.emptyenv/` before the transaction leaves. The message says whether the account exists, does not exist or may exist, and gives the two commands that finish the check, `status` and `resume`. Running `create` again makes a second account.
 - **If a transfer's result stays unknown,** for example after days, the command gives a link. Look for the transfer there, then delete `.emptyenv/pending-transfer.json`. Run the command again only if the transfer is missing.
 
 ### Keys

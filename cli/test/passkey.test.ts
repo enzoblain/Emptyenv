@@ -36,8 +36,8 @@ test('the page only answers itself', async () => {
 
 test('the page is on 127.0.0.1, even where localhost means ::1', async () => {
   // As in a container without IPv6, where a client only tries 127.0.0.1.
-  const lookup = mock.method(dns, 'lookup', (_name: string, { all }: { all?: boolean }, done: (...found: unknown[]) => void) =>
-    all ? done(null, [{ address: '::1', family: 6 }]) : done(null, '::1', 6),
+  const lookup = mock.method(dns, 'lookup', (name: string, _all: object, done: (error: null, found: object[]) => void) =>
+    done(null, [name === 'localhost' ? { address: '::1', family: 6 } : { address: name, family: 4 }]),
   );
   const { page, answer, url } = await openPage().finally(() => lookup.mock.restore());
   const { host, port, pathname } = new URL(url);
