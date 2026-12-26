@@ -12,6 +12,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { hostError, readAccount, REFUSALS } from 'emptyenv';
+import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 
 const DEFAULT_RPC_URL = 'https://soroban-testnet.stellar.org';
@@ -157,7 +158,7 @@ export async function follow(
     if (result.latestLedgerCloseTime > deadline) return undefined;
   }
   throw new CliError(
-    `The result of transaction ${hash} is not known: it may have been made. Check https://stellar.expert/explorer/testnet/tx/${hash}.`,
+    `The result of transaction ${hash} is not known: it may have been made. Check ${transactionLink(hash)}.`,
   );
 }
 
@@ -198,6 +199,11 @@ export function tokenAddress(text: string, networkPassphrase: string): string {
     return new Asset(code, issuer).contractId(networkPassphrase);
   }
   throw new CliError(`Write the token as native, CODE:ISSUER or a contract address (C...), not "${text}".`);
+}
+
+/** How many decimals a token's amounts are written with. */
+export async function readDecimals(network: Network, token: string): Promise<number> {
+  return Number(await read(network, token, 'decimals'));
 }
 
 /** Converts `1.5` to the token's smallest unit, without rounding. */

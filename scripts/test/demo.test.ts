@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { CONTRACT_CODE } from '../../cli/src/account.ts';
+import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
 import { NoAnswer } from '../demo/ledger.ts';
 import { demo } from '../demo/scenario.ts';
 import { FakeTestnet } from './fake-testnet.ts';

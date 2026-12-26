@@ -7,8 +7,9 @@ import {
   sign,
   verify,
 } from 'node:crypto';
-import { nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { xdr } from '@stellar/stellar-sdk';
 import { CliError } from './failure.ts';
+import { bytes, struct, vec } from './scval.ts';
 
 const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
@@ -35,19 +36,13 @@ export interface Owner {
 
 /** Encodes an approval as the `Owner` proof of `docs/api.md`. */
 export function ownerProof({ authenticatorData, clientData, signature }: Assertion): xdr.ScVal {
-  const entries: [string, Uint8Array][] = [
-    ['authenticator_data', authenticatorData],
-    ['client_data', clientData],
-    ['signature', signature],
-  ];
-  return xdr.ScVal.scvVec([
+  return vec([
     xdr.ScVal.scvSymbol('Owner'),
-    xdr.ScVal.scvMap(
-      entries.map(
-        ([key, value]) =>
-          new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val: nativeToScVal(value, { type: 'bytes' }) }),
-      ),
-    ),
+    struct({
+      authenticator_data: bytes(authenticatorData),
+      client_data: bytes(clientData),
+      signature: bytes(signature),
+    }),
   ]);
 }
 

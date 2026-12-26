@@ -20,7 +20,7 @@ import {
   refusalCode,
   REFUSALS,
 } from 'emptyenv';
-import { CONTRACT_CODE } from '../../cli/src/account.ts';
+import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
 import { follow, type Network, type Pending, RejectedError } from '../../cli/src/network.ts';
 
 const INCLUSION_FEE = '10000';
