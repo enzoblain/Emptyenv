@@ -111,7 +111,7 @@ test('preview is refused, and production accepted for the same payment', async (
 });
 
 test('an account that accepts preview tokens is reported as not expected', async () => {
-  testnet.forgets.add(18);
+  testnet.account.forgets.add(18);
   assert.equal(allAsExpected(await run('preview')), false);
 });
 
@@ -137,13 +137,13 @@ test('a held payment that no longer fits under the cap says so', async () => {
 
 test('an over-cap refusal with room left is not what a replay expects', async () => {
   await pay();
-  testnet.forgets.add(8);
+  testnet.account.forgets.add(8);
   assert.equal(allAsExpected(await run('replay')), false);
 });
 
 test('a cap used to the last unit stops the attacks at once, with the reason', async () => {
   await pay();
-  testnet.cap = 10_000_000n;
+  testnet.account.cap = 10_000_000n;
   assert.equal((await now()).attacksBlocked!.code, 'cap');
   for (const name of ['steal', 'replay', 'preview']) {
     const { problem } = await run(name);
@@ -155,7 +155,7 @@ test('a cap used to the last unit stops the attacks at once, with the reason', a
 test('a cap that fills up during an attack is named, not blamed on testnet', async () => {
   await now();
   // The state just read is still remembered.
-  testnet.cap = 0n;
+  testnet.account.cap = 0n;
   assert.equal((await run('steal')).problem!.code, 'cap');
 });
 
@@ -295,7 +295,7 @@ test('the test issuer is used only when asked for in full, and never on Vercel',
 test("a production deployment pays with Vercel's token, and shows the recorded preview", async () => {
   const issuer = createTestIssuer({ projectId: TEST_PROJECT, key: process.env.EMPTYENV_TEST_ISSUER_KEY!, announce: () => {} });
   const asked = onVercel('production', (audience) => issuer.tokenSource().getToken(audience));
-  testnet.statedIssuer = 'https://oidc.vercel.com/team';
+  testnet.account.statedIssuer = 'https://oidc.vercel.com/team';
   forgetStatus();
   logged = [];
   assert.ok(allAsExpected(await pay()));
@@ -312,7 +312,7 @@ test('a site whose account trusts another issuer says so', async () => {
 test('a preview deployment asks Vercel for its token, sends the payment and is refused', async () => {
   await pay();
   const issuer = createTestIssuer({ projectId: TEST_PROJECT, key: process.env.EMPTYENV_TEST_ISSUER_KEY! });
-  testnet.statedIssuer = 'https://oidc.vercel.com/team';
+  testnet.account.statedIssuer = 'https://oidc.vercel.com/team';
   forgetStatus();
   const asked = onVercel('preview', (audience) => issuer.tokenSource({ environment: 'preview' }).getToken(audience));
   const result = await run('preview');

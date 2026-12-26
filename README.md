@@ -37,7 +37,7 @@ Transactions are from 2026-12-25 on testnet. Their identity tokens are signed by
 | Claim | Proof |
 |---|---|
 | The account pays when the server presents a token made for that exact payment | [1 XLM paid](https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e), [1 test USDC paid](https://stellar.expert/explorer/testnet/tx/1aa37a7a9db3489fe036c3f34e14633f7c33a3da69d27e6d214b1b77fe412861) |
-| The fee key, the only Stellar key on the server, authorizes nothing | [the demo's attempts](docs/testnet.md#one-command-demo), [`scenario.ts`](scripts/demo/scenario.ts) (simulation) |
+| The fee key, the only Stellar key on the server, authorizes nothing | [the demo's attempts](docs/testnet.md#one-command-demo), [`theft.ts`](scripts/demo/theft.ts) (simulation) |
 | A payment without a token is refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/6378e481729feecd7f8b23ea80e41b6f6931e747beb9f61563f04f4bafcccfd3) |
 | A payment copied from the ledger cannot be sent again | [failed transaction](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5) |
 | A token cannot be used for another call | [failed transaction](https://stellar.expert/explorer/testnet/tx/b1c7837e03c99ccdb9e0771d66333edee01ed540b36e0a83147ecf80b3fd6cc9) |
