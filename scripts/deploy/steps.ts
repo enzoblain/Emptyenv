@@ -1,5 +1,6 @@
 /** The whole deployment, in steps that can be interrupted and run again. */
 import { randomBytes } from 'node:crypto';
+import { transactionLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import { vercelIssuer } from '../../cli/src/issuer.ts';
 import { type AccountTools, prepareAccount } from './account.ts';
@@ -289,13 +290,12 @@ async function deploySite(tools: Tools, progress: Progress, options: Options, ch
   await publish();
   await checkSite(tools, url, expected, [refusal.transaction]);
 
-  const link = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
   return `
 Done. Live site: ${url}
 
 Checked on the live site and on the ledger:
-  - a payment with a token from Vercel: ${link(payment.transaction)}
-  - a preview deployment refused, 18 WrongEnvironment: ${link(refusal.transaction)}
+  - a payment with a token from Vercel: ${transactionLink(payment.transaction)}
+  - a preview deployment refused, 18 WrongEnvironment: ${transactionLink(refusal.transaction)}
   - the page names account ${account} and the issuer ${expected.issuer}; no test setting is deployed
 
 Files changed: ${[...changed].join(', ')}

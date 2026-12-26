@@ -5,6 +5,7 @@ import { Address, Asset, Keypair, xdr } from '@stellar/stellar-sdk';
 import { accountSigner, preparePayment, type TokenSource, vercelSigner } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { CONTRACT_CODE, deployAccount } from '../../cli/src/deployment.ts';
+import { contractLink, transactionLink } from '../../cli/src/explorer.ts';
 import { readKeySet } from '../../cli/src/issuer.ts';
 import { ensureFunded, readBalance, testnet } from '../../cli/src/network.ts';
 import { ownerActions, prepareOwnerAction } from '../../cli/src/owner-action.ts';
@@ -33,7 +34,6 @@ const PROJECT = 'prj_emptyenv_demo';
 const XLM = 10_000_000n;
 const FUNDS = 10n * XLM;
 const DAILY_CAP = 5n * XLM;
-const EXPLORER = 'https://stellar.expert/explorer/testnet';
 const SIMULATED = 'simulation: testnet ran the contract, nothing was sent';
 const WASM = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 
@@ -99,7 +99,7 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
     ),
   );
   const stage: Stage = { network, feeKey, account, token };
-  say(`Account:  ${EXPLORER}/contract/${account}`);
+  say(`Account:  ${contractLink(account)}`);
   await patient('put 10 XLM in the account', () => fundAccount(network, store, feeKey, account, token, FUNDS));
   say('Rules:    5 XLM per day at most, to one recipient. The account holds 10 XLM.\n');
 
@@ -111,7 +111,7 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
     expected: `SHA-256 ${CONTRACT_CODE}`,
     actual: `SHA-256 ${sha256(code)}`,
     because: 'Computed from the code downloaded from testnet. CI builds the same',
-    evidence: link(deployment),
+    evidence: transactionLink(deployment),
   });
 
   /** Reports a transaction that was really sent. */
@@ -121,7 +121,7 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
       expected,
       actual: result,
       because,
-      evidence: hash ? `${result === 'accepted' ? '' : 'failed transaction '}${link(hash)}` : 'none',
+      evidence: hash ? `${result === 'accepted' ? '' : 'failed transaction '}${transactionLink(hash)}` : 'none',
     });
   /** Tries a call that is only simulated. */
   const tried = async (
@@ -296,7 +296,7 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
     title: 'Only the two accepted payments left the account',
     expected: `${(FUNDS - 2n * XLM) / XLM} XLM left of ${FUNDS / XLM}`,
     actual: `${Number(left) / Number(XLM)} XLM left of ${FUNDS / XLM}`,
-    evidence: `${EXPLORER}/contract/${account}`,
+    evidence: contractLink(account),
   });
   return finish(report, print);
 }
@@ -317,8 +317,4 @@ function variable(
   say(`${name}=${value}`);
   say(`  can     ${can}`);
   say(`  cannot  ${cannot}\n`);
-}
-
-function link(hash: string): string {
-  return `${EXPLORER}/tx/${hash}`;
 }

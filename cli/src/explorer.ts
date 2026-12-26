@@ -1,4 +1,10 @@
-const EXPLORER = 'https://stellar.expert/explorer/testnet';
+/**
+ * Public pages of testnet. The demo site also loads this file in the browser:
+ * it must import nothing.
+ */
+
+/** Address that every page starts with. */
+export const EXPLORER = 'https://stellar.expert/explorer/testnet';
 
 /** Public page of a transaction. */
 export function transactionLink(hash: string): string {

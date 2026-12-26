@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
 import { deployAccount } from '../../cli/src/deployment.ts';
+import { contractLink } from '../../cli/src/explorer.ts';
 import { readKeySet } from '../../cli/src/issuer.ts';
 import { ensureFunded, formatAmount, testnet } from '../../cli/src/network.ts';
 import { Store } from '../../cli/src/store.ts';
@@ -66,7 +67,7 @@ export async function setUp(say: (line: string) => void): Promise<Record<string,
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
-  say(`Account: https://stellar.expert/explorer/testnet/contract/${account}`);
+  say(`Account: ${contractLink(account)}`);
   return {
     EMPTYENV_ACCOUNT_ID: account,
     DEMO_RECIPIENT: recipient.publicKey(),

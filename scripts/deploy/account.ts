@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { accountExists } from '../../cli/src/account.ts';
 import { type AccountConfig, accountAddress, checkAccount, deployAccount } from '../../cli/src/deployment.ts';
+import { contractLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import { fetchSigningKeys, vercelIssuer } from '../../cli/src/issuer.ts';
 import { ensureFunded, formatAmount, type Network, readBalance } from '../../cli/src/network.ts';
@@ -125,7 +126,7 @@ export async function prepareAccount(
     progress.save({ account: expected });
   }
   const account = steps.account!;
-  say(`Account: https://stellar.expert/explorer/testnet/contract/${account}`);
+  say(`Account: ${contractLink(account)}`);
 
   if (!steps.ownerChecked) {
     say('Your turn: approve once with the passkey. It proves that the passkey controls the account, before any money goes in.');

@@ -1,6 +1,7 @@
 /** Checks of the deployed site, from outside, as a visitor and on the ledger. */
 import { rpc, scValToNative, type xdr } from '@stellar/stellar-sdk';
 import { refusalCode } from 'emptyenv';
+import { contractLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import { formatAmount, type Network } from '../../cli/src/network.ts';
 import type { AttackResult, EnvironmentList, Problem, Status } from '../../demo/lib/types.ts';
@@ -121,7 +122,7 @@ export async function payOnce(tools: SiteTools, progress: Progress, url: string,
         continue;
       }
       throw new CliError(
-        `The payment has no known result: ${answer.problem.message}\nLook for a payment at https://stellar.expert/explorer/testnet/contract/${account} before going on.`,
+        `The payment has no known result: ${answer.problem.message}\nLook for a payment at ${contractLink(account)} before going on.`,
       );
     }
     const evidence = answer.checks[0]?.evidence;
