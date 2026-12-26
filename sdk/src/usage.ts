@@ -3,11 +3,11 @@
  * what makes another attempt safe.
  */
 import { buildAuthorizationEntryPreimage, hash, rpc, xdr } from '@stellar/stellar-sdk';
-import { addressOf, credentialsOf } from './authorization-entry.ts';
-import type { Authorization } from './authorize.ts';
+import { addressOf, type Authorization, credentialsOf } from './authorization-entry.ts';
 import { callHash, readCall } from './call-hash.ts';
 import type { EmptyenvError } from './errors.ts';
 import type { Network } from './network.ts';
+import { SERVER_PROOF } from './proof.ts';
 
 /**
  * The host keeps a used nonce at least this many ledgers. The network setting
@@ -105,7 +105,7 @@ function usedKeys(entry: xdr.SorobanAuthorizationEntry, passphrase: string): xdr
 function usesToken(entry: xdr.SorobanAuthorizationEntry): boolean {
   const { signature } = credentialsOf(entry);
   const kind = signature.type === 'scvVec' ? signature.vec?.[0] : undefined;
-  return kind?.type === 'scvSymbol' && kind.value === 'Server';
+  return kind?.type === 'scvSymbol' && kind.value === SERVER_PROOF;
 }
 
 /** When the entry's token expires, in Unix seconds. */

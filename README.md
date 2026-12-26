@@ -112,7 +112,7 @@ Zero-knowledge Google logins on Stellar ([StellaRay](https://github.com/Adwaitby
 - **RS256 verified in the contract,** [about 23 M instructions per payment](docs/testnet.md#cost): [`soroban/src/verifier/`](soroban/src/verifier/)
 - **`secp256r1` host function** for the owner's passkey: [`soroban/src/owner.rs`](soroban/src/owner.rs)
 - **Authorization entries:** `vercelSigner` is a stellar-sdk `SigningCallback`: [`sdk/src/signer.ts`](sdk/src/signer.ts)
-- **Soroban RPC:** simulation with the signed entry: [`sdk/src/authorized-call.ts`](sdk/src/authorized-call.ts); nonce read back before a retry: [`sdk/src/usage.ts`](sdk/src/usage.ts)
+- **Soroban RPC:** simulation with the signed entry: [`sdk/src/transaction.ts`](sdk/src/transaction.ts); nonce read back before a retry: [`sdk/src/usage.ts`](sdk/src/usage.ts)
 
 ## Getting started
 

@@ -8,6 +8,15 @@ export interface RequestedCall {
   args: xdr.ScVal[];
 }
 
+/** A call and the signed entry that lets it be made once. */
+export interface Authorization {
+  request: RequestedCall;
+  /** Contains the token or signature. */
+  entry: xdr.SorobanAuthorizationEntry;
+  /** Ledger before which the authorization did not exist. */
+  createdAt: number | undefined;
+}
+
 /** Whether `entry` authorizes the requested call, byte for byte, and nothing else. */
 export function isExactly(entry: xdr.SorobanAuthorizationEntry, request: RequestedCall): boolean {
   const requested = new xdr.SorobanAuthorizedInvocation({

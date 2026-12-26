@@ -54,17 +54,11 @@ export async function readAccount(server: rpc.Server, address: string): Promise<
   return value?.type === 'account' ? new Account(address, value.value.seqNum.toString()) : undefined;
 }
 
-/** No transaction can be built: its source account does not exist. */
-export class MissingFeeAccount extends Error {
-  override readonly message = 'the fee key has no account on this network; send it a few XLM';
-}
-
 /**
  * Describes a network error without its request, which can hold the token.
  */
 export function describeFailure(error: unknown): string {
   const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status;
   if (typeof status === 'number') return `the RPC server answered HTTP ${status}`;
-  if (error instanceof MissingFeeAccount) return error.message;
   return 'the RPC server could not be reached';
 }

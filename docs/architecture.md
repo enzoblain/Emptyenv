@@ -58,10 +58,14 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 | [`sdk/src/proof.ts`](../sdk/src/proof.ts), [`token-source.ts`](../sdk/src/token-source.ts) | get the Vercel token and make it the proof; only `usage.ts` also looks inside it |
 | [`sdk/src/payment.ts`](../sdk/src/payment.ts) | `pay` and `preparePayment`: a token transfer as one authorized call |
 | [`sdk/src/authorize.ts`](../sdk/src/authorize.ts) | first simulation, check that the server asks for the requested call, signature |
-| [`sdk/src/authorized-call.ts`](../sdk/src/authorized-call.ts) | one authorization: second simulation, sending, retries |
+| [`sdk/src/authorized-call.ts`](../sdk/src/authorized-call.ts) | one authorization: sending, retries, waiting for the result |
 | [`sdk/src/usage.ts`](../sdk/src/usage.ts) | whether the ledger holds the authorization as used, which makes a retry safe |
 | [`sdk/src/saved-call.ts`](../sdk/src/saved-call.ts) | text of a saved call, readable by later versions |
-| [`sdk/src/authorization-entry.ts`](../sdk/src/authorization-entry.ts), [`transaction.ts`](../sdk/src/transaction.ts), [`network.ts`](../sdk/src/network.ts) | what the four above share: reading an entry, building the transaction, the RPC server |
+| [`sdk/src/transaction.ts`](../sdk/src/transaction.ts) | the transaction of a call: building, second simulation, fee key's signature |
+| [`sdk/src/authorization-entry.ts`](../sdk/src/authorization-entry.ts) | reading a signed entry and comparing it with the requested call |
+| [`sdk/src/network.ts`](../sdk/src/network.ts) | which RPC server, reading an account, describing a network failure without the token |
+| [`sdk/src/errors.ts`](../sdk/src/errors.ts) | `EmptyenvError`, and the account's reasons for a refusal |
+| [`sdk/src/hex.ts`](../sdk/src/hex.ts) | bytes in hexadecimal, for the audience of a token and transaction hashes |
 | [`sdk/src/testing.ts`](../sdk/src/testing.ts) | local test issuer, a separate entry point |
 | [`cli/src/account.ts`](../cli/src/account.ts) | deployment, checks and owner actions |
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |

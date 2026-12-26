@@ -1,11 +1,11 @@
-import { type Keypair, rpc, type Transaction, type xdr } from '@stellar/stellar-sdk';
-import { addressOf, credentialsOf, isExactly } from './authorization-entry.ts';
-import { type Authorization, authorize, type CallOptions } from './authorize.ts';
-import { EmptyenvError, type ErrorDetails, type ErrorKind, explainRejection, hostError } from './errors.ts';
+import { type Keypair, rpc, type Transaction } from '@stellar/stellar-sdk';
+import { addressOf, type Authorization, credentialsOf } from './authorization-entry.ts';
+import { authorize, type CallOptions } from './authorize.ts';
+import { EmptyenvError, type ErrorDetails, type ErrorKind, explainRejection } from './errors.ts';
 import { toHex } from './hex.ts';
-import { connect, type Connection, describeFailure, MissingFeeAccount, type Network } from './network.ts';
+import { connect, type Connection, describeFailure, type Network } from './network.ts';
 import { parseCall, type SentTransaction, writeCall } from './saved-call.ts';
-import { buildTransaction } from './transaction.ts';
+import { prepareTransaction } from './transaction.ts';
 import { readUsage, type Receipt, saysUsed, type Usage } from './usage.ts';
 
 const MAX_FAILURES = 5;
@@ -57,7 +57,7 @@ export class AuthorizedCall {
   static restore(saved: string, connection: Connection): AuthorizedCall {
     try {
       const { authorization, sent } = parseCall(saved);
-      return new AuthorizedCall(connection, authorization, sent.map((sending) => ({ ...sending, over: false })));
+      return new AuthorizedCall(connection, authorization, sent.map((transaction) => ({ ...transaction, over: false })));
     } catch {
       throw new EmptyenvError(
         'uncertain',
@@ -83,7 +83,7 @@ export class AuthorizedCall {
    */
   async simulate(): Promise<void> {
     try {
-      await this.#build();
+      await this.#prepare();
     } catch (error) {
       if (error instanceof EmptyenvError) throw error;
       throw this.#error('uncertain', `Could not simulate the call: ${describeFailure(error)}.`);
@@ -160,7 +160,7 @@ export class AuthorizedCall {
 
   /** @returns the receipt, or the temporary problem that prevented the call */
   async #attempt(): Promise<Receipt | string> {
-    const transaction = await this.#build();
+    const transaction = await this.#prepare();
     const attempt: Attempt = {
       hash: toHex(transaction.hash()),
       deadline: Number(transaction.timeBounds?.maxTime ?? 0),
@@ -227,32 +227,12 @@ export class AuthorizedCall {
     );
   }
 
-  /**
-   * Builds the transaction and simulates it with the signed entry. The first
-   * simulation did not run the account, so it lacked what the account reads.
-   */
-  async #build(): Promise<Transaction> {
-    const { request, entry } = this.#authorization;
-    // Nothing may change the call between the signature and any attempt.
-    if (!isExactly(entry, request)) {
-      throw this.#error('failed', 'The authorization is not for the requested call. Nothing was sent.');
-    }
-    let raw: Transaction;
-    try {
-      raw = await buildTransaction(this.#network, this.#feeKey, request, entry);
-    } catch (error) {
-      if (error instanceof MissingFeeAccount) {
-        throw this.#error('failed', `The call was not sent: ${error.message}.`);
-      }
-      throw error;
-    }
-    const simulation = await this.#network.server.simulateTransaction(raw);
-    if (rpc.Api.isSimulationError(simulation)) {
-      throw this.#rejection(hostError(simulation.error), simulation.events);
-    }
-    const transaction = rpc.assembleTransaction(raw, simulation).build();
-    transaction.sign(this.#feeKey);
-    return transaction;
+  /** @throws {EmptyenvError} if the call would not pass */
+  async #prepare(): Promise<Transaction> {
+    const prepared = await prepareTransaction(this.#network, this.#feeKey, this.#authorization);
+    if ('transaction' in prepared) return prepared.transaction;
+    const { kind, message, refusal } = prepared.rejection;
+    throw this.#error(kind, message, { refusal });
   }
 
   /**
@@ -266,22 +246,18 @@ export class AuthorizedCall {
       if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) return { hash: attempt.hash };
       if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
         attempt.over = true;
-        throw this.#rejection(
+        const { kind, message, refusal } = explainRejection(
           'the transaction failed on the ledger',
           result.diagnosticEventsXdr,
-          attempt.hash,
+          addressOf(this.#authorization.entry),
         );
+        throw this.#error(kind, message, { hash: attempt.hash, refusal });
       }
       if (result.latestLedgerCloseTime > attempt.deadline) {
         attempt.over = true;
         return undefined;
       }
     }
-  }
-
-  #rejection(reason: string, events: xdr.DiagnosticEvent[] | undefined, hash?: string): EmptyenvError {
-    const { kind, message, refusal } = explainRejection(reason, events, addressOf(this.#authorization.entry));
-    return this.#error(kind, message, { hash, refusal });
   }
 
   #error(kind: ErrorKind, message: string, details: Partial<ErrorDetails> = {}): EmptyenvError {

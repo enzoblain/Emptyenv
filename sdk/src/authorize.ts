@@ -1,10 +1,10 @@
 /** Has the payer sign one call, after checking that it is the requested one. */
 import { authorizeEntry, type Keypair, rpc, type xdr } from '@stellar/stellar-sdk';
-import { isExactly, isFor, type RequestedCall } from './authorization-entry.ts';
+import { type Authorization, isExactly, isFor, type RequestedCall } from './authorization-entry.ts';
 import { EmptyenvError, hostError } from './errors.ts';
 import { connect, type Connection, describeFailure, type Network } from './network.ts';
 import type { AccountSigner } from './signer.ts';
-import { buildTransaction } from './transaction.ts';
+import { buildTransaction, MissingFeeAccount } from './transaction.ts';
 
 /** About five minutes: the longest wait before a new payment is safe. */
 const DEFAULT_VALID_FOR_LEDGERS = 60;
@@ -20,15 +20,6 @@ export interface CallOptions extends Connection {
   args: xdr.ScVal[];
   /** How long the authorization lives, in ledgers of about five seconds. */
   validForLedgers?: number;
-}
-
-/** A call and the signed entry that lets it be made once. */
-export interface Authorization {
-  request: RequestedCall;
-  /** Contains the token or signature. */
-  entry: xdr.SorobanAuthorizationEntry;
-  /** Ledger before which the authorization did not exist. */
-  createdAt: number | undefined;
 }
 
 /**
@@ -66,7 +57,8 @@ async function simulateUnsigned(
   try {
     simulation = await network.server.simulateTransaction(await buildTransaction(network, feeKey, request));
   } catch (error) {
-    throw notAuthorized(`Could not prepare the call: ${describeFailure(error)}.`);
+    const reason = error instanceof MissingFeeAccount ? error.message : describeFailure(error);
+    throw notAuthorized(`Could not prepare the call: ${reason}.`);
   }
   if (rpc.Api.isSimulationError(simulation)) {
     throw notAuthorized(`The call would fail: ${hostError(simulation.error)}.`);

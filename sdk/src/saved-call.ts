@@ -3,8 +3,7 @@
  * readable: a payment may be saved before an update and resumed after it.
  */
 import { xdr } from '@stellar/stellar-sdk';
-import { isExactly } from './authorization-entry.ts';
-import type { Authorization } from './authorize.ts';
+import { type Authorization, isExactly } from './authorization-entry.ts';
 
 /** A transaction that was sent. */
 export interface SentTransaction {
