@@ -7,8 +7,9 @@ import { Asset, hash, Keypair, Networks } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
 import { CONTRACT_CODE } from '../src/deployment.ts';
 import { run } from '../src/main.ts';
-import { type Request, TestOwner } from '../src/owner.ts';
+import type { Request } from '../src/owner.ts';
 import type { PasskeyPage } from '../src/passkey.ts';
+import { TestOwner } from '../src/test-keys.ts';
 import { ACCOUNT, type Bench, type FakeTestnet, startBench, stopBench, TOKEN } from './fake-testnet.ts';
 
 const [ALICE, BOB] = [Keypair.random().publicKey(), Keypair.random().publicKey()];

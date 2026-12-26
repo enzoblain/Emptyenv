@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Asset, Keypair, Networks } from '@stellar/stellar-sdk';
 import { run } from '../src/main.ts';
-import { type Request, TestOwner } from '../src/owner.ts';
+import type { Request } from '../src/owner.ts';
 import type { PasskeyPage } from '../src/passkey.ts';
+import { TestOwner } from '../src/test-keys.ts';
 import { ACCOUNT, type Bench, type Call, type FakeTestnet, startBench, stopBench, TOKEN } from './fake-testnet.ts';
 
 const [ALICE, BOB] = [Keypair.random().publicKey(), Keypair.random().publicKey()];

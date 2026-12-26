@@ -1,12 +1,4 @@
-import {
-  createHash,
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  type KeyObject,
-  sign,
-  verify,
-} from 'node:crypto';
+import { createHash, createPublicKey, type KeyObject, verify } from 'node:crypto';
 import { xdr } from '@stellar/stellar-sdk';
 import { CliError } from './failure.ts';
 import { bytes, struct, vec } from './scval.ts';
@@ -98,60 +90,17 @@ export function isApprovedBy(publicKey: Uint8Array, assertion: Assertion): boole
   return verify('sha256', signedBytes(assertion), { key, dsaEncoding: 'ieee-p1363' }, assertion.signature);
 }
 
-/**
- * **Test only.** An owner that is a key on disk instead of a passkey, so that
- * automated runs need nobody. Whoever reads the key controls the account.
- * It announces itself on stderr every time it is used.
- */
-export class TestOwner implements Owner {
-  readonly publicKey: Uint8Array;
-  readonly #key: KeyObject;
-  readonly #announce: (message: string) => void;
-
-  /**
-   * @param key - from an earlier {@link exportKey}; a new one by default
-   * @param announce - receives the announcements
-   */
-  constructor(key?: string, announce: (message: string) => void = (message) => console.warn(message)) {
-    this.#announce = announce;
-    try {
-      this.#key = key
-        ? createPrivateKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'pkcs8' })
-        : generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
-      this.publicKey = pointOf(createPublicKey(this.#key));
-    } catch {
-      throw new CliError('EMPTYENV_TEST_OWNER_KEY is not a base64 PKCS#8 P-256 key.');
-    }
-    announce('TEST OWNER: a software key owns this account, not a passkey. Never use it with real money.');
-  }
-
-  exportKey(): string {
-    return this.#key.export({ format: 'der', type: 'pkcs8' }).toString('base64');
-  }
-
-  async approve(callHash: Uint8Array, { title }: Request): Promise<Assertion> {
-    this.#announce(`TEST OWNER: approving without a person: ${title}`);
-    const relyingParty = createHash('sha256').update('test-owner.invalid').digest();
-    const unsigned = {
-      // User present and verified, which nobody checked here.
-      authenticatorData: Buffer.concat([relyingParty, Buffer.from([0x05, 0, 0, 0, 0])]),
-      clientData: Buffer.from(
-        JSON.stringify({
-          type: 'webauthn.get',
-          challenge: Buffer.from(callHash).toString('base64url'),
-          origin: 'https://test-owner.invalid',
-        }),
-      ),
-    };
-    return { ...unsigned, signature: signatureFromDer(sign('sha256', signedBytes(unsigned), this.#key)) };
-  }
-}
-
-function signedBytes({ authenticatorData, clientData }: Omit<Assertion, 'signature'>): Buffer {
+/** The bytes that an authenticator signs. */
+export function signedBytes({ authenticatorData, clientData }: Omit<Assertion, 'signature'>): Buffer {
   return Buffer.concat([authenticatorData, createHash('sha256').update(clientData).digest()]);
 }
 
-function pointOf(key: KeyObject): Uint8Array {
+/**
+ * Encodes a public key as the contract stores it.
+ *
+ * @throws {Error} if it is not a P-256 key
+ */
+export function pointOf(key: KeyObject): Uint8Array {
   const { crv, x, y } = key.export({ format: 'jwk' });
   if (crv !== 'P-256' || !x || !y) throw new Error('not P-256');
   return new Uint8Array(

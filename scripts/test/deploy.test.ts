@@ -10,7 +10,7 @@ import { vercelSigner } from 'emptyenv';
 import { createTestIssuer, type TestIssuer } from 'emptyenv/testing';
 import { CliError } from '../../cli/src/failure.ts';
 import { testnet as network } from '../../cli/src/network.ts';
-import { TestOwner } from '../../cli/src/owner.ts';
+import { TestOwner } from '../../cli/src/test-keys.ts';
 import type { Passkeys } from '../deploy/account.ts';
 import { Progress } from '../deploy/progress.ts';
 import { mismatches, publishable, type SpikeReport } from '../deploy/report.ts';

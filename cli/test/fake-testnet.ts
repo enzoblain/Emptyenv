@@ -20,8 +20,9 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { callHash, readCall } from 'emptyenv';
-import { isApprovedBy, TestOwner } from '../src/owner.ts';
+import { isApprovedBy } from '../src/owner.ts';
 import { Store } from '../src/store.ts';
+import { TestOwner } from '../src/test-keys.ts';
 
 export const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
 export const TOKEN = Asset.native().contractId(Networks.TESTNET);

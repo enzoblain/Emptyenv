@@ -9,8 +9,9 @@ import { constructorArgs } from '../src/deployment.ts';
 import { fetchSigningKeys, readKeySet, vercelIssuer } from '../src/issuer.ts';
 import { run } from '../src/main.ts';
 import { formatAmount, parseAmount, recipientAddress, tokenAddress } from '../src/network.ts';
-import { isApprovedBy, ownerProof, signatureFromDer, TestOwner } from '../src/owner.ts';
+import { isApprovedBy, ownerProof, signatureFromDer } from '../src/owner.ts';
 import { Store } from '../src/store.ts';
+import { TestOwner } from '../src/test-keys.ts';
 
 const RECIPIENT = Keypair.random().publicKey();
 const KEY = { kid: 'k', kty: 'RSA', alg: 'RS256', e: 'AQAB', n: Buffer.alloc(256, 0xff).toString('base64url') };
