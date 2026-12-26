@@ -51,7 +51,10 @@ export function startBench(): Bench {
     throw escape('friendbot');
   });
   mock.method(Socket.prototype, 'connect', function (this: Socket) {
-    return this.destroy(escape('connection'));
+    const error = escape('connection');
+    // As a real failure: once the caller has had time to listen for it.
+    setImmediate(() => this.destroy(error));
+    return this;
   });
   mock.method(childProcess, 'spawn', (program: string) => {
     throw escape(`program ${program}`);
