@@ -1,6 +1,7 @@
 import { xdr } from '@stellar/stellar-sdk';
 import type { AuthorizedCallDetails } from './call-hash.ts';
 import { EmptyenvError } from './errors.ts';
+import { toHex } from './hex.ts';
 import type { TokenSource } from './token-source.ts';
 
 /**
@@ -10,6 +11,9 @@ import type { TokenSource } from './token-source.ts';
  * `call` is what the hash covers. Show a person this, and nothing else.
  */
 export type Prover = (callHash: Uint8Array, call: AuthorizedCallDetails) => Promise<xdr.ScVal>;
+
+/** Marks a `signature` that holds a server's token, and not an owner's approval. */
+export const SERVER_PROOF = 'Server';
 
 /** Longest token the contract accepts, in bytes. */
 const MAX_TOKEN_LENGTH = 4096;
@@ -43,12 +47,8 @@ export function tokenProver(source: TokenSource): Prover {
       );
     }
     return xdr.ScVal.scvVec([
-      xdr.ScVal.scvSymbol('Server'),
+      xdr.ScVal.scvSymbol(SERVER_PROOF),
       xdr.ScVal.scvBytes(new TextEncoder().encode(token)),
     ]);
   };
-}
-
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

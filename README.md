@@ -44,7 +44,7 @@ Transactions are from 2026-12-25 on testnet. Their identity tokens are signed by
 | A preview's token is refused, and the same call with a test-issuer token that names the production environment is paid | [refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
 | Daily cap, allow list, project and expiry hold | [payment tests](soroban/src/test/payment.rs), [token tests](soroban/src/test/token.rs), failed transactions [over the cap](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a) and [expired](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
 | The owner stops and restarts payments with a passkey (a virtual one in Chrome here) | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
-| The SDK's own retries never pay twice; a new `pay` after an error [can](docs/sdk.md#never-pay-twice) | [SDK tests](sdk/test/authorized-call.test.ts) |
+| The SDK's own retries never pay twice; a new `pay` after an error [can](docs/sdk.md#never-pay-twice) | SDK tests: [retries](sdk/test/authorized-call.test.ts), [expiry](sdk/test/usage.test.ts), [saved payments](sdk/test/saved-call.test.ts) |
 | The code on testnet is this source | CI [rebuilds the contract and compares every byte](.github/workflows/ci.yml); `npm run demo` hashes the code of the account it created |
 
 ## The problem
@@ -112,7 +112,7 @@ Zero-knowledge Google logins on Stellar ([StellaRay](https://github.com/Adwaitby
 - **RS256 verified in the contract,** [about 23 M instructions per payment](docs/testnet.md#cost): [`soroban/src/verifier/`](soroban/src/verifier/)
 - **`secp256r1` host function** for the owner's passkey: [`soroban/src/owner.rs`](soroban/src/owner.rs)
 - **Authorization entries:** `vercelSigner` is a stellar-sdk `SigningCallback`: [`sdk/src/signer.ts`](sdk/src/signer.ts)
-- **Soroban RPC:** simulation with the signed entry, nonce read back before a retry: [`sdk/src/authorized-call.ts`](sdk/src/authorized-call.ts)
+- **Soroban RPC:** simulation with the signed entry: [`sdk/src/transaction.ts`](sdk/src/transaction.ts); nonce read back before a retry: [`sdk/src/usage.ts`](sdk/src/usage.ts)
 
 ## Getting started
 
