@@ -1,4 +1,4 @@
-export const EXPLORER = 'https://stellar.expert/explorer/testnet';
+import { EXPLORER } from '../../cli/src/explorer.ts';
 
 /** A link that opens the explorer in a new tab, and says so. */
 export function ExplorerLink({ path, label, about }: { path: string; label: string; about?: string }) {

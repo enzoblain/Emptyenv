@@ -68,7 +68,7 @@ export function withdraw(
   const what = `withdraw ${amount} units of ${token} from ${account} to ${to}`;
   const action = ownerActions.withdraw(account, token, to, amount);
   return transferOnce(network, store, feeKey, what, () =>
-    runOwnerAction([network, feeKey, account, owner, action, decimals], (call) =>
+    runOwnerAction({ network, feeKey, account, owner, action, decimals }, (call) =>
       store.savePending({ what, link: contractLink(account), approval: call.save() }),
     ),
   );

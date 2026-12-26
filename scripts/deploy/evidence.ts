@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REFUSALS } from 'emptyenv';
+import { contractLink, transactionLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import type { Recorded as Shown } from '../../demo/lib/types.ts';
 import { refusal } from '../demo/ledger.ts';
@@ -9,7 +10,6 @@ import type { Recorded } from './progress.ts';
 import { type Measured, mismatches, publishable, stopReason, type SpikeReport } from './report.ts';
 import { WRONG_ENVIRONMENT } from './site.ts';
 
-const EXPLORER = 'https://stellar.expert/explorer/testnet';
 const SPIKE_DOC = 'docs/token-spike.md';
 const LEDGER_DOC = 'docs/testnet.md';
 const RECORDED = 'demo/recorded.json';
@@ -70,13 +70,13 @@ export function recordSite(root: string, live: { url: string; account: string; t
   writeFileSync(file, `${JSON.stringify(recorded, null, 2)}\n`);
 
   const row = (what: string, result: string, { transaction, ledger, at }: Recorded) =>
-    `| ${what} | [${result}](${EXPLORER}/tx/${transaction}) | ${ledger}, ${at.slice(0, 10)} ${at.slice(11, 19)} |`;
+    `| ${what} | [${result}](${transactionLink(transaction)}) | ${ledger}, ${at.slice(0, 10)} ${at.slice(11, 19)} |`;
   replaceBlock(
     join(root, LEDGER_DOC),
     'live-site',
     `Made by \`npm run deploy\` on ${live.url}. **Tokens come from Vercel.** Each result was read back from the ledger, refusal code included.
 
-- Account: [\`${live.account}\`](${EXPLORER}/contract/${live.account})
+- Account: [\`${live.account}\`](${contractLink(live.account)})
 
 | What | Result | Ledger, date and time (UTC) |
 |---|---|---|

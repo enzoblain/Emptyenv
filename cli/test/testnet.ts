@@ -9,12 +9,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Address, Asset, Keypair, Networks } from '@stellar/stellar-sdk';
+import { Asset, Keypair, Networks } from '@stellar/stellar-sdk';
 import { AuthorizedCall, EmptyenvError, pay, preparePayment, vercelSigner, type TokenSource } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { payout } from '../../sdk/examples/payout.ts';
+import { transactionLink } from '../src/explorer.ts';
 import { run } from '../src/main.ts';
-import { ensureFunded, read, testnet } from '../src/network.ts';
+import { ensureFunded, readBalance, testnet } from '../src/network.ts';
 import { PasskeyPage } from '../src/passkey.ts';
 import { Store } from '../src/store.ts';
 import { findChrome, openTestBrowser } from './browser.ts';
@@ -30,7 +31,6 @@ for (const name of ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY', 'EMPTYENV
 const folder = mkdtempSync(join(tmpdir(), 'emptyenv-testnet-'));
 const network = testnet();
 const step = (what: string, result: string) => console.log(`\n## ${what}: ${result}`);
-const link = (hash: string | undefined) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 
 async function refusal(what: string, payment: Promise<unknown>, code: number): Promise<void> {
   try {
@@ -48,8 +48,7 @@ try {
   const store = new Store(folder);
   const recipient = Keypair.random();
   await ensureFunded(network, recipient.publicKey());
-  const balance = () =>
-    read(network, token, 'balance', [new Address(recipient.publicKey()).toScVal()]) as Promise<bigint>;
+  const balance = () => readBalance(network, token, recipient.publicKey());
   const start = await balance();
 
   const create = ['create', '--project', PROJECT, '--test-issuer', '--cap', '5', '--recipient', recipient.publicKey()];
@@ -62,7 +61,7 @@ try {
   const order = { to: recipient.publicKey(), amount: XLM, token };
 
   const first = await payout(order, issuer.tokenSource());
-  step('The sample function pays 1 XLM', link(first.hash));
+  step('The sample function pays 1 XLM', transactionLink(first.hash!));
   assert.equal(await balance(), start + XLM);
 
   await refusal("A preview's token", payout(order, issuer.tokenSource({ environment: 'preview' })), 18);
@@ -79,7 +78,7 @@ try {
   const source: TokenSource = issuer.tokenSource();
   const call = await preparePayment({ from: vercelSigner({ account, tokenSource: source }), feeKey, ...order });
   const saved = call.save();
-  step('Second payment, saved before sending', link((await call.submit()).hash));
+  step('Second payment, saved before sending', transactionLink((await call.submit()).hash!));
   const resumed = await AuthorizedCall.restore(saved, { feeKey }).submit();
   assert.equal(resumed.hash, undefined);
   assert.equal(await balance(), start + 2n * XLM);
@@ -88,7 +87,7 @@ try {
   // The same call with a plain key, as before Emptyenv.
   const plain = Keypair.random();
   await ensureFunded(network, plain.publicKey());
-  step('The same payment from a plain Keypair', link((await pay({ from: plain, feeKey, ...order })).hash));
+  step('The same payment from a plain Keypair', transactionLink((await pay({ from: plain, feeKey, ...order })).hash!));
 
   await run(['withdraw', '--to', feeKey.publicKey(), '--amount', '1'], store);
   await run(['status'], store);

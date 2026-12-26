@@ -151,10 +151,18 @@ test('a payment made without a visible transaction is not made again', async () 
 });
 
 test('a silent testnet stops the demo with the step that failed', async () => {
+  let asked = 0;
   testnet.beforeAnswer = () => {
+    asked += 1;
     throw new Error('socket closed');
   };
   await assert.rejects(play(), (error) => error instanceof NoAnswer && /friendbot/.test(error.message));
+  // Two fundings run together, and the first to fail ends the demo. The other
+  // must end too, before the real network comes back behind it.
+  for (let before = -1; before !== asked; ) {
+    before = asked;
+    for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+  }
 });
 
 for (const [what, setup, status, message] of [

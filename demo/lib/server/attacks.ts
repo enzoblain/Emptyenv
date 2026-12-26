@@ -12,7 +12,7 @@ import {
 } from '../../../scripts/demo/ledger.ts';
 import { noToken, signedBy, tokenIn } from '../../../scripts/demo/proofs.ts';
 import { readRules } from '../../../cli/src/account.ts';
-import { read } from '../../../cli/src/network.ts';
+import { readBalance } from '../../../cli/src/network.ts';
 import type { Attack, AttackResult, Check } from '../types.ts';
 import { identity } from './identity.ts';
 import { Trouble } from './problem.ts';
@@ -36,7 +36,7 @@ async function steal(): Promise<AttackResult> {
   const [rules, balance] = await patient('read the account', () =>
     Promise.all([
       readRules(network, account),
-      read(network, token, 'balance', [new Address(account).toScVal()]) as Promise<bigint>,
+      readBalance(network, token, account),
     ]),
   );
   const overCap = rules.daily_cap + ATTACK_AMOUNT;
