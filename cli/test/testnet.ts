@@ -9,12 +9,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Address, Asset, Keypair, Networks } from '@stellar/stellar-sdk';
+import { Asset, Keypair, Networks } from '@stellar/stellar-sdk';
 import { AuthorizedCall, EmptyenvError, pay, preparePayment, vercelSigner, type TokenSource } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { payout } from '../../sdk/examples/payout.ts';
 import { run } from '../src/main.ts';
-import { ensureFunded, read, testnet } from '../src/network.ts';
+import { ensureFunded, readBalance, testnet } from '../src/network.ts';
 import { PasskeyPage } from '../src/passkey.ts';
 import { Store } from '../src/store.ts';
 import { findChrome, openTestBrowser } from './browser.ts';
@@ -48,8 +48,7 @@ try {
   const store = new Store(folder);
   const recipient = Keypair.random();
   await ensureFunded(network, recipient.publicKey());
-  const balance = () =>
-    read(network, token, 'balance', [new Address(recipient.publicKey()).toScVal()]) as Promise<bigint>;
+  const balance = () => readBalance(network, token, recipient.publicKey());
   const start = await balance();
 
   const create = ['create', '--project', PROJECT, '--test-issuer', '--cap', '5', '--recipient', recipient.publicKey()];

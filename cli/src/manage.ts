@@ -1,11 +1,11 @@
 /** The commands on an account that exists. */
-import { Address, StrKey } from '@stellar/stellar-sdk';
+import { StrKey } from '@stellar/stellar-sdk';
 import type { Receipt } from 'emptyenv';
 import { readIdentity, readKey, readRules, type Rules } from './account.ts';
 import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 import { fetchSigningKeys } from './issuer.ts';
-import { formatAmount, type Network, parseAmount, read, readDecimals, recipientAddress, testnet } from './network.ts';
+import { formatAmount, type Network, parseAmount, readBalance, readDecimals, recipientAddress, testnet } from './network.ts';
 import { COMMAND, required, type Values } from './options.ts';
 import type { Owner } from './owner.ts';
 import { type OwnerAction, ownerActions, runOwnerAction } from './owner-action.ts';
@@ -63,7 +63,7 @@ export async function manage(name: string, values: Values, store: Store, page: P
 
 async function statusCommand({ network, account, rules, decimals }: Context): Promise<void> {
   const [issuer, project] = await readIdentity(network, account);
-  const balance = (await read(network, rules.token, 'balance', [new Address(account).toScVal()])) as bigint;
+  const balance = await readBalance(network, rules.token, account);
   console.log(`Account:     ${account}
 Balance:     ${formatAmount(balance, decimals)}
 Token:       ${rules.token}

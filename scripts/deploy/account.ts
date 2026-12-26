@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Address, Asset, Keypair } from '@stellar/stellar-sdk';
+import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { accountExists } from '../../cli/src/account.ts';
 import { type AccountConfig, accountAddress, checkAccount, deployAccount } from '../../cli/src/deployment.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import { fetchSigningKeys, vercelIssuer } from '../../cli/src/issuer.ts';
-import { ensureFunded, formatAmount, type Network, read } from '../../cli/src/network.ts';
+import { ensureFunded, formatAmount, type Network, readBalance } from '../../cli/src/network.ts';
 import type { Owner } from '../../cli/src/owner.ts';
 import { checkOwner } from '../../cli/src/owner-action.ts';
 import { Store } from '../../cli/src/store.ts';
@@ -136,7 +136,7 @@ export async function prepareAccount(
   await patient('put money in the account', async () => {
     // Money that is there came from an earlier attempt. A transfer without a
     // known result is still followed by fundAccount.
-    const balance = (await read(network, token, 'balance', [new Address(account).toScVal()])) as bigint;
+    const balance = await readBalance(network, token, account);
     if (balance < FUNDS) await fundAccount(network, store, feeKey, account, token, FUNDS);
   });
   progress.save({ funded: true });

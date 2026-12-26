@@ -206,6 +206,11 @@ export async function readDecimals(network: Network, token: string): Promise<num
   return Number(await read(network, token, 'decimals'));
 }
 
+/** How much of a token an address holds, in the token's smallest unit. */
+export async function readBalance(network: Network, token: string, holder: string): Promise<bigint> {
+  return (await read(network, token, 'balance', [new Address(holder).toScVal()])) as bigint;
+}
+
 /** Converts `1.5` to the token's smallest unit, without rounding. */
 export function parseAmount(text: string, decimals: number): bigint {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(text);

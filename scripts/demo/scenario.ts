@@ -6,7 +6,7 @@ import { accountSigner, preparePayment, type TokenSource, vercelSigner } from 'e
 import { createTestIssuer } from 'emptyenv/testing';
 import { CONTRACT_CODE, deployAccount } from '../../cli/src/deployment.ts';
 import { readKeySet } from '../../cli/src/issuer.ts';
-import { ensureFunded, read, testnet } from '../../cli/src/network.ts';
+import { ensureFunded, readBalance, testnet } from '../../cli/src/network.ts';
 import { ownerActions, prepareOwnerAction } from '../../cli/src/owner-action.ts';
 import { Store } from '../../cli/src/store.ts';
 import { TestOwner } from '../../cli/src/test-keys.ts';
@@ -290,7 +290,7 @@ async function play(report: Report, print: Print, store: Store): Promise<boolean
 
   report.step('Where the money is');
   const balance = (address: string) =>
-    patient('read a balance', () => read(network, token, 'balance', [new Address(address).toScVal()])) as Promise<bigint>;
+    patient('read a balance', () => readBalance(network, token, address));
   const left = await balance(account);
   report.case({
     title: 'Only the two accepted payments left the account',

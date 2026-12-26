@@ -1,6 +1,6 @@
 import { Address, Keypair, nativeToScVal, scValToNative, StrKey, xdr } from '@stellar/stellar-sdk';
 import { EmptyenvError } from 'emptyenv';
-import { formatAmount, read, testnet } from '../../../cli/src/network.ts';
+import { formatAmount, read, readBalance, testnet } from '../../../cli/src/network.ts';
 import { readIdentity, readRules } from '../../../cli/src/account.ts';
 import { patiently, type Stage } from '../../../scripts/demo/ledger.ts';
 import type { Problem, Status } from '../types.ts';
@@ -112,8 +112,7 @@ export function forgetStatus(): void {
 async function readStatus(): Promise<Status> {
   const { network, account, recipient, feeKey } = settings();
   const rules = await readRules(network, account);
-  const balance = (address: string) =>
-    read(network, rules.token, 'balance', [new Address(address).toScVal()]) as Promise<bigint>;
+  const balance = (address: string) => readBalance(network, rules.token, address);
   const [symbol, accountBalance, recipientBalance, feeBalance, [issuer]] = await Promise.all([
     read(network, rules.token, 'symbol') as Promise<string>,
     balance(account),
