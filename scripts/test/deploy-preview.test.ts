@@ -30,6 +30,15 @@ test('an access whose creation had no answer is revoked', async () => {
   bench.assertDeployedOnce();
 });
 
+for (const how of ['whole', 'cut']) {
+  test(`an answer that holds the new secret is not shown when the command fails after it (${how})`, async () => {
+    bench.setState({ diesAfterAnswer: how });
+    await bench.stops(bench.run(), /command failed[\s\S]*WARN! a warning/);
+    assert.doesNotMatch(bench.printed.join('\n'), /b{31}|protectionBypass/);
+    assert.deepEqual(bench.bypasses(), []);
+  });
+}
+
 test('a failed revocation is never followed by "Done", also after the step by hand', async () => {
   bench.setState({ fails: '"revoke"' });
   await bench.stops(bench.run(), BY_HAND);

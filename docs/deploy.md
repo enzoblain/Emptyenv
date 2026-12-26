@@ -12,7 +12,7 @@ You need Node 24 or later, a free Vercel account (the Hobby plan is enough), and
    npx vercel@69.10.0 login
    ```
 
-   npm asks to install the package: type `y`. It downloads a large program (174 MB once unpacked) and shows little while it does. Then press Enter to open the browser, check that the code is the one in the terminal, and approve.
+   npm asks to install the package: type `y`. It downloads a large program (174 MB once unpacked) and shows little while it does. Then the browser opens by itself: check that the code is the one in the terminal, and approve.
 
 2. At the root of the repository:
 

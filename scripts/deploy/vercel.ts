@@ -78,7 +78,7 @@ export class Vercel {
       teams?: { slug: string }[];
     } | undefined;
     if (signedOut(stdout, stderr)) throw new CliError(SIGN_IN);
-    if (!answer) throw new CliError(`The Vercel CLI did not start (exit code ${code}).\n${this.#clean(stderr)}`);
+    if (!answer) throw new CliError(`The Vercel CLI did not start (exit code ${code}).\n${this.#explain(stdout, stderr)}`);
     // Offline, for example: signing in again would not help.
     if (code !== 0 || !answer.username) throw new CliError(`Vercel did not say who is signed in (exit code ${code}).\n${this.#explain(stdout, stderr)}`);
     return { username: answer.username, team: answer.team?.slug, teams: (answer.teams ?? []).map(({ slug }) => slug) };
@@ -171,12 +171,18 @@ export class Vercel {
     });
   }
 
-  /** With --non-interactive the reason is JSON on stdout, while stderr may hold only a warning. */
+  /**
+   * With --non-interactive the reason is JSON, mostly on stdout, while stderr
+   * may hold only a warning. JSON without a reason is never shown: it can be an
+   * answer that holds a secret not known here yet, even cut in the middle.
+   */
   #explain(stdout: string, stderr: string): string {
     const { message, hint, deployment } = parse(stdout) ?? {};
     const log = deployment?.inspectorUrl && `Build log: ${deployment.inspectorUrl}`;
-    const reasons: string[] = message ? [message, hint, log].filter(Boolean) : [stdout];
-    return this.#clean([stderr.trim(), ...reasons.filter((reason) => !stderr.includes(reason))].join('\n'));
+    const reasons: string[] = message ? [message, hint, log].filter(Boolean) : stdout.includes('{') ? [] : [stdout];
+    const start: string | undefined = parse(stderr)?.message;
+    const warnings = start ? `${stderr.slice(0, stderr.indexOf('{'))}${start}` : stderr.trim();
+    return this.#clean([warnings, ...reasons.filter((reason) => !warnings.includes(reason))].join('\n')) || 'It gave no reason.';
   }
 
   #clean(text: string): string {

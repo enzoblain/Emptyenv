@@ -21,7 +21,7 @@ const nextSecond = async () => {
 for (const [reexchange, runs] of [['yes', 1], ['inconclusive', 3]] as const) {
   test(`a re-exchange that is "${reexchange}" stops before any account or site`, async () => {
     bench.site.reports = [{ ...GOOD, reexchange }];
-    await bench.stops(bench.run(), /STOP[\s\S]*Vercel KMS[\s\S]*No account and no site[\s\S]*project delete emptyenv-token-spike/);
+    await bench.stops(bench.run(), /STOP[\s\S]*Vercel KMS[\s\S]*No account and no site[\s\S]*npx vercel@[\d.]+ project delete emptyenv-token-spike/);
     assert.equal(bench.site.measured, runs);
     assert.equal(bench.testnet.sent, 0);
     assert.equal(bench.project('emptyenv-demo'), undefined);

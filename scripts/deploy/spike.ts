@@ -9,6 +9,7 @@ import { ensureProject, productionUrl, SITE_PROJECT, SPIKE_PROJECT } from './pro
 import { type Measured, publishable, type SpikeReport, stopReason } from './report.ts';
 import { asksForSignIn, notPublic } from './site.ts';
 import type { Tools } from './tools.ts';
+import { VERCEL_CLI } from './vercel.ts';
 
 const SPIKE_RUNS = 3;
 const SPIKE_TIMEOUT_MS = 200_000;
@@ -36,7 +37,7 @@ export async function passSpike(tools: Tools, progress: Progress, again: boolean
 }
 
 const removal = ({ team }: Steps) =>
-  `The spike is no longer needed. To remove it: npx vercel project delete ${SPIKE_PROJECT} --scope ${team}`;
+  `The spike is no longer needed. To remove it: npx ${VERCEL_CLI} project delete ${SPIKE_PROJECT} --scope ${team}`;
 
 /** Every result, oldest first. From both places: one may have been deleted or never committed. */
 function history(root: string, { measured = [] }: Steps): Measured[] {

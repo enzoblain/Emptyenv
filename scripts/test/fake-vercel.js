@@ -52,6 +52,8 @@ for (const name of Object.keys(values)) {
 if (!values['--non-interactive']) fail('would ask a question');
 if (FORBIDDEN.some((name) => process.env[name])) fail('took its settings from the environment');
 if (command === 'whoami') {
+  // The launcher could not download the program: JSON, but on stderr.
+  if (state.notDownloaded) fail(`npm warn a warning\n${JSON.stringify({ status: 'error', reason: 'launcher', message: 'The program could not be downloaded' })}`);
   if (state.offline) refuse('network_error', 'Could not reach the Vercel API');
   if (state.user) answer(state.user);
   console.log(JSON.stringify({ loggedIn: false }));
@@ -68,7 +70,7 @@ if (state.signsOutAt === command) {
 }
 if (values['--scope'] !== 'my-team') fail('wrong team');
 if (state.fails && (state.fails === command || input.includes(state.fails))) {
-  refuse('failed', `${command} failed: ${input}`, command === 'deploy' && { deployment: { inspectorUrl: 'https://vercel.com/my-team/build-log' } });
+  refuse('failed', `${command} failed: ${input}`, command === 'deploy' && { hint: 'a hint about the build', deployment: { inspectorUrl: 'https://vercel.com/my-team/build-log' } });
 }
 
 /** The real API refuses a field that it does not know. */
@@ -110,6 +112,13 @@ if (command === 'api') {
     if (revoke && !state.ignoresRevocation) delete project.bypass[revoke.secret];
     // Unless told otherwise, a revoked secret is replaced by a new one.
     if (revoke && revoke.regenerate !== false) project.bypass[`${'c'.repeat(31)}0`] = { scope: 'automation-bypass' };
+    if (generate && state.diesAfterAnswer) {
+      writeFileSync(file, JSON.stringify(state));
+      console.error('WARN! a warning');
+      const text = JSON.stringify({ protectionBypass: project.bypass });
+      console.log(state.diesAfterAnswer === 'cut' ? text.slice(0, -5) : text);
+      process.exit(1);
+    }
     if (generate && state.losesAccess) {
       state.losesAccess = false;
       writeFileSync(file, JSON.stringify(state));
