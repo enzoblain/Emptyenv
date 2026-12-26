@@ -58,6 +58,7 @@ async function steps(tools: Tools, progress: Progress, options: Options): Promis
 
 async function confirmTeam({ vercel, ask, say }: Tools, progress: Progress, wanted?: string): Promise<void> {
   const { steps } = progress;
+  say('Checking the sign-in to Vercel. The first time, this downloads the Vercel CLI and can take a few minutes...');
   const user = await vercel.whoami();
   const team = wanted ?? steps.team ?? user.team ?? (user.teams.length === 1 ? user.teams[0] : undefined);
   if (!team) throw new CliError(`You belong to several Vercel teams. Choose one: npm run deploy -- --scope <team>\nTeams: ${user.teams.join(', ')}`);

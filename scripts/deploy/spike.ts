@@ -7,6 +7,7 @@ import { trackedFiles, withCopy } from './files.ts';
 import type { Progress, Steps } from './progress.ts';
 import { ensureProject, productionUrl, SITE_PROJECT, SPIKE_PROJECT } from './projects.ts';
 import { type Measured, publishable, type SpikeReport, stopReason } from './report.ts';
+import { asksForSignIn, notPublic } from './site.ts';
 import type { Tools } from './tools.ts';
 
 const SPIKE_RUNS = 3;
@@ -90,6 +91,8 @@ async function measure({ fetch }: Tools, url: string, key: string, issuer: strin
     signal: AbortSignal.timeout(SPIKE_TIMEOUT_MS),
   }).catch(() => undefined);
   const body = (await response?.json().catch(() => undefined)) as (SpikeReport & { error?: string }) | undefined;
+  // The function itself always answers in JSON.
+  if (response && !body && asksForSignIn(response)) throw new CliError(notPublic(url));
   if (!response?.ok || !body?.reexchange || !body.platformToA) {
     throw new CliError(`The token spike did not report (${body?.error ?? `HTTP ${response?.status ?? 'no answer'}`}). Run the command again.`);
   }

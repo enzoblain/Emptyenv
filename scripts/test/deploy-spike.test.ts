@@ -29,6 +29,14 @@ for (const [reexchange, runs] of [['yes', 1], ['inconclusive', 3]] as const) {
   });
 }
 
+test('a protection that covers production is named, not taken for a broken spike', async () => {
+  bench.site.instead = (path) => (path === '/api/token-spike' ? new Response('sign in', { status: 401 }) : undefined);
+  await bench.stops(bench.run(), /is not public[\s\S]*Standard Protection/);
+  bench.site.instead = () => undefined;
+  await bench.run();
+  bench.assertDeployedOnce();
+});
+
 test('an inconclusive run followed by a "no" goes on', async () => {
   bench.site.reports = [{ ...GOOD, reexchange: 'inconclusive' }, GOOD];
   await bench.run();

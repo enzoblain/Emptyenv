@@ -74,7 +74,7 @@ export class FakeSite {
     const headers = new Headers(init.headers);
     this.onRequest(url.pathname);
     if (url.pathname.endsWith('/jwks')) return Response.json(this.#issuer.keySet());
-    if (url.pathname === '/api/token-spike') return this.#spike(url, headers);
+    if (url.pathname === '/api/token-spike') return this.instead(url.pathname) ?? this.#spike(url, headers);
     if (url.origin !== SITE) return this.#preview(url, headers);
     return this.instead(url.pathname) ?? this.#site(url.pathname, init);
   };

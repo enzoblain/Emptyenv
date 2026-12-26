@@ -20,7 +20,7 @@ for (const command of ['api', 'env add', 'env list', 'deploy']) {
     bench.setState({ projects: [], fails: command });
     [bench.created, bench.site.paid] = [0, 0];
     bench.testnet.deployed = 0;
-    await bench.stops(bench.run(), /command failed[\s\S]*vercel/);
+    await bench.stops(bench.run(), new RegExp(`command failed[\\s\\S]*${command} failed${command === 'deploy' ? '[\\s\\S]*vercel.com/my-team/build-log' : ''}`));
     const { spikeKey, feeKey } = bench.steps;
     for (const secret of [spikeKey, feeKey]) assert.ok(!secret || !bench.printed.join('\n').includes(secret));
     bench.setState({ fails: undefined });
@@ -116,10 +116,31 @@ test('without a seller of USDC it stops, unless test XLM is accepted', async () 
   bench.assertDeployedOnce();
 });
 
+test('without a connection it does not ask to sign in again', async () => {
+  bench.setState({ offline: true });
+  await bench.stops(bench.run(), /did not say who is signed in[\s\S]*Could not reach the Vercel API/);
+  assert.doesNotMatch(bench.printed.join('\n'), /not signed in/);
+  bench.setState({ offline: false });
+  await bench.run();
+  bench.assertDeployedOnce();
+});
+
+test('variables that are already set are not set again', async () => {
+  const added = () => bench.calls().filter(({ command }) => command === 'env add').length;
+  bench.setState({ fails: 'env list' });
+  await bench.stops(bench.run(), /command failed/);
+  assert.equal(bench.steps.variablesSet, true);
+  const before = added();
+  bench.setState({ fails: undefined });
+  await bench.run();
+  assert.equal(added(), before);
+  bench.assertDeployedOnce();
+});
+
 for (const command of ['api', 'env add', 'env list', 'deploy']) {
   test(`a sign-in lost before "vercel ${command}" stops with the command to run, and starts none`, async () => {
     bench.setState({ signsOutAt: command });
-    await bench.stops(bench.run(), /You are not signed in to Vercel\. Sign in with: npx vercel login/);
+    await bench.stops(bench.run(), /You are not signed in to Vercel\. Sign in with: npx vercel@[\d.]+ login/);
     assert.equal(existsSync(join(bench.folder, 'sign-in-started')), false);
   });
 }

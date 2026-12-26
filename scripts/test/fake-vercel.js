@@ -33,6 +33,13 @@ function fail(message) {
   console.error(message);
   process.exit(1);
 }
+/** With --non-interactive, every command but `api` gives its reason on stdout, and only warnings on stderr. */
+function refuse(reason, message, more = {}) {
+  if (command === 'api') fail(`Error: ${message}`);
+  console.error('WARN! a warning that is not the reason');
+  console.log(JSON.stringify({ status: 'error', reason, message, ...more, next: [{ command: 'vercel '.repeat(500), when: 'retry' }] }, null, 2));
+  process.exit(1);
+}
 function answer(value) {
   writeFileSync(file, JSON.stringify(state));
   console.log(JSON.stringify(value));
@@ -45,18 +52,34 @@ for (const name of Object.keys(values)) {
 if (!values['--non-interactive']) fail('would ask a question');
 if (FORBIDDEN.some((name) => process.env[name])) fail('took its settings from the environment');
 if (command === 'whoami') {
+  if (state.offline) refuse('network_error', 'Could not reach the Vercel API');
   if (state.user) answer(state.user);
   console.log(JSON.stringify({ loggedIn: false }));
   process.exit(1);
 }
 // The real one starts a sign-in here if it believes that an AI agent runs it.
-if (!state.user || state.signsOutAt === command) {
+if (!state.user) {
   if (!process.env.CI) writeFileSync(join(folder, 'sign-in-started'), '');
   fail('Error: No existing credentials found. Please run `vercel login` or pass "--token"');
 }
+if (state.signsOutAt === command) {
+  if (command === 'api') fail('Error: The request is missing an authentication token (403)');
+  refuse('login_required', 'The saved login is not valid or has expired.');
+}
 if (values['--scope'] !== 'my-team') fail('wrong team');
-if (state.fails && (state.fails === command || input.includes(state.fails))) fail(`${command} failed: ${input}`);
+if (state.fails && (state.fails === command || input.includes(state.fails))) {
+  refuse('failed', `${command} failed: ${input}`, command === 'deploy' && { deployment: { inspectorUrl: 'https://vercel.com/my-team/build-log' } });
+}
 
+/** The real API refuses a field that it does not know. */
+const PROJECT_FIELDS = ['name', 'framework', 'rootDirectory', 'nodeVersion', 'oidcTokenConfig', 'sourceFilesOutsideRootDirectory', 'autoExposeSystemEnvs'];
+const ONLY_AFTER_CREATION = ['nodeVersion', 'sourceFilesOutsideRootDirectory', 'autoExposeSystemEnvs'];
+function projectBody(creation) {
+  const settings = body();
+  const unknown = Object.keys(settings).find((name) => !PROJECT_FIELDS.includes(name) || (creation && ONLY_AFTER_CREATION.includes(name)));
+  if (unknown) fail(`Error: Invalid request: should NOT have additional property \`${unknown}\`. (400)`);
+  return settings;
+}
 const find = (id) => state.projects.find((project) => project.id === id) ?? fail('no such project');
 const body = () => JSON.parse(input);
 
@@ -68,7 +91,7 @@ if (command === 'api') {
     answer({ projects: state.projects.filter(({ name }) => name.includes(search)) });
   }
   if (method === 'POST' && path === '/v11/projects') {
-    const { name } = body();
+    const { name } = projectBody(true);
     if (state.projects.some((project) => project.name === name)) fail('409 conflict');
     const project = { ...body(), id: name.includes('spike') ? 'prj_spike' : 'prj_site', createdAt: Date.now(), env: {}, bypass: {} };
     state.projects.push(project);
@@ -95,7 +118,7 @@ if (command === 'api') {
     answer({ protectionBypass: project.bypass });
   }
   if (method === 'PATCH' && !rest) {
-    Object.assign(project, body());
+    Object.assign(project, projectBody(false));
     answer(project);
   }
   const { bypass, env, ...rest2 } = project;
@@ -103,6 +126,7 @@ if (command === 'api') {
     answer({
       domains: [
         { name: 'pending.example.com', verified: false },
+        { name: 'pending.vercel.app', verified: false },
         { name: 'old.vercel.app', verified: true, redirect: `${project.name}.vercel.app` },
         { name: 'demo.example.com', verified: true },
         { name: `${project.name}.vercel.app`, verified: true, redirect: null, gitBranch: null },
@@ -115,10 +139,12 @@ if (command === 'api') {
 if (command === 'env add') {
   if (input === '') fail('no value on stdin');
   find(values['--project']).env[words[2]] = { value: input, environments: values['--environment'], type: values['--type'] };
-  answer({});
+  writeFileSync(file, JSON.stringify(state));
+  console.error(`Added Environment Variable ${words[2]}`);
+  process.exit(0);
 }
 if (command === 'env list') {
-  answer({ envs: Object.entries(find(values['--project']).env).map(([key, { value }]) => ({ key, value })) });
+  answer({ envs: Object.entries(find(values['--project']).env).map(([key, { value, type }]) => ({ key, value: type === 'secret' ? undefined : value })) });
 }
 if (command === 'deploy') {
   if (state.hangs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
@@ -127,7 +153,7 @@ if (command === 'deploy') {
   if (project.rootDirectory && !existsSync(join(from, project.rootDirectory))) fail('no root directory');
   const target = values['--prod'] ? 'production' : 'preview';
   state.deployments.push({ project: project.name, target, files: readdirSync(from, { recursive: true }) });
-  const url = `${project.name}-${state.deployments.length}.vercel.app`;
+  const url = `https://${project.name}-${state.deployments.length}.vercel.app`;
   answer({ status: 'ok', deployment: { id: 'dpl_1', url, productionUrl: 'https://x-team.vercel.app', readyState: 'READY', target } });
 }
 fail(`unknown command ${command}`);

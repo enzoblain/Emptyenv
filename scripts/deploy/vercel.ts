@@ -25,9 +25,9 @@ export const commands = {
   ],
 };
 
-const SIGN_IN = 'You are not signed in to Vercel. Sign in with: npx vercel login\nThen run this command again.';
-/** What the CLI says when it has no session, or lost it. */
-const SIGNED_OUT = /No existing credentials|not logged in|login_required|log in again|token is not valid/i;
+const SIGN_IN = `You are not signed in to Vercel. Sign in with: npx ${VERCEL_CLI} login\nThen run this command again.`;
+/** What the CLI says on stderr when it has no session, or lost it. */
+const SIGNED_OUT = /No existing credentials|not logged in|login_required|log in again|token is not valid|missing an authentication token/i;
 
 /**
  * The Vercel CLI, signed in by the user. This program never sees the session.
@@ -77,9 +77,10 @@ export class Vercel {
       team?: { slug: string } | null;
       teams?: { slug: string }[];
     } | undefined;
-    if (SIGNED_OUT.test(stderr)) throw new CliError(SIGN_IN);
+    if (signedOut(stdout, stderr)) throw new CliError(SIGN_IN);
     if (!answer) throw new CliError(`The Vercel CLI did not start (exit code ${code}).\n${this.#clean(stderr)}`);
-    if (code !== 0 || !answer.username) throw new CliError(SIGN_IN);
+    // Offline, for example: signing in again would not help.
+    if (code !== 0 || !answer.username) throw new CliError(`Vercel did not say who is signed in (exit code ${code}).\n${this.#explain(stdout, stderr)}`);
     return { username: answer.username, team: answer.team?.slug, teams: (answer.teams ?? []).map(({ slug }) => slug) };
   }
 
@@ -119,8 +120,8 @@ export class Vercel {
   async #succeed(args: string[], input?: string): Promise<string> {
     const { code, stdout, stderr } = await this.#run(args, input);
     if (code !== 0) {
-      if (SIGNED_OUT.test(stderr)) throw new CliError(SIGN_IN);
-      throw new CliError(`This command failed (exit code ${code}): vercel ${args.join(' ')}\n${this.#clean(stderr || stdout)}`);
+      if (signedOut(stdout, stderr)) throw new CliError(SIGN_IN);
+      throw new CliError(`This command failed (exit code ${code}): vercel ${args.join(' ')}\n${this.#explain(stdout, stderr)}`);
     }
     return stdout;
   }
@@ -170,6 +171,14 @@ export class Vercel {
     });
   }
 
+  /** With --non-interactive the reason is JSON on stdout, while stderr may hold only a warning. */
+  #explain(stdout: string, stderr: string): string {
+    const { message, hint, deployment } = parse(stdout) ?? {};
+    const log = deployment?.inspectorUrl && `Build log: ${deployment.inspectorUrl}`;
+    const reasons: string[] = message ? [message, hint, log].filter(Boolean) : [stdout];
+    return this.#clean([stderr.trim(), ...reasons.filter((reason) => !stderr.includes(reason))].join('\n'));
+  }
+
   #clean(text: string): string {
     let clean = text;
     for (const secret of this.#secrets) clean = clean.replaceAll(secret, '(hidden)');
@@ -188,6 +197,11 @@ export function realVercel(): Vercel {
     throw new CliError('This command only runs in a terminal, with a person to confirm. To see its plan: npm run deploy -- --dry-run');
   }
   return new Vercel(['npx', '--yes', VERCEL_CLI]);
+}
+
+function signedOut(stdout: string, stderr: string): boolean {
+  const { loggedIn, reason } = parse(stdout) ?? {};
+  return loggedIn === false || reason === 'login_required' || SIGNED_OUT.test(stderr);
 }
 
 function parse(text: string): any {
