@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import dns from 'node:dns';
+import { request } from 'node:http';
+import { mock, test } from 'node:test';
 import { isApprovedBy } from '../src/owner.ts';
 import { PasskeyOwner, PasskeyPage } from '../src/passkey.ts';
 import { findChrome, openTestBrowser } from './browser.ts';
@@ -30,6 +32,24 @@ test('the page only answers itself', async () => {
   assert.equal((await post(url, origin, { step: 1, rejected: true })).status, 204);
   await assert.rejects(answer, /Rejected/);
   await page.close('Done');
+});
+
+test('the page is on 127.0.0.1, even where localhost means ::1', async () => {
+  // As in a container without IPv6, where a client only tries 127.0.0.1.
+  const lookup = mock.method(dns, 'lookup', (_name: string, { all }: { all?: boolean }, done: (...found: unknown[]) => void) =>
+    all ? done(null, [{ address: '::1', family: 6 }]) : done(null, '::1', 6),
+  );
+  const { page, answer, url } = await openPage().finally(() => lookup.mock.restore());
+  const { host, port, pathname } = new URL(url);
+  assert.equal(host, `localhost:${port}`, 'the passkey belongs to localhost');
+  const status = await new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path: pathname, headers: { host } }, (response) => resolve(response.resume().statusCode))
+      .on('error', reject)
+      .end();
+  });
+  assert.equal(status, 200);
+  await page.close('Done');
+  await assert.rejects(answer, /closed/);
 });
 
 test('an incomplete answer is refused', async () => {

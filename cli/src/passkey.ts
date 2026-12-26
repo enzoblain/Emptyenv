@@ -108,9 +108,12 @@ export class PasskeyPage {
 
   async #ask(step: Omit<Step, 'id'>): Promise<Record<string, unknown>> {
     if (!this.#opened) {
-      // `localhost` and not an IP address: a passkey needs a domain name.
+      // The page's address says `localhost`: a passkey needs a domain name. The
+      // server takes the IPv4 address, because `localhost` can mean ::1 here
+      // and only 127.0.0.1 to a client, as in a container without IPv6. A
+      // client that tries ::1 first then uses 127.0.0.1.
       await new Promise<void>((resolve, reject) => {
-        this.#server.once('error', reject).listen(0, 'localhost', resolve);
+        this.#server.once('error', reject).listen(0, '127.0.0.1', resolve);
       });
       this.#opened = true;
       this.#open(`${this.#origin}${this.#path}`);
