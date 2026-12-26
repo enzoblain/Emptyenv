@@ -1,16 +1,14 @@
 /** Testnet in memory, for the commands that reach the network. */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { mock } from 'node:test';
 import {
   Account,
   Address,
   Asset,
   buildAuthorizationEntryPreimage,
+  contract,
   hash as sha256,
-  Keypair,
   nativeToScVal,
   Networks,
   rpc,
@@ -21,18 +19,49 @@ import {
 } from '@stellar/stellar-sdk';
 import { callHash, readCall } from 'emptyenv';
 import { isApprovedBy } from '../src/owner.ts';
-import { Store } from '../src/store.ts';
 import { TestOwner } from '../src/test-keys.ts';
 
 export const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
 export const TOKEN = Asset.native().contractId(Networks.TESTNET);
 const now = () => Math.floor(Date.now() / 1000);
+const WRONG_TYPE = 'HostError: Error(Value, UnexpectedType)';
 const symbol = (type: 'i128' | null = null): ['symbol', 'i128' | null] => ['symbol', type];
 const bytesOf = (value: unknown) => (value instanceof Uint8Array ? value : (value as { toBytes(): Uint8Array }).toBytes());
 
 export const outage = () => {
   throw new Error('socket closed');
 };
+
+/** The interface that the contract's own code declares. */
+const SPEC = contract.Spec.fromWasm(readFileSync(new URL('../../contracts/emptyenv_account.wasm', import.meta.url)));
+type Input = ReturnType<typeof SPEC.getFunc>['inputs'][number]['type'];
+const [ADDRESS] = inputs('is_recipient');
+const [AMOUNT] = inputs('set_daily_cap');
+/** The functions of the token that the command calls. They are not in that code. */
+const TOKEN_INPUTS: Record<string, Input[]> = {
+  balance: [ADDRESS!],
+  decimals: [],
+  transfer: [ADDRESS!, ADDRESS!, AMOUNT!],
+};
+
+function inputs(functionName: string): Input[] {
+  return SPEC.getFunc(functionName).inputs.map(({ type }) => type);
+}
+
+/**
+ * Whether the arguments have the types that the function declares: once decoded,
+ * a string looks like an address, and a `u64` like an `i128`.
+ */
+function wellTyped(args: xdr.ScVal[], types: Input[]): boolean {
+  try {
+    return (
+      args.length === types.length &&
+      args.every((arg, index) => SPEC.nativeToScVal(scValToNative(arg), types[index]!).toXdr('base64') === arg.toXdr('base64'))
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** A contract call, with its arguments as JavaScript values. */
 export interface Call {
@@ -156,9 +185,14 @@ export class FakeTestnet {
     });
     const { func, auth = [] } = invocation(tx);
     if (func.type === 'hostFunctionTypeUploadContractWasm') return answer(xdr.ScVal.scvBytes(sha256(bytesOf(func.value))));
-    if (func.type === 'hostFunctionTypeCreateContractV2') return answer(new Address(ACCOUNT).toScVal());
+    if (func.type === 'hostFunctionTypeCreateContractV2') {
+      if (!wellTyped([...func.value.constructorArgs], inputs('__constructor'))) return { ...base, error: WRONG_TYPE };
+      return answer(new Address(ACCOUNT).toScVal());
+    }
     assert.ok(func.type === 'hostFunctionTypeInvokeContract');
     const call = readable(func.value);
+    const types = call.contract === ACCOUNT ? inputs(call.functionName) : TOKEN_INPUTS[call.functionName];
+    if (!types || !wellTyped([...func.value.args], types)) return { ...base, error: WRONG_TYPE };
     const value = this.#read(call);
     if (value) return answer(value);
     if (this.simulationError) return { ...base, error: this.simulationError };
@@ -279,36 +313,4 @@ function readable({ contractAddress, functionName, args }: xdr.InvokeContractArg
     functionName: functionName.toString(),
     args: args.map((arg) => scValToNative(arg)),
   };
-}
-
-/** What a test of a command works with. */
-export interface Bench {
-  network: FakeTestnet;
-  folder: string;
-  store: Store;
-  /** Every line shown to the user, on both outputs. */
-  printed: string[];
-}
-
-/** Prepares a network, a new store and a fee key, without any real wait. */
-export function startBench(): Bench {
-  const network = new FakeTestnet();
-  network.install();
-  const folder = mkdtempSync(join(tmpdir(), 'emptyenv-'));
-  const printed: string[] = [];
-  for (const stream of ['log', 'error', 'warn'] as const) {
-    mock.method(console, stream, (line: string) => printed.push(line));
-  }
-  mock.method(globalThis, 'setTimeout', (callback: () => void) => setImmediate(callback));
-  process.env.FEE_PAYER_SECRET_KEY = Keypair.random().secret();
-  return { network, folder, store: new Store(folder), printed };
-}
-
-/** Undoes {@link startBench}, and forgets the keys that the test made. */
-export function stopBench({ folder }: Bench): void {
-  mock.restoreAll();
-  for (const name of ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY', 'EMPTYENV_TEST_ISSUER_KEY', 'EMPTYENV_ACCOUNT_ID', 'STELLAR_NETWORK_PASSPHRASE']) {
-    delete process.env[name];
-  }
-  rmSync(folder, { recursive: true });
 }

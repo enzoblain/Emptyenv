@@ -6,12 +6,12 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Asset, hash, Keypair, Networks } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
 import { CONTRACT_CODE } from '../src/deployment.ts';
-import { run } from '../src/main.ts';
 import type { Request } from '../src/owner.ts';
 import type { PasskeyPage } from '../src/passkey.ts';
 import { Store } from '../src/store.ts';
 import { TestOwner } from '../src/test-keys.ts';
-import { ACCOUNT, type Bench, type FakeTestnet, startBench, stopBench, TOKEN } from './fake-testnet.ts';
+import { type Bench, run, startBench, stopBench } from './bench.ts';
+import { ACCOUNT, type FakeTestnet, TOKEN } from './fake-testnet.ts';
 
 const [ALICE, BOB] = [Keypair.random().publicKey(), Keypair.random().publicKey()];
 const BY_TEST_KEYS = ['--test-issuer', '--owner', 'test'];

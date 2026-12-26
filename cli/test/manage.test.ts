@@ -1,12 +1,13 @@
 /** The commands on an account that exists: what is sent, and what is shown. */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Asset, Keypair, Networks } from '@stellar/stellar-sdk';
-import { run } from '../src/main.ts';
 import type { Request } from '../src/owner.ts';
 import type { PasskeyPage } from '../src/passkey.ts';
 import { TestOwner } from '../src/test-keys.ts';
-import { ACCOUNT, type Bench, type Call, type FakeTestnet, startBench, stopBench, TOKEN } from './fake-testnet.ts';
+import { type Bench, run, startBench, stopBench } from './bench.ts';
+import { ACCOUNT, type Call, type FakeTestnet, TOKEN } from './fake-testnet.ts';
 
 const [ALICE, BOB] = [Keypair.random().publicKey(), Keypair.random().publicKey()];
 const VERCEL = 'https://oidc.vercel.com/my-team';
@@ -188,6 +189,8 @@ test('add-keys: only the key that the account does not know is added', async () 
   const [{ kid, modulus }] = call.args as [{ kid: string; modulus: Uint8Array }];
   assert.equal(kid, 'new');
   assert.ok(Buffer.from(modulus).equals(Buffer.alloc(256, 0x81)));
+  const fingerprint = createHash('sha256').update(Buffer.alloc(256, 0x81)).digest('hex');
+  assert.deepEqual(approved[0]?.details.slice(0, 2), [['Key', 'new'], ['SHA-256 of its modulus', fingerprint]]);
   assert.deepEqual(approved.map(({ title }) => title), ['Trust a new issuer key']);
 });
 

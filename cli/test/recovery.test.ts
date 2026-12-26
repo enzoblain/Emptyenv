@@ -6,11 +6,11 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import { promisify } from 'node:util';
 import { Address, Keypair, nativeToScVal, rpc } from '@stellar/stellar-sdk';
 import { fetchSigningKeys } from '../src/issuer.ts';
-import { run } from '../src/main.ts';
 import { testnet } from '../src/network.ts';
 import { describeCall, ownerActions } from '../src/owner-action.ts';
 import { feeKey, Store } from '../src/store.ts';
-import { ACCOUNT, type Bench, type FakeTestnet, outage, startBench, stopBench, TOKEN } from './fake-testnet.ts';
+import { type Bench, run, startBench, stopBench } from './bench.ts';
+import { ACCOUNT, type FakeTestnet, outage, TOKEN } from './fake-testnet.ts';
 
 let bench: Bench;
 let network: FakeTestnet;
