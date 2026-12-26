@@ -74,7 +74,7 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 | [`cli/src/account.ts`](../cli/src/account.ts) | reads an account as it is on the ledger |
 | [`cli/src/owner-action.ts`](../cli/src/owner-action.ts) | what the owner can do: the calls, their words, their approval |
 | [`cli/src/transfer.ts`](../cli/src/transfer.ts) | funds and withdrawals, never made twice for one request |
-| [`cli/src/network.ts`](../cli/src/network.ts), [`explorer.ts`](../cli/src/explorer.ts) | testnet: sending and following transactions the owner does not authorize, reading contracts, amounts; public pages to look at |
+| [`cli/src/network.ts`](../cli/src/network.ts), [`explorer.ts`](../cli/src/explorer.ts) | testnet: sending and following transactions the owner does not authorize, reading contracts, balances and amounts; public pages to look at, whose address the site's pages also use |
 | [`cli/src/scval.ts`](../cli/src/scval.ts) | encodes values as the contracts expect them |
 | [`cli/src/owner.ts`](../cli/src/owner.ts), [`test-keys.ts`](../cli/src/test-keys.ts) | the owner's proof; software keys for automated runs |
 | [`cli/src/store.ts`](../cli/src/store.ts) | generated testnet keys, account records and the pending transfer, on disk |
