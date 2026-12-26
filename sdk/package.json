@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc -p tsconfig.json",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test --test-timeout=180000 --test-force-exit \"test/*.test.ts\""
   },
   "dependencies": {
     "@vercel/oidc": "6.0.8"
