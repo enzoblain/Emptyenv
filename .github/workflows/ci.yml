@@ -67,6 +67,37 @@ jobs:
       - name: Scan the full history
         run: gitleaks git --redact --verbose --exit-code 1 .
 
+  # Keeps files short enough to read in one go (docs/agents/hygiene.md).
+  file-size:
+    runs-on: ubuntu-latest
+    env:
+      MAX_SOURCE_LINES: 300
+      MAX_TEST_AND_STYLE_LINES: 500
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # .github/large-files.txt (optional) lists the approved exceptions, such
+      # as generated code: one path per line, then "# reason".
+      - name: Check no source file is too long
+        run: |
+          failed=0
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              *.test.*|*.spec.*|*_test.*|*/test.rs|*/tests.rs|test/*|*/test/*|tests/*|*/tests/*|e2e/*|*/e2e/*|*.css|*.scss)
+                max=$MAX_TEST_AND_STYLE_LINES ;;
+              *) max=$MAX_SOURCE_LINES ;;
+            esac
+            lines=$(wc -l < "$file")
+            [ "$lines" -le "$max" ] && continue
+            if [ -f .github/large-files.txt ] && sed 's/[[:space:]]*#.*//' .github/large-files.txt | grep -Fxq -- "$file"; then
+              continue
+            fi
+            echo "::error file=$file::$file has $lines lines (limit $max). Split it by responsibility."
+            failed=1
+          done < <(git ls-files -z -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.vue' '*.svelte' '*.css' '*.scss' '*.rs' '*.py' '*.go' '*.swift' '*.ml' '*.sol' '*.sh')
+          exit "$failed"
+
   # Token spike: tests run against a local test issuer, never Vercel.
   spike:
     runs-on: ubuntu-latest
@@ -221,7 +252,7 @@ jobs:
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, spike, soroban, sdk, cli, scripts, demo]  # add every component job
+    needs: [pr-title, secrets, file-size, spike, soroban, sdk, cli, scripts, demo]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

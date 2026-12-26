@@ -33,12 +33,15 @@ Until [the live site](deploy.md) runs, the issuer is a **local test issuer**. Th
 
 | File | Role |
 |---|---|
-| [`lib.rs`](../soroban/src/lib.rs) | authorization, call hash, rules, replay |
+| [`lib.rs`](../soroban/src/lib.rs) | public interface, authorization, call hash, stored settings |
+| [`payment.rs`](../soroban/src/payment.rs) | checks of a server payment (token, recipient, cap, pause), replay |
 | [`verifier/mod.rs`](../soroban/src/verifier/mod.rs) | `CallVerifier`, the only thing the rest knows about the server's proof |
 | [`verifier/token.rs`](../soroban/src/verifier/token.rs) | JWT and claims, trusted keys and their delay |
 | [`verifier/rsa.rs`](../soroban/src/verifier/rsa.rs) | RSA PKCS#1 v1.5 with SHA-256 |
 | [`owner.rs`](../soroban/src/owner.rs) | passkey assertion |
 | [`json.rs`](../soroban/src/json.rs), [`base64url.rs`](../soroban/src/base64url.rs) | strict readers used by both proofs |
+
+The order of the code decides the order of the functions in the compiled contract. Moving code between these files can therefore change the bytes without changing the behavior, and CI refuses a build that differs from [`contracts/emptyenv_account.wasm`](../contracts/emptyenv_account.wasm), the contract that runs on testnet. This is why the storage keys and helpers stay in `lib.rs`: moving them out, or only the reading of the day's total, was tried and changed the bytes.
 
 ## Switching to Vercel KMS
 
