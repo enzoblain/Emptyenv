@@ -112,6 +112,11 @@ export class DeployBench implements Deployed {
     return this.#progress().steps;
   }
 
+  /** Changes what is saved, as if an earlier run had stopped at another point. */
+  setSteps(change: Partial<Record<keyof Steps, unknown>>): void {
+    this.#progress().save(change as Partial<Steps>);
+  }
+
   /** A file of the repository. */
   read(file: string): string {
     return readFileSync(join(this.root, file), 'utf8');

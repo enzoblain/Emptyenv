@@ -52,6 +52,8 @@ export class FakeSite {
   paid = 0;
   /** Runs before each request, and with `sent` once a payment was made. */
   onRequest: (path: string) => void = () => {};
+  /** Answers a request in place of the site, unless it returns nothing. */
+  instead: (path: string) => Response | undefined = () => undefined;
   /** The temporary access opens the preview. */
   previewOpen = true;
   previewBroken = false;
@@ -73,7 +75,8 @@ export class FakeSite {
     this.onRequest(url.pathname);
     if (url.pathname.endsWith('/jwks')) return Response.json(this.#issuer.keySet());
     if (url.pathname === '/api/token-spike') return this.#spike(url, headers);
-    return url.origin === SITE ? this.#site(url.pathname, init) : this.#preview(url, headers);
+    if (url.origin !== SITE) return this.#preview(url, headers);
+    return this.instead(url.pathname) ?? this.#site(url.pathname, init);
   };
 
   /** A payment that the account refuses because a preview asks for it. */

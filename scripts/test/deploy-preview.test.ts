@@ -43,12 +43,32 @@ test('a failed revocation is never followed by "Done", also after the step by ha
   bench.assertDeployedOnce();
 });
 
+test('a revocation that did nothing is noticed', async () => {
+  bench.setState({ ignoresRevocation: true });
+  await bench.stops(bench.run(), BY_HAND);
+  bench.setState({ ignoresRevocation: false });
+  await bench.run();
+  bench.assertDeployedOnce();
+});
+
+test('the access is revoked before the site is deployed again', async () => {
+  const open: number[] = [];
+  bench.site.onRequest = (path) => {
+    if (path === '/' && bench.site.asked.length > 0) open.push(bench.bypasses().length);
+  };
+  await bench.run();
+  assert.equal(open[0], 0);
+});
+
 test('an access left by any earlier run is revoked by the next one', async () => {
   await bench.run();
   const current = bench.state();
   current.projects[1].bypass = { left: { note: 'emptyenv deploy, temporary' }, theirs: { note: 'CI of someone' } };
   bench.setState(current);
+  const open: string[][] = [];
+  bench.site.onRequest = () => open.push(bench.bypasses());
   await bench.run();
+  assert.deepEqual(open[0], ['theirs'], 'before anything else');
   assert.deepEqual(bench.bypasses(), ['theirs']);
 });
 
@@ -63,6 +83,10 @@ test('Ctrl+C while the preview pays revokes the access, and the next run continu
   await bench.stops(bench.run({}, 'yes', promise), /Interrupted/);
   assert.equal(open, 1, 'it was open at that moment');
   assert.equal(bench.bypasses().length, 0);
+  // The interrupted work must not go on behind the user's back.
+  const calls = bench.calls().length;
+  for (const start = Date.now(); Date.now() - start < 500; ) await new Promise(setImmediate);
+  assert.equal(bench.calls().length, calls);
   bench.site.onRequest = () => {};
   await bench.run();
   assert.equal(bench.testnet.deployed, 1);
@@ -71,11 +95,13 @@ test('Ctrl+C while the preview pays revokes the access, and the next run continu
 
 test('Ctrl+C ends a deployment that is running', async () => {
   bench.setState({ hangs: true });
+  let over = false;
   const deploying = async () => {
-    while (!bench.calls().some(({ command }) => command === 'deploy')) await new Promise(setImmediate);
+    // Also ends if the run fails before: the test must fail, not wait for ever.
+    while (!over && !bench.calls().some(({ command }) => command === 'deploy')) await new Promise(setImmediate);
   };
   const start = Date.now();
-  await bench.stops(bench.run({}, 'yes', deploying()), /Interrupted/);
+  await bench.stops(bench.run({}, 'yes', deploying()), /Interrupted/).finally(() => (over = true));
   assert.ok(Date.now() - start < 30_000);
 });
 

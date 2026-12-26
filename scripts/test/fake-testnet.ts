@@ -35,6 +35,8 @@ export class FakeTestnet {
   /** Takes each transaction, but never says so. */
   losesAnswers = false;
   sent = 0;
+  /** Purchases of USDC that were sent. */
+  purchases = 0;
   /** Accounts created. */
   deployed = 0;
   /** XLM of every ordinary account, in its smallest unit. */
@@ -115,6 +117,7 @@ export class FakeTestnet {
     const closed = { ledger: this.ledger, createdAt: Math.floor(Date.now() / 1000), envelopeXdr };
     // Only a purchase is not a call. Without a seller it fails on the ledger.
     if (transaction.operations[0]?.type !== 'invokeHostFunction') {
+      this.purchases += 1;
       const bought = transaction.operations.find((operation) => operation.type === 'pathPaymentStrictReceive');
       if (this.sellsUsdc && bought) {
         const amount = BigInt(Math.round(Number(bought.destAmount) * 1e7));

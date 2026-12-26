@@ -76,6 +76,38 @@ test('a payment whose answer was lost is sent again in its sealed form', async (
   bench.assertDeployedOnce();
 });
 
+test('a purchase whose result is unknown is looked for, not made again', async () => {
+  bench.testnet.beforeAnswer = (method) => {
+    if (method === 'getTransaction') throw new Error('socket closed');
+  };
+  await assert.rejects(bench.run(), /did not complete this step: buy test USDC/);
+  assert.equal(bench.testnet.purchases, 1);
+  bench.testnet.beforeAnswer = () => {};
+  await bench.run();
+  assert.equal(bench.testnet.purchases, 1);
+  bench.assertDeployedOnce();
+});
+
+test('an account that was created and funded just before a stop is found again', async () => {
+  bench.setState({ fails: 'env list' });
+  await bench.stops(bench.run(), /command failed/);
+  bench.setState({ fails: undefined });
+  const { sent } = bench.testnet;
+  // The ledger moved, but the run stopped before it could save it.
+  bench.setSteps({ account: undefined, ownerChecked: undefined, funded: undefined });
+  await bench.run();
+  assert.equal(bench.testnet.sent, sent + 2, 'only the payment and the refused one');
+  bench.assertDeployedOnce();
+});
+
+test('a site project that was deleted is not replaced: the account trusts only the first', async () => {
+  await bench.run();
+  bench.setState({ projects: bench.state().projects.filter(({ name }: { name: string }) => name !== 'emptyenv-demo') });
+  await bench.stops(bench.run(), /emptyenv-demo was deleted or renamed/);
+  assert.equal(bench.project('emptyenv-demo'), undefined);
+  assert.equal(bench.testnet.deployed, 1);
+});
+
 test('without a seller of USDC it stops, unless test XLM is accepted', async () => {
   bench.testnet.sellsUsdc = false;
   await bench.stops(bench.run(), /--test-xlm/);

@@ -54,6 +54,18 @@ test('every result is the expected one, and says where to check it', async () =>
   assert.equal(text.match(/failed transaction https:/g)?.length, 3, 'no token, replay and preview are really sent');
   assert.equal(text.match(/^ +proof +\S/gm)?.length, text.match(/\[ok\]/g)?.length);
   assert.equal(testnet.sent, 8);
+  assert.match(text, /24 of 24 results are the expected ones/, 'no case is left out');
+});
+
+test('a first payment that is refused ends the demo there', async () => {
+  testnet.beforeAnswer = (method) => {
+    // The last question before the payment.
+    if (method === 'getContractWasmByContractId') testnet.account.cap = 0n;
+  };
+  assert.equal(await play(), false);
+  assert.deepEqual(failures(), ['The server pays 1 XLM with vercelSigner']);
+  assert.match(output(), /1 of 2 results are the expected ones/);
+  assert.doesNotMatch(output(), /I am the thief/);
 });
 
 test('it says at both ends that the tokens are not from Vercel', async () => {

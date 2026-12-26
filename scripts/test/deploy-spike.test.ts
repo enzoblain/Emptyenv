@@ -1,6 +1,6 @@
 /** The token spike: when it stops the deployment, and what is kept of it. */
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import type { SpikeReport } from '../deploy/report.ts';
@@ -39,6 +39,24 @@ test('a token that the contract cannot read stops with the exact difference', as
   bench.site.reports = [{ ...GOOD, platformToA: { ...GOOD.platformToA, lengthBytes: 5000, claimNames: ['iss', 'aud', 'exp', 'project_id', 'environment'] } }];
   await bench.stops(bench.run(), /missing claims: nbf[\s\S]*5000 bytes; the contract accepts 4096/);
   assert.equal(bench.testnet.sent, 0);
+});
+
+test('a report that must not be published is not kept, and the next run measures again', async () => {
+  bench.site.reports = [{ ...GOOD, platformToA: { ...GOOD.platformToA, algorithm: 'my-team' } }, GOOD];
+  await bench.stops(bench.run(), /should not be published/);
+  assert.equal(bench.steps.measured, undefined);
+  assert.deepEqual(bench.spikeFiles(), []);
+  await bench.run();
+  bench.assertDeployedOnce();
+});
+
+test('a result that is already in docs/ is never written again', async () => {
+  await bench.run();
+  const [file] = bench.spikeFiles();
+  const reviewed = `${bench.read(`docs/${file}`)}\n`;
+  writeFileSync(join(bench.root, 'docs', file!), reviewed);
+  await bench.run();
+  assert.equal(bench.read(`docs/${file}`), reviewed);
 });
 
 test('a stop is remembered: a plain rerun reports it again and measures nothing', async () => {
