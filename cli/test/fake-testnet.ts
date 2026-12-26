@@ -13,6 +13,7 @@ import {
   rpc,
   scValToNative,
   SorobanDataBuilder,
+  StrKey,
   type Transaction,
   xdr,
 } from '@stellar/stellar-sdk';
@@ -69,6 +70,8 @@ export interface Call {
 
 /** Replaces the RPC server of the whole command. It holds one Emptyenv account. */
 export class FakeTestnet {
+  /** Replaced by the address of an account that is created. */
+  account = ACCOUNT;
   ledger = 1000;
   accountExists = true;
   /** Result of each transaction that the ledger holds. */
@@ -92,6 +95,8 @@ export class FakeTestnet {
   /** Includes each transaction, but as a failed one. */
   fails = false;
   simulationError: string | undefined;
+  /** Answers no simulation, so no read either. */
+  offline = false;
   /** Changes the call that the simulation asks to authorize. */
   tamper = (args: xdr.ScVal[]) => args;
 
@@ -173,6 +178,7 @@ export class FakeTestnet {
   }
 
   #simulate(tx: Transaction) {
+    if (this.offline) outage();
     const base = { id: '1', latestLedger: this.ledger, events: [], _parsed: true };
     const answer = (retval: xdr.ScVal, auth: xdr.SorobanAuthorizationEntry[] = []) => ({
       ...base,
@@ -184,16 +190,16 @@ export class FakeTestnet {
     if (func.type === 'hostFunctionTypeUploadContractWasm') return answer(xdr.ScVal.scvBytes(sha256(bytesOf(func.value))));
     if (func.type === 'hostFunctionTypeCreateContractV2') {
       if (!wellTyped([...func.value.constructorArgs], inputs('__constructor'))) return { ...base, error: WRONG_TYPE };
-      return answer(new Address(ACCOUNT).toScVal());
+      return answer(new Address(addressOf(func.value)).toScVal());
     }
     assert.ok(func.type === 'hostFunctionTypeInvokeContract');
     const call = readable(func.value);
-    const types = call.contract === ACCOUNT ? inputs(call.functionName) : TOKEN_INPUTS[call.functionName];
+    const types = call.contract === this.account ? inputs(call.functionName) : TOKEN_INPUTS[call.functionName];
     if (!types || !wellTyped([...func.value.args], types)) return { ...base, error: WRONG_TYPE };
     const value = this.#read(call);
     if (value) return answer(value);
     if (this.simulationError) return { ...base, error: this.simulationError };
-    if (call.functionName === 'transfer' && call.args[0] !== ACCOUNT) return answer(xdr.ScVal.scvVoid());
+    if (call.functionName === 'transfer' && call.args[0] !== this.account) return answer(xdr.ScVal.scvVoid());
     const [approval] = auth;
     if (!approval) return answer(xdr.ScVal.scvVoid(), [this.#unsigned(func.value)]);
     if (!this.#accepts(approval)) return { ...base, error: 'HostError: Error(Auth, InvalidAction)' };
@@ -204,7 +210,7 @@ export class FakeTestnet {
   /** Answers a function that only reads, of the contract that has it. */
   #read({ contract, functionName, args }: Call): xdr.ScVal | undefined {
     const [argument] = args as string[];
-    switch (`${contract === this.token ? 'token' : contract === ACCOUNT ? 'account' : 'nothing'}.${functionName}`) {
+    switch (`${contract === this.token ? 'token' : contract === this.account ? 'account' : 'nothing'}.${functionName}`) {
       case 'token.decimals':
         return xdr.ScVal.scvU32(this.decimals);
       case 'token.balance':
@@ -233,6 +239,7 @@ export class FakeTestnet {
     if (func.type === 'hostFunctionTypeCreateContractV2') {
       const { executable, constructorArgs } = func.value;
       assert.ok(executable.type === 'contractExecutableWasm');
+      this.account = addressOf(func.value);
       const args = constructorArgs.map((arg) => scValToNative(arg));
       this.created.push({ code: Buffer.from(bytesOf(executable.value)).toString('hex'), args });
       const [owner, token, dailyCap, recipients, { issuer, project_id: project, keys }] = args;
@@ -240,12 +247,12 @@ export class FakeTestnet {
       this.recipients = new Set(recipients);
       this.keys = new Map(keys.map(({ kid, modulus }: { kid: string; modulus: Uint8Array }) => [kid, modulus]));
       this.onCreate();
-      return new Address(ACCOUNT).toScVal();
+      return new Address(this.account).toScVal();
     }
     assert.ok(func.type === 'hostFunctionTypeInvokeContract');
     this.calls.push(readable(func.value));
     const [approval] = auth;
-    const signed = approval && readSigned(approval, ACCOUNT);
+    const signed = approval && readSigned(approval, this.account);
     if (signed) {
       assert.ok(this.#accepts(approval), 'sent with a wrong approval');
       this.used.add(signed.nonceKey);
@@ -255,7 +262,7 @@ export class FakeTestnet {
 
   /** Whether the owner approved this very call, as the contract checks it. */
   #accepts(entry: xdr.SorobanAuthorizationEntry): boolean {
-    const signed = readSigned(entry, ACCOUNT);
+    const signed = readSigned(entry, this.account);
     if (this.refusesOwner || signed?.kind !== 'Owner') return false;
     const { assertion, forThisCall } = readApproval(signed);
     return forThisCall && isApprovedBy(this.owner, assertion);
@@ -263,8 +270,14 @@ export class FakeTestnet {
 
   #unsigned({ contractAddress, functionName, args }: xdr.InvokeContractArgs): xdr.SorobanAuthorizationEntry {
     const call = new xdr.InvokeContractArgs({ contractAddress, functionName, args: this.tamper([...args]) });
-    return unsignedEntry(ACCOUNT, (this.nonce += 1n), call);
+    return unsignedEntry(this.account, (this.nonce += 1n), call);
   }
+}
+
+/** Address that the ledger gives to a new contract. */
+function addressOf({ contractIdPreimage }: xdr.CreateContractArgsV2): string {
+  const preimage = new xdr.HashIdPreimageContractId({ networkId: sha256(Buffer.from(Networks.TESTNET)), contractIdPreimage });
+  return StrKey.encodeContract(sha256(xdr.HashIdPreimage.envelopeTypeContractId(preimage).toXdr()));
 }
 
 function invocation(tx: Transaction) {

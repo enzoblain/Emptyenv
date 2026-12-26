@@ -4,7 +4,7 @@ import { Address, hash as sha256, type Keypair, Operation, scValToNative, StrKey
 import { isRecipient, readIdentity, readKey, readRules } from './account.ts';
 import { CliError } from './failure.ts';
 import type { SigningKey } from './issuer.ts';
-import { type Network, submit } from './network.ts';
+import { type Network, type Pending, submit } from './network.ts';
 import { address, bytes, i128, signingKey, struct, text, u64, vec } from './scval.ts';
 
 /**
@@ -43,6 +43,9 @@ export function constructorArgs(config: AccountConfig): xdr.ScVal[] {
   ];
 }
 
+/** The account exists, but is not the one that was asked for. */
+export class WrongSettingsError extends CliError {}
+
 /**
  * Deploys an account, then reads it back.
  *
@@ -58,6 +61,26 @@ export async function deployAccount(
   wasm?: Uint8Array,
   salt: Uint8Array = randomBytes(32),
 ): Promise<{ account: string; hash: string }> {
+  const created = await sendAccount(network, deployer, config, wasm, salt);
+  await checkAccount(network, created.account, config);
+  return created;
+}
+
+/**
+ * The first half of {@link deployAccount}, for a caller that must know what
+ * exists even if the check then fails: {@link checkAccount} is left to it.
+ *
+ * @param onSend - called before the transaction that creates the account leaves
+ * @throws {CliError} if the deployment fails, or if its result is unknown
+ */
+export async function sendAccount(
+  network: Network,
+  deployer: Keypair,
+  config: AccountConfig,
+  wasm: Uint8Array | undefined,
+  salt: Uint8Array,
+  onSend?: (pending: Pending) => void,
+): Promise<{ account: string; hash: string }> {
   const code = wasm
     ? (await submit(network, deployer, Operation.uploadContractWasm({ wasm }))).value
     : bytes(Buffer.from(CONTRACT_CODE, 'hex'));
@@ -70,10 +93,9 @@ export async function deployAccount(
       salt,
       constructorArgs: constructorArgs(config),
     }),
+    { ...(onSend && { onSend }) },
   );
-  const account = String(scValToNative(value!));
-  await checkAccount(network, account, config);
-  return { account, hash };
+  return { account: String(scValToNative(value!)), hash };
 }
 
 /**
@@ -95,7 +117,8 @@ export function accountAddress({ networkPassphrase }: Network, deployer: string,
 /**
  * Compares an account on the ledger with the settings it should have.
  *
- * @throws {CliError} if one differs
+ * @throws {WrongSettingsError} if one differs
+ * @throws {CliError} if one cannot be read
  */
 export async function checkAccount(network: Network, account: string, config: AccountConfig): Promise<void> {
   const rules = await readRules(network, account);
@@ -114,6 +137,6 @@ export async function checkAccount(network: Network, account: string, config: Ac
     checks.push(key !== null && same(key.modulus, modulus));
   }
   if (checks.includes(false)) {
-    throw new CliError(`Account ${account} does not have the requested settings. Do not send money to it.`);
+    throw new WrongSettingsError(`Account ${account} does not have the requested settings. Do not send money to it.`);
   }
 }
