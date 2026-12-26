@@ -72,9 +72,13 @@ let approve: () => void;
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
 const state = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8'));
 const setState = (change: object) => writeFileSync(join(folder, 'state.json'), JSON.stringify({ ...state(), ...change }));
+/**
+ * Calls of the fake CLI so far. A test may read them while the CLI runs: the
+ * file then exists before its first line, and only a line that ends is whole.
+ */
 const calls = () =>
   existsSync(join(folder, 'calls.jsonl'))
-    ? readFileSync(join(folder, 'calls.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { command: string; args: string[]; input: string })
+    ? readFileSync(join(folder, 'calls.jsonl'), 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line) as { command: string; args: string[]; input: string })
     : [];
 const project = (name: string) => state().projects.find((one: { name: string }) => one.name === name);
 const progress = () => new Progress(join(root, '.emptyenv/deploy'));
