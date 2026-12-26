@@ -1,152 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { promisify } from 'node:util';
-import {
-  Account,
-  Address,
-  Asset,
-  Keypair,
-  nativeToScVal,
-  Networks,
-  rpc,
-  SorobanDataBuilder,
-  type Transaction,
-  xdr,
-} from '@stellar/stellar-sdk';
+import { Address, Keypair, nativeToScVal, rpc } from '@stellar/stellar-sdk';
 import { fetchSigningKeys } from '../src/issuer.ts';
 import { run } from '../src/main.ts';
 import { testnet } from '../src/network.ts';
-import { TestOwner } from '../src/owner.ts';
 import { describeCall, ownerActions } from '../src/owner-action.ts';
 import { feeKey, Store } from '../src/store.ts';
+import { ACCOUNT, type Bench, type FakeTestnet, outage, startBench, stopBench, TOKEN } from './fake-testnet.ts';
 
-const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
-const TOKEN = Asset.native().contractId(Networks.TESTNET);
-const now = () => Math.floor(Date.now() / 1000);
-
-/** Replaces the RPC server of the whole command. */
-class FakeTestnet {
-  ledger = 1000;
-  accountExists = true;
-  /** Successful transfers and calls, by transaction. */
-  made = new Map<string, string>();
-  sent = 0;
-  /** What `getTransaction` does before it answers. */
-  beforeAnswer: () => void = () => {};
-  /** Fails this many reads of the authorization's records. */
-  silentReads = 0;
-  /** Each approval has its own nonce; the ledger keeps the used ones. */
-  nonce = 7n;
-  used = new Set<string>();
-  /** What happens once a transaction arrived. */
-  onSend: () => void = () => {};
-  /** The server has dropped the period of earlier transactions. */
-  forgets = false;
-  /** Loses the transaction instead of including it. */
-  drop = false;
-  simulationError: string | undefined;
-  owner = new Uint8Array(65).fill(4);
-  /** Changes the call that the simulation asks to authorize. */
-  tamper = (args: xdr.ScVal[]) => args;
-
-  install() {
-    const server = rpc.Server.prototype as unknown as Record<string, (...args: never[]) => unknown>;
-    mock.method(server, 'getAccount', async (address: string) => {
-      if (!this.accountExists) throw new Error(`Account not found: ${address}`);
-      return new Account(address, '1');
-    });
-    mock.method(server, 'getLedgerEntries', async (key: xdr.LedgerKey) => {
-      if (key.type !== 'account' && this.silentReads > 0) {
-        this.silentReads -= 1;
-        outage();
-      }
-      const found = key.type === 'account' && this.accountExists;
-      const account = found ? [{ val: { type: 'account', value: { seqNum: 1n } } }] : [];
-      return {
-        entries: key.type === 'contractData' && this.used.has(key.value.key.toXdr('base64')) ? [{}] : account,
-        latestLedger: this.ledger,
-      };
-    });
-    mock.method(server, 'simulateTransaction', async (tx: Transaction) => this.simulate(tx));
-    mock.method(server, 'sendTransaction', async (tx: Transaction) => {
-      this.sent += 1;
-      const hash = Buffer.from(tx.hash()).toString('hex');
-      if (!this.drop) {
-        this.made.set(hash, 'SUCCESS');
-        const [operation] = tx.operations;
-        const approval = operation?.type === 'invokeHostFunction' ? operation.auth?.[0]?.credentials : undefined;
-        if (approval?.type === 'sorobanCredentialsAddressV2') {
-          const { nonce } = approval.value;
-          this.used.add(xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce })).toXdr('base64'));
-        }
-      }
-      this.onSend();
-      return { status: 'PENDING', hash };
-    });
-    mock.method(server, 'getTransaction', async (hash: string) => {
-      this.beforeAnswer();
-      return {
-        status: this.made.get(hash) ?? 'NOT_FOUND',
-        latestLedgerCloseTime: now() + 3600,
-        oldestLedgerCloseTime: this.forgets ? now() + 3600 : now() - 86_400,
-      };
-    });
-  }
-
-  private simulate(tx: Transaction) {
-    const [operation] = tx.operations;
-    assert.ok(operation?.type === 'invokeHostFunction');
-    assert.ok(operation.func.type === 'hostFunctionTypeInvokeContract');
-    const called = operation.func.value;
-    const name = called.functionName.toString();
-    const values: Record<string, xdr.ScVal> = {
-      decimals: xdr.ScVal.scvU32(7),
-      rules: nativeToScVal(
-        { owner: this.owner, paused: false, token: new Address(TOKEN), daily_cap: 1n, spent_today: 0n },
-        { type: { owner: ['symbol', null], paused: ['symbol', null], token: ['symbol', null], daily_cap: ['symbol', 'i128'], spent_today: ['symbol', 'i128'] } },
-      ),
-    };
-    const base = { id: '1', latestLedger: this.ledger, events: [], _parsed: true };
-    if (!values[name] && this.simulationError) return { ...base, error: this.simulationError };
-    const byAccount = name !== 'transfer' || called.args[0]?.toXdr('base64') === new Address(ACCOUNT).toScVal().toXdr('base64');
-    const auth =
-      values[name] || operation.auth?.length || !byAccount
-        ? []
-        : [
-            new xdr.SorobanAuthorizationEntry({
-              credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
-                new xdr.SorobanAddressCredentials({
-                  address: new Address(ACCOUNT).toScAddress(),
-                  nonce: (this.nonce += 1n),
-                  signatureExpirationLedger: 0,
-                  signature: xdr.ScVal.scvVoid(),
-                }),
-              ),
-              rootInvocation: new xdr.SorobanAuthorizedInvocation({
-                function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-                  new xdr.InvokeContractArgs({
-                    contractAddress: called.contractAddress,
-                    functionName: called.functionName,
-                    args: this.tamper(called.args),
-                  }),
-                ),
-                subInvocations: [],
-              }),
-            }),
-          ];
-    return {
-      ...base,
-      transactionData: new SorobanDataBuilder(),
-      minResourceFee: '100',
-      result: { auth, retval: values[name] ?? xdr.ScVal.scvVoid() },
-    };
-  }
-}
-
+let bench: Bench;
 let network: FakeTestnet;
 let folder: string;
 let store: Store;
@@ -154,27 +20,10 @@ let printed: string[];
 const FUND = ['fund', '--account', ACCOUNT, '--amount', '10'];
 
 beforeEach(() => {
-  network = new FakeTestnet();
-  network.install();
-  folder = mkdtempSync(join(tmpdir(), 'emptyenv-'));
-  store = new Store(folder);
-  printed = [];
-  for (const stream of ['log', 'error', 'warn'] as const) {
-    mock.method(console, stream, (line: string) => printed.push(line));
-  }
-  mock.method(globalThis, 'setTimeout', (callback: () => void) => setImmediate(callback));
-  process.env.FEE_PAYER_SECRET_KEY = Keypair.random().secret();
+  bench = startBench();
+  ({ network, folder, store, printed } = bench);
 });
-
-afterEach(() => {
-  mock.restoreAll();
-  for (const name of ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY']) delete process.env[name];
-  rmSync(folder, { recursive: true });
-});
-
-const outage = () => {
-  throw new Error('socket closed');
-};
+afterEach(() => stopBench(bench));
 
 test('fund: one failed poll does not lose the transfer', async () => {
   let polls = 0;
@@ -250,9 +99,7 @@ test('a fee key that friendbot did not fund is funded by the next command', asyn
 });
 
 test('an owner action with a lost result is followed to its end', async () => {
-  const owner = new TestOwner();
-  process.env.EMPTYENV_TEST_OWNER_KEY = owner.exportKey();
-  network.owner = Buffer.from(owner.publicKey) as never;
+  network.useTestOwner();
   let polls = 0;
   network.beforeAnswer = () => {
     // The network goes silent just after the withdrawal was sent.
@@ -268,9 +115,7 @@ test('an owner action with a lost result is followed to its end', async () => {
 
 /** Command line of a withdrawal by the software owner of the fake account. */
 function withdrawal(): string[] {
-  const owner = new TestOwner();
-  process.env.EMPTYENV_TEST_OWNER_KEY = owner.exportKey();
-  network.owner = Buffer.from(owner.publicKey) as never;
+  network.useTestOwner();
   return ['withdraw', '--account', ACCOUNT, '--to', Keypair.random().publicKey(), '--amount', '1', '--owner', 'test'];
 }
 
@@ -345,9 +190,7 @@ for (const kind of ['fund', 'withdraw']) {
 }
 
 test('the owner is never shown or asked for a call the server changed', async () => {
-  const owner = new TestOwner();
-  process.env.EMPTYENV_TEST_OWNER_KEY = owner.exportKey();
-  network.owner = Buffer.from(owner.publicKey) as never;
+  network.useTestOwner();
   const thief = new Address(Keypair.random().publicKey()).toScVal();
   network.tamper = (args) => [args[0]!, thief, nativeToScVal(999n, { type: 'i128' })];
   const withdraw = ['withdraw', '--account', ACCOUNT, '--to', Keypair.random().publicKey(), '--amount', '1', '--owner', 'test'];
