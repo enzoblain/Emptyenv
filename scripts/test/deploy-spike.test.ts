@@ -21,13 +21,21 @@ const nextSecond = async () => {
 for (const [reexchange, runs] of [['yes', 1], ['inconclusive', 3]] as const) {
   test(`a re-exchange that is "${reexchange}" stops before any account or site`, async () => {
     bench.site.reports = [{ ...GOOD, reexchange }];
-    await bench.stops(bench.run(), /STOP[\s\S]*Vercel KMS[\s\S]*No account and no site[\s\S]*project delete emptyenv-token-spike/);
+    await bench.stops(bench.run(), /STOP[\s\S]*Vercel KMS[\s\S]*No account and no site[\s\S]*npx vercel@[\d.]+ project delete emptyenv-token-spike/);
     assert.equal(bench.site.measured, runs);
     assert.equal(bench.testnet.sent, 0);
     assert.equal(bench.project('emptyenv-demo'), undefined);
     assert.match(bench.read('docs/token-spike.md'), /use Vercel KMS/);
   });
 }
+
+test('a protection that covers production is named, not taken for a broken spike', async () => {
+  bench.site.instead = (path) => (path === '/api/token-spike' ? new Response('sign in', { status: 401 }) : undefined);
+  await bench.stops(bench.run(), /is not public[\s\S]*Standard Protection/);
+  bench.site.instead = () => undefined;
+  await bench.run();
+  bench.assertDeployedOnce();
+});
 
 test('an inconclusive run followed by a "no" goes on', async () => {
   bench.site.reports = [{ ...GOOD, reexchange: 'inconclusive' }, GOOD];

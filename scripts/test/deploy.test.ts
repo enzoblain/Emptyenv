@@ -84,7 +84,7 @@ test('a test setting in the project stops the deployment', async () => {
 
 test('nothing starts without a sign-in, a team or a yes', async () => {
   bench.setState({ user: undefined });
-  await bench.stops(bench.run(), /npx vercel login/);
+  await bench.stops(bench.run(), /npx vercel@[\d.]+ login/);
   bench.setState({ user: { ...USER, team: null, teams: [{ slug: 'my-team' }, { slug: 'other' }] } });
   await bench.stops(bench.run(), /--scope <team>/);
   await bench.stops(bench.run({ scope: 'not-mine' }), /not in the Vercel team/);

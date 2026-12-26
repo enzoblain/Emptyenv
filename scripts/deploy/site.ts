@@ -57,6 +57,12 @@ async function call<T>(
   throw new CliError(`${new URL(url).pathname} of the site did not work. Last answer: ${last}. Run the command again.`);
 }
 
+/** True if Vercel's protection answered instead of the deployment. */
+export const asksForSignIn = ({ status }: Response): boolean => [301, 302, 303, 307, 308, 401, 403].includes(status);
+
+export const notPublic = (url: string): string =>
+  `${url} is not public: Vercel asks for a sign-in. In the project's Settings, Deployment Protection, choose "Standard Protection", which leaves the production address public. Then run the command again.`;
+
 /**
  * Checks that the public page is the right one: Vercel's tokens, the right
  * account, recipient and issuer, no test setting.
@@ -74,11 +80,7 @@ export async function checkSite(
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     if (attempt > 1) await pause();
     const response = await tools.fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(REQUEST_MS) }).catch(() => undefined);
-    if (response && [301, 302, 303, 307, 308, 401, 403].includes(response.status)) {
-      throw new CliError(
-        `${url} is not public: Vercel asks for a sign-in. In the project's Settings, Deployment Protection, choose "Standard Protection", which leaves the production address public. Then run the command again.`,
-      );
-    }
+    if (response && asksForSignIn(response)) throw new CliError(notPublic(url));
     const page = response?.ok ? await response.text() : '';
     missing = [LIVE_SENTENCE, ...shows].find((text) => !page.includes(text));
     if (missing === undefined) break;

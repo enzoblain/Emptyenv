@@ -84,7 +84,7 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 | [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | forged and malformed proofs; the site uses both files too |
 | [`scripts/deploy/steps.ts`](../scripts/deploy/steps.ts) | one-command deployment, in order: the team, the [token spike](token-spike.md) ([`spike.ts`](../scripts/deploy/spike.ts)), the site ([`publish.ts`](../scripts/deploy/publish.ts)) and its refused preview ([`preview.ts`](../scripts/deploy/preview.ts)) |
 | [`scripts/deploy/progress.ts`](../scripts/deploy/progress.ts) | what the deployment saves before each step, so that a repeated run never creates or pays twice |
-| [`scripts/deploy/preview-access.ts`](../scripts/deploy/preview-access.ts) | the temporary access to previews, revoked however the deployment ends |
+| [`scripts/deploy/preview-access.ts`](../scripts/deploy/preview-access.ts) | the temporary access to previews: revoked at the end of each run, or the user is told where to remove it |
 | [`demo/lib/server/`](../demo/lib/server) | server of the [demo site](demo-site.md): payment, attacks, limits, safe errors |
 | [`demo/local/`](../demo/local) | runs the site on a computer, with a new account and the test issuer |
 

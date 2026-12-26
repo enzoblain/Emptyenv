@@ -4,13 +4,15 @@ One command measures Vercel's tokens, creates the account on testnet, deploys th
 
 ## Your steps
 
-You need Node 24 or later, a free Vercel account, and a browser with passkeys.
+You need Node 24 or later, a free Vercel account (the Hobby plan is enough), and a browser with passkeys.
 
-1. Sign in to Vercel:
+1. Sign in to Vercel, with the same version of the CLI as the deployment, so that it is downloaded once:
 
    ```bash
-   npx vercel login
+   npx vercel@69.10.0 login
    ```
+
+   npm asks to install the package: type `y`. It downloads a large program (174 MB once unpacked) and shows little while it does. Then the browser opens by itself: check that the code is the one in the terminal, and approve.
 
 2. At the root of the repository:
 
@@ -33,6 +35,9 @@ If it stops, read the message and run `npm run deploy` again: it continues, and 
 | `STOP. Vercel exchanged a token...` or `STOP. Repeated runs could not show...` | The [switch rule](token-spike.md#choice-and-switch-rule) applies: Vercel KMS replaces OIDC. The first one is final. |
 | `STOP. ... the contract would refuse it` | The token is safe, but the contract needs a change. The exact differences are listed. |
 | `You are not signed in to Vercel` | Do step 1, then run the command again. |
+| `Vercel did not say who is signed in` | Usually the connection: the line below gives the reason. You do not need to sign in again. |
+| `This command failed` | The lines below give Vercel's reason and, for a build, the address of its log. |
+| `... is not public: Vercel asks for a sign-in` | The team protects production too. Change the setting that the message names, then run the command again. |
 | `already has a project named ...` | That project was not made by this command, so it is left alone. Rename or delete it. |
 | `Nobody sells ... test USDC` | Try later, or add `-- --test-xlm`. |
 | `A temporary access to the previews ... may remain` | Run the command again to remove it, or remove it where the message says. |
@@ -47,13 +52,14 @@ If it stops, read the message and run `npm run deploy` again: it continues, and 
 - **The preview stays protected.** Vercel asks visitors to sign in. The command opens it for itself with a [temporary secret](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation), then revokes it. Every run starts and ends by checking that none is left, also after Ctrl+C.
 - **Measure the tokens again** with `npm run deploy -- --measure-again`, for example after the contract changed. Earlier results stay in `docs/`, and one `yes` stops the deployment for good.
 - **Publish a later change** by running the command again: it deploys only if the files changed.
+- **The public address** is `emptyenv-demo.vercel.app` if it is free. Otherwise Vercel chooses another one, and the command uses and prints that one.
 - **The CLI version is pinned** in [`scripts/deploy/vercel.ts`](../scripts/deploy/vercel.ts).
 
 ## Not verified on Vercel
 
-Read in the documentation, the API description or the source of the CLI, but never seen working:
+Every command, option and answer was compared with the source of CLI 69.10.0, and every request with Vercel's [API description](https://openapi.vercel.sh). None was seen working:
 
 - the settings of the projects, sent through `vercel api`, and the form of its answers;
 - that the project's own domains are public by default, and that a new temporary secret opens a preview made earlier;
-- that the build works on Vercel's machines. `vercel build` succeeded on a computer;
+- that the build works on Vercel's machines. On a computer, the install and the build succeeded from only the uploaded files, and the API routes loaded from only the files that Next.js lists for each function;
 - everything that [the token spike](token-spike.md) measures.

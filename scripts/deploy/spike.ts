@@ -7,7 +7,9 @@ import { trackedFiles, withCopy } from './files.ts';
 import type { Progress, Steps } from './progress.ts';
 import { ensureProject, productionUrl, SITE_PROJECT, SPIKE_PROJECT } from './projects.ts';
 import { type Measured, publishable, type SpikeReport, stopReason } from './report.ts';
+import { asksForSignIn, notPublic } from './site.ts';
 import type { Tools } from './tools.ts';
+import { VERCEL_CLI } from './vercel.ts';
 
 const SPIKE_RUNS = 3;
 const SPIKE_TIMEOUT_MS = 200_000;
@@ -35,7 +37,7 @@ export async function passSpike(tools: Tools, progress: Progress, again: boolean
 }
 
 const removal = ({ team }: Steps) =>
-  `The spike is no longer needed. To remove it: npx vercel project delete ${SPIKE_PROJECT} --scope ${team}`;
+  `The spike is no longer needed. To remove it: npx ${VERCEL_CLI} project delete ${SPIKE_PROJECT} --scope ${team}`;
 
 /** Every result, oldest first. From both places: one may have been deleted or never committed. */
 function history(root: string, { measured = [] }: Steps): Measured[] {
@@ -90,6 +92,8 @@ async function measure({ fetch }: Tools, url: string, key: string, issuer: strin
     signal: AbortSignal.timeout(SPIKE_TIMEOUT_MS),
   }).catch(() => undefined);
   const body = (await response?.json().catch(() => undefined)) as (SpikeReport & { error?: string }) | undefined;
+  // The function itself always answers in JSON.
+  if (response && !body && asksForSignIn(response)) throw new CliError(notPublic(url));
   if (!response?.ok || !body?.reexchange || !body.platformToA) {
     throw new CliError(`The token spike did not report (${body?.error ?? `HTTP ${response?.status ?? 'no answer'}`}). Run the command again.`);
   }

@@ -30,6 +30,15 @@ test('an access whose creation had no answer is revoked', async () => {
   bench.assertDeployedOnce();
 });
 
+for (const how of ['whole', 'cut']) {
+  test(`an answer that holds the new secret is not shown when the command fails after it (${how})`, async () => {
+    bench.setState({ diesAfterAnswer: how });
+    await bench.stops(bench.run(), /command failed[\s\S]*WARN! a warning/);
+    assert.doesNotMatch(bench.printed.join('\n'), /b{31}|protectionBypass/);
+    assert.deepEqual(bench.bypasses(), []);
+  });
+}
+
 test('a failed revocation is never followed by "Done", also after the step by hand', async () => {
   bench.setState({ fails: '"revoke"' });
   await bench.stops(bench.run(), BY_HAND);
@@ -40,6 +49,23 @@ test('a failed revocation is never followed by "Done", also after the step by ha
   assert.doesNotMatch(bench.printed.join('\n'), /Done\./);
   bench.setState({ fails: undefined });
   await bench.run({ previewTransaction: hash });
+  bench.assertDeployedOnce();
+});
+
+test('a failed last revocation, after a successful deployment, is not followed by "Done" either', async () => {
+  // The last page checked: only the final cleanup is left.
+  bench.site.onRequest = (path) => {
+    if (path !== '/api/environment' || !bench.steps.refusal) return;
+    const current = bench.state();
+    current.projects[1].bypass = { left: { note: 'emptyenv deploy, temporary' } };
+    bench.setState({ ...current, ignoresRevocation: true });
+  };
+  await bench.stops(bench.run(), BY_HAND);
+  assert.ok(bench.steps.refusal, 'everything else was done');
+  assert.doesNotMatch(bench.printed.join('\n'), /Done\./);
+  bench.site.onRequest = () => {};
+  bench.setState({ ignoresRevocation: false });
+  await bench.run();
   bench.assertDeployedOnce();
 });
 
@@ -110,7 +136,7 @@ test('signed out with an access still open, it says where to remove it', async (
   await bench.stops(bench.run(), BY_HAND);
   bench.printed = [];
   bench.setState({ user: undefined });
-  await bench.stops(bench.run(), /npx vercel login/);
+  await bench.stops(bench.run(), /npx vercel@[\d.]+ login/);
   assert.match(bench.printed.join('\n'), BY_HAND);
 });
 
