@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mock, test } from 'node:test';
 import { Asset, Keypair, Networks, scValToNative } from '@stellar/stellar-sdk';
-import { constructorArgs } from '../src/account.ts';
+import { constructorArgs } from '../src/deployment.ts';
 import { fetchSigningKeys, readKeySet, vercelIssuer } from '../src/issuer.ts';
 import { run } from '../src/main.ts';
 import { formatAmount, parseAmount, recipientAddress, tokenAddress } from '../src/network.ts';

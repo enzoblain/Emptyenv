@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { Address, Asset, Keypair, xdr } from '@stellar/stellar-sdk';
 import { accountSigner, preparePayment, type TokenSource, vercelSigner } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
-import { CONTRACT_CODE, deployAccount, fundAccount, ownerActions, prepareOwnerAction } from '../../cli/src/account.ts';
+import { CONTRACT_CODE, deployAccount } from '../../cli/src/deployment.ts';
 import { readKeySet } from '../../cli/src/issuer.ts';
 import { ensureFunded, read, testnet } from '../../cli/src/network.ts';
 import { TestOwner } from '../../cli/src/owner.ts';
+import { ownerActions, prepareOwnerAction } from '../../cli/src/owner-action.ts';
 import { Store } from '../../cli/src/store.ts';
+import { fundAccount } from '../../cli/src/transfer.ts';
 import {
   authorizeTwice,
   copyFromLedger,

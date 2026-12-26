@@ -45,7 +45,7 @@ Until [the live site](deploy.md) runs, the issuer is a **local test issuer**. Th
 The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be exchanged again. It is not built, and it is more than one module:
 
 - **Contract:** another verifier replaces `verifier/token.rs`, `verifier/rsa.rs`, their tests, the constructor's `verifier` argument and errors 10 to 21. The call hash, rules and replay protection stay. `add_key`, `remove_key`, `signing_key` and `identity` live in `token.rs` and disappear with it.
-- **Command:** `create`, `status`, `add-keys`, `remove-key` and [`cli/src/issuer.ts`](../cli/src/issuer.ts) depend on them.
+- **Command:** `create`, `status`, `add-keys`, `remove-key` and [`cli/src/issuer.ts`](../cli/src/issuer.ts) depend on them, and so do the key and identity parts of [`deployment.ts`](../cli/src/deployment.ts), [`account.ts`](../cli/src/account.ts) and [`owner-action.ts`](../cli/src/owner-action.ts).
 - **SDK:** besides a new `Prover`, [`usage.ts`](../sdk/src/usage.ts) reads the expiry from the token to know how long the ledger remembers a payment. A wrong KMS signature, checked with `secp256r1_verify`, stops the host without a contract error code, so the SDK would report `failed`, not `refused`.
 - **Demo, site and deployment:** they build and attack tokens, so they change too.
 
@@ -67,7 +67,16 @@ The [fallback](token-spike.md#choice-and-switch-rule) if Vercel's tokens can be 
 | [`sdk/src/errors.ts`](../sdk/src/errors.ts) | `EmptyenvError`, and the account's reasons for a refusal |
 | [`sdk/src/hex.ts`](../sdk/src/hex.ts) | bytes in hexadecimal, for the audience of a token and transaction hashes |
 | [`sdk/src/testing.ts`](../sdk/src/testing.ts) | local test issuer, a separate entry point |
-| [`cli/src/account.ts`](../cli/src/account.ts) | deployment, checks and owner actions |
+| [`cli/src/main.ts`](../cli/src/main.ts), [`options.ts`](../cli/src/options.ts) | reads the command line, holds the help and starts the right command |
+| [`cli/src/create.ts`](../cli/src/create.ts), [`manage.ts`](../cli/src/manage.ts) | the `create` command, and the commands on an account that exists |
+| [`cli/src/deployment.ts`](../cli/src/deployment.ts) | creates an account, and compares it with the settings that were asked for |
+| [`cli/src/account.ts`](../cli/src/account.ts) | reads an account as it is on the ledger |
+| [`cli/src/owner-action.ts`](../cli/src/owner-action.ts) | what the owner can do: the calls, their words, their approval |
+| [`cli/src/transfer.ts`](../cli/src/transfer.ts) | funds and withdrawals, never made twice for one request |
+| [`cli/src/network.ts`](../cli/src/network.ts), [`explorer.ts`](../cli/src/explorer.ts) | testnet: sending and following transactions the owner does not authorize, reading contracts, amounts; public pages to look at |
+| [`cli/src/scval.ts`](../cli/src/scval.ts) | encodes values as the contracts expect them |
+| [`cli/src/owner.ts`](../cli/src/owner.ts), [`test-keys.ts`](../cli/src/test-keys.ts) | the owner's proof; software keys for automated runs |
+| [`cli/src/store.ts`](../cli/src/store.ts) | generated testnet keys, account records and the pending transfer, on disk |
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
 | [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo: every case, in order |
 | [`scripts/demo/ledger.ts`](../scripts/demo/ledger.ts) | sends refused calls on purpose, which the SDK never does |

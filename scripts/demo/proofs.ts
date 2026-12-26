@@ -6,8 +6,8 @@ import { createHash, createPrivateKey, type KeyObject, privateEncrypt, constants
 import { type Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import type { Prover, TokenSource } from 'emptyenv';
 import type { TestIssuer } from 'emptyenv/testing';
-import { describeCall } from '../../cli/src/account.ts';
 import { type Owner, ownerProof } from '../../cli/src/owner.ts';
+import { describeCall } from '../../cli/src/owner-action.ts';
 
 /** DER prefix of a SHA-256 `DigestInfo` (RFC 8017, section 9.2, note 1). */
 const DIGEST_INFO = Buffer.from('3031300d060960864801650304020105000420', 'hex');

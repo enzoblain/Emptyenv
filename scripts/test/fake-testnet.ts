@@ -15,7 +15,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { callHash, readCall } from 'emptyenv';
-import { accountAddress } from '../../cli/src/account.ts';
+import { accountAddress } from '../../cli/src/deployment.ts';
 import type { Network } from '../../cli/src/network.ts';
 import { isApprovedBy } from '../../cli/src/owner.ts';
 

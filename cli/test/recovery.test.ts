@@ -17,11 +17,11 @@ import {
   type Transaction,
   xdr,
 } from '@stellar/stellar-sdk';
-import { describeCall, ownerActions } from '../src/account.ts';
 import { fetchSigningKeys } from '../src/issuer.ts';
 import { run } from '../src/main.ts';
 import { testnet } from '../src/network.ts';
 import { TestOwner } from '../src/owner.ts';
+import { describeCall, ownerActions } from '../src/owner-action.ts';
 import { feeKey, Store } from '../src/store.ts';
 
 const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
