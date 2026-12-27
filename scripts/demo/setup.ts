@@ -1,19 +1,16 @@
 /** The first step of the demo: a new account with money, on testnet. */
-import { readFileSync } from 'node:fs';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
-import { CONTRACT_CODE, deployAccount } from '../../cli/src/deployment.ts';
+import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
 import { contractLink, transactionLink } from '../../cli/src/explorer.ts';
-import { readKeySet } from '../../cli/src/issuer.ts';
 import { ensureFunded, testnet } from '../../cli/src/network.ts';
 import type { Store } from '../../cli/src/store.ts';
 import { TestOwner } from '../../cli/src/test-keys.ts';
 import { fundAccount } from '../../cli/src/transfer.ts';
-import { isCodeInstalled, patiently, sha256, type Stage } from './ledger.ts';
+import { patiently, sha256, type Stage } from './ledger.ts';
 import type { Report } from './report.ts';
 import { DAILY_CAP, FUNDS, PROJECT, Scene } from './scene.ts';
-
-const WASM = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
+import { deployTestAccount } from './test-account.ts';
 
 /**
  * Creates and funds the account, with keys made for this run only, and checks
@@ -38,25 +35,8 @@ export async function createScene(report: Report, store: Store): Promise<Scene> 
   ]);
   say('Fee key and recipient: funded with test XLM by friendbot');
 
-  const installed = await patient('look for the contract code', () => isCodeInstalled(network));
-  const { account, hash: deployment } = await patient('deploy the account', () =>
-    deployAccount(
-      network,
-      feeKey,
-      {
-        owner: owner.publicKey,
-        token,
-        dailyCap: DAILY_CAP,
-        recipients: [shop],
-        issuer: issuer.issuer,
-        projectId: PROJECT,
-        keys: readKeySet(issuer.keySet()),
-        keyDelay: 86_400n,
-      },
-      // Testnet is reset now and then, which removes the installed code.
-      installed ? undefined : readFileSync(WASM),
-    ),
-  );
+  const rules = { owner: owner.publicKey, token, dailyCap: DAILY_CAP, recipients: [shop], projectId: PROJECT };
+  const { account, hash: deployment } = await deployTestAccount(network, feeKey, issuer, rules, say);
   const stage: Stage = { network, feeKey, account, token };
   say(`Account:  ${contractLink(account)}`);
   await patient('put 10 XLM in the account', () => fundAccount(network, store, feeKey, account, token, FUNDS));
