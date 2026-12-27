@@ -3,6 +3,7 @@ import { addressOf, type Authorization, credentialsOf } from './authorization-en
 import { authorize, type CallOptions } from './authorize.ts';
 import { EmptyenvError, type ErrorDetails, type ErrorKind, explainRejection } from './errors.ts';
 import { toHex } from './hex.ts';
+import { LedgerWatch } from './ledger-watch.ts';
 import { connect, type Connection, describeFailure, type Network } from './network.ts';
 import { parseCall, type SentTransaction, writeCall } from './saved-call.ts';
 import { prepareTransaction } from './transaction.ts';
@@ -135,14 +136,18 @@ export class AuthorizedCall {
    * cannot be a second one.
    *
    * @returns the receipt if the call was made, `undefined` if it never will be
-   * @throws {EmptyenvError} if the network stays silent, or no longer remembers
+   * @throws {EmptyenvError} if the network stays silent or stuck, or no longer
+   *   remembers
    */
   async settle(): Promise<Receipt | undefined> {
     let failures = 0;
+    let stuck = false;
+    const watch = new LedgerWatch();
     for (;;) {
       try {
-        const usage = await this.#usage();
+        const usage = await this.#usage((latest) => (stuck = watch.isStuck(latest)));
         if (usage !== 'open') return usage === 'unused' ? undefined : usage;
+        if (stuck) throw this.#stuck();
         failures = 0;
       } catch (error) {
         if (error instanceof EmptyenvError) throw error;
@@ -199,8 +204,9 @@ export class AuthorizedCall {
           const receipt = await this.#wait(attempt);
           if (receipt) return receipt;
         } catch (error) {
-          // An older attempt failed too: the first rejection still stands.
-          if (!(error instanceof EmptyenvError)) throw error;
+          // An older attempt failed too: the first rejection still stands. If
+          // its result is unknown, the rejection would hide that.
+          if (!(error instanceof EmptyenvError) || error.kind === 'uncertain') throw error;
         }
       }
       const usage = await this.#usage();
@@ -217,8 +223,8 @@ export class AuthorizedCall {
    * @throws {EmptyenvError} with `retry: 'check'` once the ledger may have
    *   forgotten
    */
-  async #usage(): Promise<Exclude<Usage, 'forgotten'>> {
-    const usage = await readUsage(this.#network, this.#authorization, this.#attempts);
+  async #usage(onLedger?: (latest: number) => void): Promise<Exclude<Usage, 'forgotten'>> {
+    const usage = await readUsage(this.#network, this.#authorization, this.#attempts, onLedger);
     if (usage !== 'forgotten') return usage;
     throw this.#error(
       'uncertain',
@@ -237,9 +243,10 @@ export class AuthorizedCall {
 
   /**
    * @returns undefined if the transaction can no longer be included
-   * @throws {EmptyenvError} if it failed on the ledger
+   * @throws {EmptyenvError} if it failed on the ledger, or if the network is stuck
    */
   async #wait(attempt: Attempt): Promise<Receipt | undefined> {
+    const watch = new LedgerWatch();
     for (;;) {
       await sleep(POLL_MS);
       const result = await this.#network.server.getTransaction(attempt.hash);
@@ -257,7 +264,15 @@ export class AuthorizedCall {
         attempt.over = true;
         return undefined;
       }
+      if (watch.isStuck(result.latestLedgerCloseTime)) throw this.#stuck();
     }
+  }
+
+  #stuck(): EmptyenvError {
+    return this.#error(
+      'uncertain',
+      `The RPC server shows no new ledger for 4 minutes, so it cannot tell whether the call was made. It may still be made until ledger ${this.validUntilLedger}.`,
+    );
   }
 
   #error(kind: ErrorKind, message: string, details: Partial<ErrorDetails> = {}): EmptyenvError {

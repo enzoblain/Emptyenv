@@ -82,6 +82,8 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 | `expired` | the authorization ran out unused |
 | `uncertain` | the network could not say what happened |
 
+**If the RPC server answers but shows no new ledger for 4 minutes,** `submit()` and `settle()` stop with `uncertain` and `retry: 'same'`: the payment may have been made, so submit the same call again. Give a function more than 4 minutes, or save the call before sending it: one that is stopped earlier reports nothing.
+
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
 With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it.

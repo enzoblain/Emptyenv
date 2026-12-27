@@ -37,15 +37,18 @@ export type Usage = Receipt | 'open' | 'unused' | 'forgotten';
  * Reads whether the ledger already holds this authorization as used.
  *
  * @param sent - hashes of our own transactions, to name the one that made the call
+ * @param onLedger - receives the number of the latest ledger
  * @throws the network error, if the server does not answer
  */
 export async function readUsage(
   network: Network,
   authorization: Authorization,
   sent: readonly { hash: string }[],
+  onLedger: (latest: number) => void = () => {},
 ): Promise<Usage> {
   const { entry } = authorization;
   const { entries, latestLedger } = await network.server.getLedgerEntries(...usedKeys(entry, network.passphrase));
+  onLedger(latestLedger);
   const hash = await firstSuccess(network.server, sent);
   if (hash || entries.length > 0) return { hash };
   if (latestLedger <= credentialsOf(entry).signatureExpirationLedger) return 'open';
