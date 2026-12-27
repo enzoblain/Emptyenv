@@ -80,16 +80,20 @@ sk_live_[0-9A-Za-z]{20,}
 stellar_key='(^|[^A-Z0-9])S[A-Z2-7]{55}([^A-Z0-9]|$)'
 
 # Every file is read as text, and headers are skipped by their place, before the
-# first @@ of a file, so that no added line can be taken for one.
-added=$(git diff --cached --text -U0 --diff-filter=ACMR \
+# first @@ of a file, so that no added line can be taken for one. The options
+# keep a user's colors, external diff or text conversion from hiding lines.
+added=$(git diff --cached --text --no-color --no-ext-diff --no-textconv -U0 --diff-filter=ACMR \
   | LC_ALL=C tr -d '\000' \
   | LC_ALL=C sed -n '/^@@/,/^diff --git/ s/^+//p' \
   | LC_ALL=C grep -v 'secret-scan:allow')
 tmp=$(mktemp)
 printf '%s\n' "$patterns" > "$tmp"
+# The patterns run twice: the C locale reads invalid bytes, the user's locale
+# knows that a non-breaking space is a space.
 # A Stellar key is masked, so that it does not end up in a log.
 hits=$({
   printf '%s\n' "$added" | LC_ALL=C grep -iE -f "$tmp"
+  printf '%s\n' "$added" | grep -iE -f "$tmp"
   printf '%s\n' "$added" | LC_ALL=C grep -E "$stellar_key"
 } | LC_ALL=C sed -E 's/S[A-Z2-7]{55}/S(hidden)/g')
 rm -f "$tmp"
