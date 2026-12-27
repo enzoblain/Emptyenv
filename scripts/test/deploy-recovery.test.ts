@@ -108,6 +108,17 @@ test('an account that was created and funded just before a stop is found again',
   bench.assertDeployedOnce();
 });
 
+test('an account that holds less than planned still gets its money', async () => {
+  bench.setState({ fails: 'env list' });
+  await bench.stops(bench.run(), /command failed/);
+  bench.setState({ fails: undefined });
+  const { sent } = bench.testnet;
+  bench.testnet.accountBalance = 10_000_000n;
+  bench.setSteps({ funded: undefined });
+  await bench.run();
+  assert.equal(bench.testnet.sent, sent + 3, 'the money, the payment and the refused one');
+});
+
 test('a site project that was deleted is not replaced: the account trusts only the first', async () => {
   await bench.run();
   bench.setState({ projects: bench.state().projects.filter(({ name }: { name: string }) => name !== 'emptyenv-demo') });

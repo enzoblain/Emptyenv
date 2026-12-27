@@ -181,6 +181,20 @@ test('an unknown result keeps the payment until its result is known', inChrome, 
   await assertOnePayment(relay, paid);
 });
 
+test('a problem that leaves the payment valid keeps it', inChrome, async (t) => {
+  const { browser, relay, paid } = await visit(t);
+  let label = SEND_BUTTON;
+  for (const code of ['limit', 'fees', 'funds', 'setup', 'wrong-place'] as const) {
+    relay.breakNext(SEND, { code, message: `the problem ${code}` });
+    await click(browser, label);
+    await until(browser, `${ALERT}?.innerText.includes('the problem ${code}') && ${button(CHECK_BUTTON)}`);
+    label = CHECK_BUTTON;
+  }
+  await click(browser, CHECK_BUTTON);
+  await until(browser, `${says('Accepted, as expected')} && ${button(SEND_BUTTON)}`);
+  await assertOnePayment(relay, paid);
+});
+
 // Expected with two tabs: each keeps its own payment (sessionStorage). A copy of
 // a tab copies its pending payment too, so both follow the same one. A tab
 // opened on its own knows nothing of the first: it offers a payment, makes none

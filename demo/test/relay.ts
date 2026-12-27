@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, request, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Problem } from '../lib/types.ts';
 
 /**
  * What happens to one request:
@@ -7,8 +8,9 @@ import type { AddressInfo } from 'node:net';
  * - `lost`: the site does all its work, then the connection breaks
  * - `silent`: the site does all its work, and its answer never comes
  * - `timeout`: the site does all its work, and the host answers in its place
+ * - a problem: it never arrives at the site, and this is the answer
  */
-export type Fault = 'unreachable' | 'lost' | 'silent' | 'timeout';
+export type Fault = 'unreachable' | 'lost' | 'silent' | 'timeout' | Problem;
 
 /**
  * A connection between a browser and the site that breaks on command. It also
@@ -68,6 +70,9 @@ export class Relay {
       this.#faults.delete(path);
     }
     if (fault === 'unreachable') return void answer.destroy();
+    if (typeof fault === 'object') {
+      return void answer.writeHead(503, { 'content-type': 'application/json' }).end(JSON.stringify({ problem: fault }));
+    }
     const { status, headers, content } = await this.#ask(asked, body);
     if (fault === 'lost') return void answer.destroy();
     if (fault === 'silent') return;

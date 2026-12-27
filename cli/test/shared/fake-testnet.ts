@@ -42,6 +42,8 @@ export class FakeTestnet {
   deployed = 0;
   /** XLM of every ordinary account, in its smallest unit. */
   xlm = 100_000_000_000n;
+  /** Token balance of the Emptyenv account, instead of what it received and paid. */
+  accountBalance: bigint | undefined;
   /** Someone sells USDC for XLM. */
   sellsUsdc = false;
   /** The latest ledger. */
@@ -185,7 +187,10 @@ export class FakeTestnet {
   ): { retval: xdr.ScVal; auth?: xdr.SorobanAuthorizationEntry[] } {
     const values = args.map((arg) => scValToNative(arg));
     if (name === 'symbol') return { retval: xdr.ScVal.scvString('native') };
-    if (name === 'balance') return { retval: nativeToScVal(this.#balances.get(values[0]) ?? 0n, { type: 'i128' }) };
+    if (name === 'balance') {
+      const stated = values[0] === this.account.address ? this.accountBalance : undefined;
+      return { retval: nativeToScVal(stated ?? this.#balances.get(values[0]) ?? 0n, { type: 'i128' }) };
+    }
     const answer = this.account.read(name, values);
     if (answer) return { retval: answer };
     const fromAccount = name !== 'transfer' || values[0] === this.account.address;

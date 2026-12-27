@@ -1,6 +1,7 @@
 /** What the deployment checks on the public site, and its one payment. */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
+import { checkPayment } from '../deploy/site.ts';
 import { DeployBench } from './deploy-bench.ts';
 
 let bench: DeployBench;
@@ -67,4 +68,12 @@ test('a payment too old for the preview to copy is made again, a recent one is n
   bench.setSteps(hoursAgo(21));
   await bench.stops(bench.run(), /--preview-transaction/);
   assert.equal(bench.site.paid, 2);
+});
+
+test('a payment from another account is not taken for the one of the site', async () => {
+  await bench.run();
+  const { network, token } = bench.stage();
+  const { transaction } = bench.steps.payment!;
+  const tools = { network, fetch: bench.site.fetch, say: () => {} };
+  await assert.rejects(checkPayment(tools, transaction, token), /is not a payment that succeeded from/);
 });
