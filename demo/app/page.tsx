@@ -58,7 +58,7 @@ export default async function Page() {
           <ul className="plain">
             <li>Malicious code in the server can still pay, but only approved addresses and only up to the daily cap.</li>
             <li>A stolen fee key can spend its own XLM. Payments then stop until the server gets a new one.</li>
-            <li>A stolen owner’s passkey can withdraw everything: the daily cap does not limit the owner.</li>
+            <li>A stolen passkey can withdraw everything: the daily cap does not limit the owner.</li>
             <li>The contract has not been audited. It runs on testnet, with money that has no value.</li>
           </ul>
           <p>

@@ -78,7 +78,7 @@ test('the page names the owner: the emergency stop, and what a stolen passkey ca
   assert.match(groups!.how!, /another test account, approved with a virtual passkey/);
   const listed = readFileSync(new URL('../../docs/testnet.md', import.meta.url), 'utf8');
   assert.match(listed, new RegExp(`with the passkey \\| \\[paused\\]\\([^)]*${groups!.pause}\\)`));
-  assert.match(html.slice(html.indexOf('What this does not protect')), /<li>A stolen owner’s passkey can withdraw everything/);
+  assert.match(html.slice(html.indexOf('What this does not protect')), /<li>A stolen passkey can withdraw everything/);
 });
 
 test('nothing is wider than the page, on a small phone and on a desktop', inChrome, async (t) => {
