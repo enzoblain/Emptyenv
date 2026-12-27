@@ -36,9 +36,9 @@ The user first creates the account with its cap, recipients and passkey, sends i
 
 ### Why Stellar
 
-- **An account can check a token instead of a signature:** it runs its own code, `__check_auth`.
-- **Authorizing a payment and paying its fee are separate:** so the fee key has no right over the money.
-- **Each authorization works once:** the network consumes its nonce. A whole payment, RSA check included, cost 0.0024 XLM on testnet (https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#cost); the first one cost 0.0149.
+- **An account can check a token instead of a signature:** `__check_auth` is our own code, which verifies the RSA signature of the token.
+- **Authorizing a payment and paying its fee are separate,** so the fee key has no right over the money.
+- **Each authorization works once:** the network consumes its nonce. A whole payment, RSA check included, cost 0.0024 XLM on testnet, and 0.0149 the first time (https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#cost).
 
 ### Demo
 
@@ -87,7 +87,7 @@ The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptye
 ### Limits
 
 - Each new recipient needs the owner's passkey: not for paying unknown customers.
-- Whoever can deploy to production can pay within the rules; so can malicious code there, or a stolen function token. Trust the production build too, dependencies included: we know of no way to tell its token from a function's.
+- Whoever can deploy to production can pay within the rules; so can malicious code there, or a stolen function token. Trust the build and its dependencies too: we know of no way to tell its token from a function's.
 - `vercel env pull` should not be enough to pay: Kilo, a third party, measured on 2026-11-25 that pulled tokens say `environment: development`, which the contract refuses (https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md). We have not measured it.
 - A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours, and the same measurement found that a token exchanged from it keeps the same expiry.
 - A burst of more than about 100 payments may fail: each needs an exchange, and the same measurement got about 100, then errors until the quota refilled, within about 65 seconds.
