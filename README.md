@@ -43,11 +43,11 @@ A payment publishes its token on the ledger, so Vercel must refuse to exchange t
 
 - **An account can check a token instead of a signature:** `__check_auth` is [our own code](soroban/src/lib.rs), with [RS256](soroban/src/verifier/) for the token and `secp256r1` for [the passkey](soroban/src/owner.rs).
 - **Authorizing a payment and paying its fee are separate,** so the fee key has no right over the money. The SDK [signs the authorization](sdk/src/signer.ts) with the token.
-- **Each authorization works once:** the network consumes its nonce, which the SDK [reads back](sdk/src/usage.ts) before a retry. A whole payment, RSA check included, [cost 0.0024 XLM](docs/testnet.md#cost) on testnet, and 0.0149 the first time.
+- **Each authorization works once:** the network consumes its nonce, which the SDK [reads back](sdk/src/usage.ts) before a retry. A whole payment, RSA check included, [cost 0.0024 XLM](docs/testnet.md#cost) on testnet (first one: 0.0149).
 
 ## Claims and proof
 
-From 2026-12-25 on testnet, with tokens of the local test issuer. Links work until testnet is reset; [our records](docs/testnet.md) stay. Account: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
+From 2026-12-25 on testnet, with tokens of the local test issuer. Links work until testnet is reset; [our records](docs/testnet.md) stay. Account of one demo run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
 
 | Claim | Proof |
 |---|---|
@@ -66,7 +66,7 @@ From 2026-12-25 on testnet, with tokens of the local test issuer. Links work unt
 
 - **Official guides show the habit.** Stellar's [x402 quickstart](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) reads the payer's key from `.env`, for testnet hot wallets only. The [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp) pays out with `DISTRIBUTION_SEED`. Neither runs on Vercel by default, and we have not tried Emptyenv with either.
 - **Environment variables get stolen.** In April 2026 an attacker [decrypted variables not marked "sensitive"](https://vercel.com/kb/bulletin/vercel-april-2026-security-incident) of some Vercel customers. In November 2026 CloudSEK [reported over 50,000 credentials](https://www.cloudsek.com/blog/react2keys-react2shell-ai-powered-credential-theft) stolen through the React2Shell flaw. Neither names a Stellar key.
-- **Public code does it.** Of 1,500 random results of a search for "stellar" or "soroban", 133 ask for a Stellar secret key in a variable. An AI agent read 50 matches of an earlier run, unchecked by a person: 6 were clearly a server that pays.
+- **Public code does it.** Of 1,500 random results of a search for "stellar" or "soroban", 133 ask for a Stellar secret key in a variable. An AI agent, unchecked, read 50 matches of an earlier run: 6 were clearly a server that pays.
 - **The evidence of demand is weak:** no user yet, and no direct request found. [Method, sources, limits](docs/problem.md).
 
 ## In your payment code
@@ -84,7 +84,7 @@ const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
 - **Whoever can deploy to production can pay within the rules;** so can malicious code there, or a stolen function token. Trust the build and its dependencies too: we know of [no way to tell its token](docs/architecture.md#limits) from a function's.
 - **`vercel env pull` should not be enough to pay.** Kilo, not us, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that pulled tokens say `environment: development`, which the contract refuses.
 - **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference), and Kilo [measured the same day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that a token exchanged from it keeps the same expiry.
-- **A burst of more than about 100 payments may fail:** each needs an exchange, and Kilo [got about 100 that day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), then errors for up to about 65 seconds.
+- **A burst of more than about 100 payments may fail:** each needs an exchange; Kilo [got about 100 that day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), then errors for up to about 65 seconds.
 - **Vercel is trusted:** whoever holds its signing key can pay within the rules. If the key changes, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
 - **A stolen passkey can withdraw everything.** A lost one cannot be recovered.
 - **A stolen fee key spends its own XLM and blocks payments,** not the account's money.
