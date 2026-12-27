@@ -71,6 +71,25 @@ test('the page says first that its tokens are test tokens', async () => {
   assert.equal(html.includes('FEE_PAYER_SECRET_KEY'), false);
 });
 
+test('the page names the owner: the emergency stop, and what a stolen passkey can do', async () => {
+  // React separates pieces of text with comments.
+  const html = (await (await fetch(url)).text()).replaceAll('<!-- -->', '');
+  const { groups } = /the owner pauses every payment with a passkey, as in <a href="[^"]*\/tx\/(?<pause>\w{64})"[^>]*>.*?<\/a>(?<how>[^<]*)</.exec(html)!;
+  assert.match(groups!.how!, /another test account, approved with a virtual passkey/);
+  const listed = readFileSync(new URL('../../docs/testnet.md', import.meta.url), 'utf8');
+  assert.match(listed, new RegExp(`with the passkey \\| \\[paused\\]\\([^)]*${groups!.pause}\\)`));
+  assert.match(html.slice(html.indexOf('What this does not protect')), /<li>A stolen owner’s passkey can withdraw everything/);
+});
+
+test('nothing is wider than the page, on a small phone and on a desktop', inChrome, async (t) => {
+  const { browser } = await visit(t);
+  for (const width of [320, 1280]) {
+    await browser.resize(width);
+    await until(browser, `document.documentElement.clientWidth === ${width}`);
+    assert.equal(await browser.evaluate('document.documentElement.scrollWidth'), width);
+  }
+});
+
 test('a visitor goes through the four steps in a browser', inChrome, async () => {
   const browser = await openTestBrowser(chrome!, url);
   try {
