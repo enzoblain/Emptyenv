@@ -19,6 +19,8 @@ export type Fault = 'unreachable' | 'lost' | 'silent' | 'timeout' | Problem;
 export class Relay {
   /** Every POST that the browser sent, in order. */
   readonly posts: { path: string; body: string }[] = [];
+  /** The browser refuses the page its storage, from before the page's own code. */
+  blocksStorage = false;
   #working = 0;
   readonly #faults = new Map<string, Fault>();
   readonly #server = createServer((asked, answer) => void this.#pass(asked, answer).catch(() => answer.destroy()));
@@ -73,7 +75,10 @@ export class Relay {
     if (typeof fault === 'object') {
       return void answer.writeHead(503, { 'content-type': 'application/json' }).end(JSON.stringify({ problem: fault }));
     }
-    const { status, headers, content } = await this.#ask(asked, body);
+    if (this.blocksStorage) delete asked.headers['accept-encoding'];
+    const { status, headers, content: sent } = await this.#ask(asked, body);
+    const content = this.blocksStorage && headers['content-type']?.startsWith('text/html') ? withoutStorage(sent) : sent;
+    if (content !== sent) delete headers['content-length'];
     if (fault === 'lost') return void answer.destroy();
     if (fault === 'silent') return;
     // Chrome repeats a request by itself when a connection that it used before breaks.
@@ -93,6 +98,12 @@ export class Relay {
       sent.end(body);
     }).finally(() => (this.#working -= 1));
   }
+}
+
+/** What a browser does when its settings block the data of sites. */
+function withoutStorage(page: Buffer): Buffer {
+  const script = "Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } })";
+  return Buffer.from(page.toString().replace('<head>', `<head><script>${script}</script>`));
 }
 
 async function read(message: IncomingMessage): Promise<Buffer> {
