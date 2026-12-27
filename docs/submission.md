@@ -87,8 +87,9 @@ The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptye
 ### Limits
 
 - Each new recipient needs the owner's passkey: not for paying unknown customers.
-- Malicious code in the server, or a stolen function token, pays within the rules. Trust the code of a production build too, dependencies included: we know of no way to tell its token from a function's.
-- A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours, and Kilo, a third party, measured on 2026-11-25 that a token exchanged from it keeps the same expiry (https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md).
+- Whoever can deploy to production can pay within the rules; so can malicious code there, or a stolen function token. Trust the production build too, dependencies included: we know of no way to tell its token from a function's.
+- `vercel env pull` should not be enough to pay: Kilo, a third party, measured on 2026-11-25 that pulled tokens say `environment: development`, which the contract refuses (https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md). We have not measured it.
+- A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours, and the same measurement found that a token exchanged from it keeps the same expiry.
 - A burst of more than about 100 payments may fail: each needs an exchange, and the same measurement got about 100, then errors until the quota refilled, within about 65 seconds.
 - Vercel is trusted: whoever holds its signing key can pay within the rules. If Vercel changes its key, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
 - A stolen passkey can withdraw everything. A lost one cannot be recovered.

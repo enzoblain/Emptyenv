@@ -39,6 +39,7 @@ Neither Vercel's documentation nor the package's source settles it.
 | Exchanging an exchanged token is refused: status 401, "Token has already been exchanged" | a token read on the ledger could not be turned into one for another payment |
 | The exchanged token has the same `exp` as the function's token | it lives two hours at most, the [documented life](https://vercel.com/docs/oidc/reference) of a function token |
 | In a burst, about 100 exchanges succeed, then 429; the quota refills within about 65 seconds. It is shared by the project or the team, not kept per deployment. Slower steady rates passed: 25 every 3 seconds, 50 every 8 seconds; how long they ran is not stated | each payment needs its own exchange, so a burst of more than about 100 payments may fail |
+| A token from `vercel env pull` says `environment: development` and names the user, whether pulled for `preview`, `production` or `staging` | the contract would refuse it: a colleague who can only pull could not pay |
 | `scope` equals `sub` for function, custom-environment and personal tokens | `scope` does not tell what kind of token it is. Kilo concludes that a build's token cannot be told from a function's; it does not report measuring a build's token |
 
 What this does not prove for us:
