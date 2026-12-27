@@ -80,7 +80,9 @@ Tying an identity token to one call is not new. What we add: the chain checks wh
 | **LetMeIn** (same hackathon) | the user (passkey), Google for recovery | the passkey, or Google's token for one action | cap on the Google login; recipients not found |
 | **Nilkey** | GitHub (its token key) | GitHub's signature, repository, workflow, exact call | allowed calls, for contract upgrades; cap not found |
 
-The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptyenv/blob/main/docs/comparison.md. The KMS options publish no token and need no hand-written RSA; Vercel KMS is our fallback, not built. **Nilkey is ahead of us:** real GitHub tokens on testnet, a public site and API, a second repository using it.
+The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptyenv/blob/main/docs/comparison.md. **Nilkey** has the live proof that we lack, for another use: real GitHub tokens on testnet and a public site, to upgrade contracts, not to pay from a server.
+
+**Why not a KMS key plus an OpenZeppelin account?** It is a sound choice: no token is published, no RSA is written by hand, and the account can hold the cap. But then Vercel or AWS checks the project and environment, not the chain. We have not tried it. Vercel KMS is also our fallback, not built.
 
 ### Limits
 
