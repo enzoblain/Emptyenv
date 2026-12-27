@@ -1,5 +1,6 @@
 import { createHash, createPublicKey, type KeyObject, verify } from 'node:crypto';
 import { xdr } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { CliError } from './failure.ts';
 import { bytes, struct, vec } from './scval.ts';
 
@@ -51,7 +52,7 @@ export function signatureFromDer(der: Uint8Array): Uint8Array {
     if (der[offset] !== 0x02 || length === 0 || length > 33 || end > der.length) {
       throw new CliError('The passkey returned a signature in an unknown format.');
     }
-    return [BigInt(`0x${Buffer.from(der.subarray(offset + 2, end)).toString('hex')}`), end];
+    return [BigInt(`0x${toHex(der.subarray(offset + 2, end))}`), end];
   };
   if (der[0] !== 0x30 || der[1] !== der.length - 2) {
     throw new CliError('The passkey returned a signature in an unknown format.');

@@ -14,7 +14,7 @@ import {
   type Transaction,
   xdr,
 } from '@stellar/stellar-sdk';
-import { EmptyenvError, vercelSigner } from '../src/index.ts';
+import { EmptyenvError, toHex, vercelSigner } from '../src/index.ts';
 
 export const ACCOUNT = 'CA7JTFXBKSO5KYMWRLBDYLNDKLGGJAHXYBVAUFNC5BJSIVBWCHZFY24K';
 export const TOKEN = Asset.native().contractId(Networks.TESTNET);
@@ -123,7 +123,7 @@ class FakeNetwork {
     const [operation] = tx.operations;
     assert.ok(operation?.type === 'invokeHostFunction');
     this.sent.push(operation.auth![0]!.toXdr('base64'));
-    const hash = Buffer.from(tx.hash()).toString('hex');
+    const hash = toHex(tx.hash());
     const outcome = this.onSend.shift() ?? (() => this.land(hash));
     return outcome(hash) ?? { status: 'PENDING', hash };
   }

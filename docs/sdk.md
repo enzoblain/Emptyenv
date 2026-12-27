@@ -86,7 +86,7 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
-With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it.
+With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it. `toHex(transaction.hash())` writes the hash as the network and explorers do, for the `Uint8Array` that stellar-sdk returns.
 
 ## Where the proof comes from
 

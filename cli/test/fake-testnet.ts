@@ -17,6 +17,7 @@ import {
   type Transaction,
   xdr,
 } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { isApprovedBy } from '../src/owner.ts';
 import { TestOwner } from '../src/test-keys.ts';
 import { bytesOf, readApproval, readSigned, rulesValue, signingKeyValue, unsignedEntry } from './fake-contract.ts';
@@ -149,7 +150,7 @@ export class FakeTestnet {
     mock.method(server, 'simulateTransaction', async (tx: Transaction) => this.#simulate(tx));
     mock.method(server, 'sendTransaction', async (tx: Transaction) => {
       this.sent += 1;
-      const hash = Buffer.from(tx.hash()).toString('hex');
+      const hash = toHex(tx.hash());
       if (this.refusal) return { status: this.refusal, hash };
       if (this.fails) {
         this.made.set(hash, 'FAILED');
@@ -243,7 +244,7 @@ export class FakeTestnet {
       assert.ok(executable.type === 'contractExecutableWasm');
       this.account = addressOf(func.value);
       const args = constructorArgs.map((arg) => scValToNative(arg));
-      this.created.push({ code: Buffer.from(bytesOf(executable.value)).toString('hex'), args });
+      this.created.push({ code: toHex(bytesOf(executable.value)), args });
       const [owner, token, dailyCap, recipients, { issuer, project_id: project, keys }] = args;
       Object.assign(this, { owner: new Uint8Array(owner), token, dailyCap, identity: [issuer, project] });
       this.recipients = new Set(recipients);

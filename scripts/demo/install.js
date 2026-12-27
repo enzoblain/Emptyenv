@@ -2,7 +2,7 @@
 // JavaScript without dependencies: older versions of Node must be able to read
 // the message below.
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -19,6 +19,25 @@ if (!existsSync(`${root}node_modules/emptyenv/dist/index.js`) || !isUpToDate()) 
     console.error('npm ci failed. Check the network, then run the command again.');
     process.exit(1);
   }
+} else if (!isBuilt()) {
+  console.log('Building the SDK again: its code changed since the last build.');
+  try {
+    execSync('npm run build', { cwd: root, stdio: 'inherit' });
+  } catch {
+    console.error('The build failed. Read the error above.');
+    process.exit(1);
+  }
+}
+
+/**
+ * Whether the SDK was built after its last change. The scripts run from their
+ * source but load the built SDK: after a `git pull`, an older one can lack what
+ * they import.
+ */
+function isBuilt() {
+  const changed = (path) => statSync(`${root}node_modules/emptyenv/${path}`).mtimeMs;
+  const built = changed('dist/index.js');
+  return readdirSync(`${root}node_modules/emptyenv/src`).every((file) => changed(`src/${file}`) <= built);
 }
 
 /** Whether every dependency is there, in the version that this commit pins. */

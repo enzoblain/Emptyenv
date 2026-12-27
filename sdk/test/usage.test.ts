@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Address, Keypair, type xdr } from '@stellar/stellar-sdk';
-import { preparePayment, vercelSigner } from '../src/index.ts';
+import { preparePayment, toHex, vercelSigner } from '../src/index.ts';
 import { ACCOUNT, failure, JWT, network, payment, startNetwork } from './fake-network.ts';
 
 beforeEach(startNetwork);
@@ -116,5 +116,5 @@ test('looks for the nonce and for the call hash that the token was issued for', 
   const [name, hash] = used.vec ?? [];
   assert.ok(name?.type === 'scvSymbol' && hash?.type === 'scvBytes');
   assert.equal(name.value, 'Used');
-  assert.deepEqual([Buffer.from(hash.bytes.toBytes()).toString('hex')], asked);
+  assert.deepEqual([toHex(hash.bytes.toBytes())], asked);
 });
