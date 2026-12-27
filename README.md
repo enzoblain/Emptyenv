@@ -85,7 +85,7 @@ const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
 - **`vercel env pull` should not be enough to pay.** Kilo, not us, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that pulled tokens say `environment: development`, which the contract refuses.
 - **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference), and Kilo [measured the same day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that a token exchanged from it keeps the same expiry.
 - **A burst of more than about 100 payments may fail:** each needs an exchange, and Kilo [got about 100 that day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), then errors for up to about 65 seconds.
-- **Vercel is trusted:** whoever holds its signing key can pay within the rules. If it changes, payments stop until the owner adds the new key and its delay (1 hour to 30 days) passes.
+- **Vercel is trusted:** whoever holds its signing key can pay within the rules. If the key changes, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
 - **A stolen passkey can withdraw everything.** A lost one cannot be recovered.
 - **A stolen fee key spends its own XLM and blocks payments,** not the account's money.
 - **The cap follows UTC days:** around midnight, up to twice the cap can leave.
@@ -106,7 +106,7 @@ Tying a token to one call is not new. We add: the chain checks which deployment 
 | **LetMeIn** (same hackathon) | the user (passkey), Google for recovery | the passkey, or Google's token for one action | cap on the Google login; recipients not found |
 | **Nilkey** | GitHub (its token key) | GitHub's signature, repository, workflow, exact call | allowed calls, for contract upgrades; cap not found |
 
-[Sources, OpenZeppelin Relayer and Crossmint](docs/comparison.md), read on 2026-12-26. **Nilkey** has the live proof that we lack, for another use: real GitHub tokens on testnet and a public site, to upgrade contracts, not to pay from a server.
+[Sources, plus OpenZeppelin Relayer and Crossmint](docs/comparison.md), read 2026-12-26. **Nilkey** has the live proof that we lack, for another use: real GitHub tokens on testnet and a public site, to upgrade contracts, not to pay from a server.
 
 **Why not a KMS key plus an OpenZeppelin account?** It is a sound choice: no token is published, no RSA is written by hand, and the account can hold the cap. But Vercel or AWS then checks the project and environment, not the chain. We have not tried it.
 
