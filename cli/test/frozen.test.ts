@@ -12,6 +12,9 @@ const FUND = ['fund', '--account', ACCOUNT, '--amount', '10'];
 const ALICE = Keypair.random().publicKey();
 const CREATE = ['create', '--project', 'prj_new', '--cap', '5', '--recipient', ALICE, '--test-issuer', '--owner', 'test'];
 
+/** Such a server answers "MissingValue" for an account that exists. */
+const LINK_FIRST = /open the link\. Only if the transaction is missing there or failed, no account was made: run create again\.\nDo not decide from the status command/;
+
 let bench: Bench;
 let network: FakeTestnet;
 
@@ -85,15 +88,23 @@ test('create: keeps the account, and does not trust the server to say that there
   const { account } = network;
   assert.ok(message.includes(`the account is ${account}. Do not send money to it yet`));
   assert.ok(message.includes(`/tx/${[...network.made.keys()][0]}`));
-  // Such a server answers so for an account that exists.
-  assert.doesNotMatch(message, /MissingValue|run create again/);
-  assert.match(message, /its answer to the status command proves nothing/);
+  assert.match(message, LINK_FIRST);
   assert.deepEqual(bench.store.account(account), { owner: 'test' });
 
   recovers();
   await run(['status', '--account', account, '--recipient', ALICE], new Store(bench.folder));
   await run(['resume', '--account', account], new Store(bench.folder));
   assert.equal(network.created.length, 1);
+});
+
+test('create: a server that is behind, then down, is not trusted either', async () => {
+  network.beforeAnswer = () => {
+    if (bench.elapsed > 2 * MINUTE) outage();
+  };
+  const { message } = await run(CREATE, bench.store).then(() => assert.fail('it ended'), (error: Error) => error);
+  assert.doesNotMatch(message, /no new ledger/, 'another error than the one above');
+  assert.match(message, LINK_FIRST);
+  assert.deepEqual(bench.store.account(network.account), { owner: 'test' });
 });
 
 /** Follows a transaction that a server answers about as `answer` says. */

@@ -12,7 +12,7 @@ import {
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
-import { hostError, LedgerWatch, readAccount, REFUSALS, toHex } from 'emptyenv';
+import { EmptyenvError, hostError, LedgerWatch, readAccount, REFUSALS, toHex } from 'emptyenv';
 import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 
@@ -134,6 +134,11 @@ export class RejectedError extends CliError {}
 
 /** The server is behind the network: until it moves again, no answer it gives is current. */
 export class StuckServerError extends CliError {}
+
+/** Whether a wait ended because the server is stuck, in this command or in the SDK. */
+export function isServerStuck(error: unknown): boolean {
+  return error instanceof StuckServerError || (error instanceof EmptyenvError && error.serverStuck);
+}
 
 /**
  * Waits for the result of a transaction, through temporary network errors.

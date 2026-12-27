@@ -1,9 +1,14 @@
 /** The two transactions that the demo sends by itself, on a network with every kind of trouble. */
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Asset, Keypair, Networks, Operation, type rpc, SorobanDataBuilder } from '@stellar/stellar-sdk';
-import { toHex } from 'emptyenv';
+import { EmptyenvError, toHex } from 'emptyenv';
 import type { Network, Pending } from '../../cli/src/network.ts';
+import { Store } from '../../cli/src/store.ts';
+import { fundAccount } from '../../cli/src/transfer.ts';
 import { NoAnswer, patiently, sendUnchecked, type Stage } from '../demo/ledger.ts';
 import { buyUsdc } from '../demo/usdc.ts';
 
@@ -122,7 +127,42 @@ for (const [name, { start, made, failed }] of Object.entries(SENDERS)) {
     assert.equal(sent.length, 1);
     assert.deepEqual(said, []);
   });
+
+  test(`${name}: a computer that slept is not a server that is stuck`, async () => {
+    onAsk = () => {
+      // Asleep for ten minutes, while the network went on without the transaction.
+      if (sent.length > 1) return closed('SUCCESS');
+      elapsed += 10 * MINUTE;
+      return EXPIRED;
+    };
+    assert.deepEqual(await run(), made());
+    assert.match(said[0]!, /not included in time/);
+    assert.equal(sent.length, 2);
+  });
 }
+
+test('a stuck server is recognized through the SDK and through a saved transfer', async () => {
+  const stuck = new EmptyenvError('uncertain', 'stuck', { retry: 'same', serverStuck: true });
+  let attempts = 0;
+  const attempt = (work: () => Promise<unknown>) => patiently('pay', () => ((attempts += 1), work()), (line) => said.push(line));
+  await assert.rejects(attempt(() => Promise.reject(stuck)), NoAnswer);
+  assert.equal(attempts, 1);
+
+  const folder = mkdtempSync(join(tmpdir(), 'emptyenv-'));
+  try {
+    mock.method(console, 'error', () => {});
+    const store = new Store(folder);
+    store.savePending({ what: 'fund', link: 'https://example.invalid', hash: 'ab', deadline: now() + 60 });
+    sent.push('ab');
+    onAsk = () => FROZEN;
+    await assert.rejects(attempt(() => fundAccount(network, store, feeKey, TOKEN, TOKEN, 1n)), NoAnswer);
+    assert.equal(attempts, 2);
+    assert.equal(sent.length, 1);
+    assert.ok(store.pending(), 'still to be looked for');
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
 
 test('a purchase is saved before it is sent', async () => {
   onSend = () => {

@@ -53,6 +53,7 @@ export interface ErrorDetails {
   /** Transaction that failed on the ledger, if one was sent. */
   hash?: string | undefined;
   call?: AuthorizedCall | undefined;
+  serverStuck?: boolean;
 }
 
 /** Every failure of this package. It never contains a token. */
@@ -62,6 +63,8 @@ export class EmptyenvError extends Error {
   readonly retry: 'new' | 'same' | 'check';
   readonly refusal: { code: number; name: string } | undefined;
   readonly hash: string | undefined;
+  /** The RPC server showed no new ledger for four minutes. Repeating at once would wait as long. */
+  readonly serverStuck: boolean;
   /** The authorized call, to submit it again when `retry` is `same`. */
   declare readonly call: AuthorizedCall | undefined;
 
@@ -71,6 +74,7 @@ export class EmptyenvError extends Error {
     this.retry = details.retry;
     this.refusal = details.refusal;
     this.hash = details.hash;
+    this.serverStuck = details.serverStuck ?? false;
     // Not enumerable, so that logging the error does not print the call.
     Object.defineProperty(this, 'call', { value: details.call, enumerable: false });
   }

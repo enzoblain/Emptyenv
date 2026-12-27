@@ -34,6 +34,7 @@ async function ends(work: Promise<unknown>) {
   const error = await failure(Promise.race([work, hourPassed.then((text) => assert.fail(text))]));
   assert.equal(error.kind, 'uncertain');
   assert.equal(error.retry, 'same');
+  assert.equal(error.serverStuck, true);
   assert.match(error.message, /no new ledger for 4 minutes/);
   assert.ok(elapsed >= 4 * MINUTE, 'long after the transaction expired');
   return error;
