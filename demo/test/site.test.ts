@@ -11,7 +11,7 @@ import { POST as send } from '../app/api/payment/send/route.ts';
 import { GET as status } from '../app/api/status/route.ts';
 import { place, TEST_PROJECT } from '../lib/server/identity.ts';
 import { count, resetLimits } from '../lib/server/limits.ts';
-import { forgetStatus } from '../lib/server/stage.ts';
+import { forgetStatus } from '../lib/server/status.ts';
 import { respond } from '../lib/server/respond.ts';
 import type { AttackResult, EnvironmentList, Problem, Recorded, Status } from '../lib/types.ts';
 import { setUp } from '../local/setup.ts';

@@ -15,8 +15,13 @@ import { readRules } from '../../../cli/src/account.ts';
 import { readBalance } from '../../../cli/src/network.ts';
 import type { Attack, AttackResult, Check } from '../types.ts';
 import { identity } from './identity.ts';
+import { inTurn } from './in-turn.ts';
+import { patient } from './patient.ts';
 import { Trouble } from './problem.ts';
-import { AMOUNT, ATTACK_AMOUNT, forgetStatus, inTurn, patient, recentPayments, readySite, type Site } from './stage.ts';
+import { recentPayments } from './recent-payments.ts';
+import { AMOUNT, ATTACK_AMOUNT, type Site } from './settings.ts';
+import { readySite } from './site.ts';
+import { forgetStatus } from './status.ts';
 
 /** The attacks a visitor can start. None takes anything from the request. */
 export const attacks: Record<Attack, () => Promise<AttackResult>> = { steal, replay, preview };
