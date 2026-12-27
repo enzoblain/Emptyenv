@@ -13,6 +13,7 @@ import {
 import { noToken, signedBy, tokenIn } from '../../../scripts/demo/proofs.ts';
 import { readRules } from '../../../cli/src/account.ts';
 import { readBalance } from '../../../cli/src/network.ts';
+import { credentialsOf, expiryOf } from '../../../sdk/src/authorization-entry.ts';
 import type { Attack, AttackResult, Check } from '../types.ts';
 import { identity } from './identity.ts';
 import { Trouble } from './problem.ts';
@@ -68,7 +69,7 @@ async function replay(): Promise<AttackResult> {
   const old = await patient('copy the payment', () => copyFromLedger(network, last.transaction));
   const oldToken = tokenIn(old.entry);
   // The account checks the dates of a token first, and remembers its use until then.
-  const again = refusal(expiryOf(oldToken) > Date.now() / 1000 ? 8 : 19);
+  const again = refusal((expiryOf(oldToken) ?? 0) > Date.now() / 1000 ? 8 : 19);
   const copy = await send(where, old.operation, old.resources);
   // The account checks its cap before the token, and this copy costs a full payment.
   const capFirst =
@@ -137,7 +138,7 @@ async function sendFromPreview(where: Site, from: AccountSigner): Promise<Outcom
   ) as { entry: string };
   const auth = xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64');
   const operation = Operation.invokeContractFunction({ contract: token, function: 'transfer', args, auth: [auth] });
-  return send(where, operation, withNonce(old.resources, nonceOf(auth)));
+  return send(where, operation, withNonce(old.resources, credentialsOf(auth).nonce));
 }
 
 /** The same resources, for an authorization with another nonce. */
@@ -155,16 +156,6 @@ function withNonce(resources: xdr.SorobanTransactionData, nonce: bigint): xdr.So
       : key,
   );
   return data.setReadWrite(keys).build();
-}
-
-function nonceOf({ credentials }: xdr.SorobanAuthorizationEntry): bigint {
-  if (credentials.type === 'sorobanCredentialsAddress' || credentials.type === 'sorobanCredentialsAddressV2') return credentials.value.nonce;
-  throw new TypeError('the entry has no address credentials');
-}
-
-/** When a token of the ledger expires, in Unix seconds. */
-function expiryOf(token: string): number {
-  return Number((JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()) as { exp: unknown }).exp);
 }
 
 /** Sends a small payment with a bad proof, as a real transaction. */

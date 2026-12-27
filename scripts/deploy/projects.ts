@@ -2,6 +2,7 @@
 import { CliError } from '../../cli/src/failure.ts';
 import type { Progress, Project } from './progress.ts';
 import type { Tools } from './tools.ts';
+import { paths } from './vercel.ts';
 
 export const SPIKE_PROJECT = 'emptyenv-token-spike';
 export const SITE_PROJECT = 'emptyenv-demo';
@@ -26,7 +27,7 @@ export const CREATION = {
 export async function ensureProject({ vercel, say }: Tools, progress: Progress, kind: 'spike' | 'site'): Promise<string> {
   let known = progress.steps[kind];
   const { name } = CREATION[kind];
-  const { projects } = (await vercel.api(`/v10/projects?search=${name}&limit=100`)) as {
+  const { projects } = (await vercel.api(paths.search(name))) as {
     projects: { id: string; name: string; createdAt?: number }[];
   };
   if (known?.id) {
@@ -45,9 +46,9 @@ export async function ensureProject({ vercel, say }: Tools, progress: Progress, 
   }
   const asked: Project = known ?? { asked: Date.now() };
   progress.save({ [kind]: asked });
-  const { id } = existing ?? ((await vercel.api('/v11/projects', 'POST', CREATION[kind])) as { id?: string });
+  const { id } = existing ?? ((await vercel.api(paths.create, 'POST', CREATION[kind])) as { id?: string });
   if (!id) throw new CliError(`Vercel did not give the id of ${name}. Run the command again.`);
-  await vercel.api(`/v9/projects/${id}`, 'PATCH', SETTINGS[kind]);
+  await vercel.api(paths.project(id), 'PATCH', SETTINGS[kind]);
   progress.save({ [kind]: { ...asked, id } });
   say(`Vercel project ready: ${name}`);
   return id;
@@ -59,7 +60,7 @@ export async function ensureProject({ vercel, say }: Tools, progress: Progress, 
  * in this list, but the CLI may answer with one of them.
  */
 export async function productionUrl({ vercel }: Tools, project: string): Promise<string> {
-  const { domains } = (await vercel.api(`/v9/projects/${project}/domains?production=true&redirects=false&limit=100`)) as {
+  const { domains } = (await vercel.api(paths.domains(project))) as {
     domains: { name: string; verified?: boolean; redirect?: string | null; gitBranch?: string | null }[];
   };
   const usable = domains.filter(({ verified, redirect, gitBranch }) => verified !== false && !redirect && !gitBranch).map(({ name }) => name);

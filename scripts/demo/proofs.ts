@@ -8,6 +8,7 @@ import type { Prover, TokenSource } from 'emptyenv';
 import type { TestIssuer } from 'emptyenv/testing';
 import { type Owner, ownerProof } from '../../cli/src/owner.ts';
 import { describeCall } from '../../cli/src/owner-action.ts';
+import { tokenOf } from '../../sdk/src/authorization-entry.ts';
 
 /** DER prefix of a SHA-256 `DigestInfo` (RFC 8017, section 9.2, note 1). */
 const DIGEST_INFO = Buffer.from('3031300d060960864801650304020105000420', 'hex');
@@ -78,13 +79,13 @@ export function signedBy(key: Keypair): Prover {
     ]);
 }
 
-/** Reads the token out of a server's proof, as anyone can on the public ledger. */
+/**
+ * Reads the token out of a server's proof, as anyone can on the public ledger.
+ *
+ * @throws {TypeError} if the entry holds none
+ */
 export function tokenIn(entry: xdr.SorobanAuthorizationEntry): string {
-  const { credentials } = entry;
-  if (credentials.type === 'sorobanCredentialsAddress' || credentials.type === 'sorobanCredentialsAddressV2') {
-    const { signature } = credentials.value;
-    const token = signature.type === 'scvVec' ? signature.vec?.[1] : undefined;
-    if (token?.type === 'scvBytes') return Buffer.from(token.bytes.toBytes()).toString('ascii');
-  }
-  throw new TypeError('the entry holds no token');
+  const token = tokenOf(entry);
+  if (token === undefined) throw new TypeError('the entry holds no token');
+  return token;
 }

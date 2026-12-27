@@ -3,11 +3,10 @@
  * what makes another attempt safe.
  */
 import { buildAuthorizationEntryPreimage, hash, rpc, xdr } from '@stellar/stellar-sdk';
-import { addressOf, type Authorization, credentialsOf } from './authorization-entry.ts';
+import { addressOf, type Authorization, credentialsOf, expiryOf, tokenOf, usesToken } from './authorization-entry.ts';
 import { callHash, readCall } from './call-hash.ts';
 import type { EmptyenvError } from './errors.ts';
 import type { Network } from './network.ts';
-import { SERVER_PROOF } from './proof.ts';
 
 /**
  * The host keeps a used nonce at least this many ledgers. The network setting
@@ -73,7 +72,8 @@ async function firstSuccess(
 /** Whether a use of this authorization would still be on the ledger. */
 function isRemembered({ entry, createdAt }: Authorization, latestLedger: number): boolean {
   if (createdAt !== undefined && latestLedger <= createdAt + NONCE_KEPT_LEDGERS) return true;
-  const expiry = tokenExpiry(entry);
+  // Without a token that can be read, the record is treated as possibly gone.
+  const expiry = expiryOf(tokenOf(entry) ?? '');
   return expiry !== undefined && Date.now() / 1000 < expiry - EXPIRY_MARGIN_SECONDS;
 }
 
@@ -99,26 +99,4 @@ function usedKeys(entry: xdr.SorobanAuthorizationEntry, passphrase: string): xdr
       }),
     ),
   );
-}
-
-/** Whether the account was given a server's token, and not an owner's approval. */
-function usesToken(entry: xdr.SorobanAuthorizationEntry): boolean {
-  const { signature } = credentialsOf(entry);
-  const kind = signature.type === 'scvVec' ? signature.vec?.[0] : undefined;
-  return kind?.type === 'scvSymbol' && kind.value === SERVER_PROOF;
-}
-
-/** When the entry's token expires, in Unix seconds. */
-function tokenExpiry(entry: xdr.SorobanAuthorizationEntry): number | undefined {
-  const { signature } = credentialsOf(entry);
-  const token = usesToken(entry) && signature.type === 'scvVec' ? signature.vec?.[1] : undefined;
-  if (token?.type !== 'scvBytes') return undefined;
-  try {
-    const claims = new TextDecoder().decode(token.bytes.toBytes()).split('.')[1] ?? '';
-    const { exp } = JSON.parse(atob(claims.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: unknown };
-    return typeof exp === 'number' ? exp : undefined;
-  } catch {
-    // Unreadable: the caller then treats the record as possibly gone.
-    return undefined;
-  }
 }
