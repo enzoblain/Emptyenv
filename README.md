@@ -112,7 +112,7 @@ Tying a token to one call is not new. We add: the chain checks which deployment 
 
 ## Unfinished, and next
 
-The live run on Vercel with [`npm run deploy`](docs/deploy.md), so far tested against a fake Vercel; the package on npm; an audit before any real money.
+The live run on Vercel with [`npm run deploy`](docs/deploy.md), so far tested against a fake Vercel; the package on npm; an audit before real money.
 
 ## Getting started
 
