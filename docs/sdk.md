@@ -88,6 +88,8 @@ A refusal is normally found by the simulation: nothing is sent, and `hash` is un
 
 With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it. `toHex(transaction.hash())` writes the hash as the network and explorers do, for the `Uint8Array` that stellar-sdk returns. If you wait for a transaction yourself, make one `LedgerWatch` for the whole wait: after each `getTransaction` that gives no result, `watch.isStuck(answer.latestLedgerCloseTime)` says whether the server has shown no new ledger for 4 minutes. The result is then unknown: do not pay again. The account command waits this way.
 
+To look at a payment that is already public, `tokenOf(entry)` reads the token in its signed authorization entry, `expiryOf(token)` reads when that token expires, in Unix seconds, and `credentialsOf(entry)` gives the address, nonce and signature. They read and check nothing: the contract decides whether a token is valid.
+
 ## Where the proof comes from
 
 | Piece | File | To change it |
