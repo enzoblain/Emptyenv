@@ -2,7 +2,7 @@
 
 How to pay from an Emptyenv account and how to create and manage one. The rules, proofs and error codes behind them: [contract interface](api.md). Real runs: [testnet](testnet.md).
 
-**Nothing here has run on Vercel yet.** Every payment so far used a token from the [local test issuer](#local-test-issuer). The Vercel token source is written from Vercel's documentation and package, and waits for [`npm run deploy`](deploy.md).
+**On Vercel** it runs in the [live site](testnet.md#live-site) since 2026-12-27: one project, a few payments. The other runs in these pages used the [local test issuer](#local-test-issuer).
 
 "No key" means no key to the money. The server still holds a small fee key that submits transactions and pays network fees; it has no right over the account.
 

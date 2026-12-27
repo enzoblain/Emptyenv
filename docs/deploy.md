@@ -1,6 +1,6 @@
 # Deploy the site
 
-One command measures Vercel's tokens, creates the account on testnet, deploys the [demo site](demo-site.md) and checks it. **It has never run against the real Vercel**: it was tested with a fake one.
+One command measures Vercel's tokens, creates the account on testnet, deploys the [demo site](demo-site.md) and checks it. It made https://emptyenv-demo.vercel.app on 2026-12-27: [evidence](testnet.md#live-site).
 
 ## Your steps
 
@@ -55,11 +55,8 @@ If it stops, read the message and run `npm run deploy` again: it continues, and 
 - **The public address** is `emptyenv-demo.vercel.app` if it is free. Otherwise Vercel chooses another one, and the command uses and prints that one.
 - **The CLI version is pinned** in [`scripts/deploy/vercel.ts`](../scripts/deploy/vercel.ts).
 
-## Not verified on Vercel
+## What the first real run showed
 
-Every command, option and answer was compared with the source of CLI 69.10.0, and every request with Vercel's [API description](https://openapi.vercel.sh). None was seen working:
+Before it, every command, option and answer was compared with the source of CLI 69.10.0, and every request with Vercel's [API description](https://openapi.vercel.sh). The run of 2026-12-27, on one team, ended with a token result, a public site that anyone can open and that pays, and a payment from a real preview refused. So the project settings, the build on Vercel's machines and the public address worked.
 
-- the settings of the projects, sent through `vercel api`, and the form of its answers;
-- that the project's own domains are public by default, and that a new temporary secret opens a preview made earlier;
-- that the build works on Vercel's machines. On a computer, the install and the build succeeded from only the uploaded files, and the API routes loaded from only the files that Next.js lists for each function;
-- everything that [the token spike](token-spike.md) measures.
+**Still not seen on the real Vercel:** most of the messages above, a run that stops halfway and continues, and a second run on an existing site. The evidence does not say whether the temporary secret or a person opened the preview.

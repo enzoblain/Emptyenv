@@ -55,6 +55,9 @@ export class DeployBench implements Deployed {
       mkdirSync(dirname(join(this.root, file)), { recursive: true });
       cpSync(join(ROOT, file), join(this.root, file));
     }
+    // The repository holds results of the live site: start from none, to see which entries a run changes.
+    const recorded = JSON.parse(this.read('demo/recorded.json')) as { tokens: string }[];
+    writeFileSync(join(this.root, 'demo/recorded.json'), JSON.stringify(recorded.map((entry) => ({ ...entry, tokens: 'test issuer' }))));
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
     execFileSync('git', ['init', '--quiet'], { cwd: this.root, env });
     execFileSync('git', ['add', '.'], { cwd: this.root, env });

@@ -12,18 +12,18 @@
     "title": "A payment without an identity token",
     "result": "refused, 10 MalformedToken",
     "because": "The identity token is malformed or lacks a claim.",
-    "transaction": "604dc53988c4fc3762ab27b4fd8ec472fed9c822c0ee20da0e5195160e20e6ba",
-    "at": "2026-12-25T14:41:34Z",
-    "tokens": "test issuer"
+    "transaction": "8a46fd74cd86abc999c21798c20bbc1cf0e671cbe29dd7c30107c54528805b5b",
+    "at": "2026-12-27T13:01:05Z",
+    "tokens": "Vercel"
   },
   {
     "step": "replay",
     "title": "A payment already made, sent again as it was",
     "result": "refused, 8 Replayed",
     "because": "This authorization was already used.",
-    "transaction": "ec83a0db6c4c235ebd96b1a2601209760b6286f07be4d2499eabd412b03afb90",
-    "at": "2026-12-25T14:41:29Z",
-    "tokens": "test issuer"
+    "transaction": "18fb9e932af357ba986cf5c55063ec2be7fdfc87342e588b2b485abe042d0436",
+    "at": "2026-12-27T13:01:10Z",
+    "tokens": "Vercel"
   },
   {
     "step": "preview",

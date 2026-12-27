@@ -1,6 +1,6 @@
 # Demo site
 
-One page that pays from an Emptyenv account, then attacks it. Code: [`demo/`](../demo). It is **not deployed yet**: every run so far used the [local test issuer](sdk.md#local-test-issuer), and the page says so.
+One page that pays from an Emptyenv account, then attacks it. Code: [`demo/`](../demo). **Live at https://emptyenv-demo.vercel.app**, with tokens from Vercel: [what it did](testnet.md#live-site). On a computer it uses the [local test issuer](sdk.md#local-test-issuer), and the page says so.
 
 ## Run it
 
@@ -58,11 +58,11 @@ To open step 1 again before midnight UTC, the owner raises the cap with the pass
 
 ## Old results
 
-Testnet's RPC servers forget transactions after about seven days. The page shows four recorded transactions with their date and issuer, from [`demo/recorded.json`](../demo/recorded.json), and the same are in [testnet evidence](testnet.md#demo-site). The links work until testnet is reset.
+Testnet's RPC servers forget transactions after about seven days. The page shows four recorded transactions with their date and issuer, from [`demo/recorded.json`](../demo/recorded.json), and the same are in [testnet evidence](testnet.md#live-site). The links work until testnet is reset.
 
 ## What a deployment needs
 
-`npm run deploy` does all of it: see [Deploy the site](deploy.md). It has never run against the real Vercel.
+`npm run deploy` does all of it: see [Deploy the site](deploy.md). It made the live site on 2026-12-27.
 
 - **An account that trusts Vercel**, with a daily cap of 200.5 and a balance of 601.5 test USDC. [Neither may be a whole number](#the-daily-cap). The balance should stay above the cap plus 0.1, or the "more than the daily cap" attempt is left out.
 - **A Vercel project** with Root Directory `demo`, files outside it included, Node 24 and team issuer tokens. [`demo/vercel.json`](../demo/vercel.json) installs from the root of the repository, which builds the SDK: installing from `demo/` fails.

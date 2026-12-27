@@ -4,7 +4,7 @@ Read when your task changes behavior, setup, architecture, environment variables
 
 | If your change... | Update |
 |---|---|
-| adds or changes a user-facing feature | README: *How it works* and *In your payment code*, *Recorded run* (`docs/images/`) if the UI changed |
+| adds or changes a user-facing feature | README: *How it works* and *In your payment code*, *The demo* (`docs/images/`) if the UI changed |
 | changes the architecture, a component or a data flow | README: *How it works* diagram, and `docs/architecture.md` |
 | adds, removes or changes how a sponsor technology is used | README: *Built with* section, with links to the files |
 | changes setup, commands, dependencies or prerequisites | README: *Getting started*, and the commands in `CLAUDE.md` |
@@ -21,24 +21,23 @@ Read when your task changes behavior, setup, architecture, environment variables
 
 The first screen must be enough for someone who reads for 30 seconds:
 
-1. Title and one-sentence pitch, with the daily cap, the allow list and the fee key that stays on the server.
-2. **How it works**: one sentence and the Mermaid diagram; the live link once it exists; the one-command demo; three proofs; the state in one line, with what has not run.
+1. Title, the live link, and the one-sentence pitch, with the daily cap, the allow list and the fee key that stays on the server. Then the live proof: a payment, a copied payment refused, a preview refused.
+2. **How it works**: one sentence and the Mermaid diagram; how to try it, on the live site or with the one-command demo.
 
 Then:
 
-3. **The open question**: what is still to be measured on Vercel.
-4. **Recorded run**: the recording of the demo site.
-5. **The demo**: the one-command demo and the local site.
-6. **Built with Stellar**: what the network gives that the project needs, in three lines, with links to the files.
-7. **Claims and proof**: each claim with its test, file or transaction.
-8. **The problem**: who has it, with sourced facts, and how weak the evidence is.
-9. **In your payment code**: what the user prepares, then changes.
-10. **Limits**: what the project does not protect against or has not measured.
-11. **Similar projects**: a short table; the sources are in `docs/comparison.md`.
-12. **Unfinished, and next**: what would come after.
-13. **Getting started**: setup that works in under 2 minutes on a clean machine.
-14. **Project structure**: short tree of the main folders.
-15. **Team and license**.
+3. **Measured on Vercel**: what was measured, how many times, and what Vercel does not promise.
+4. **The demo**: the one-command demo, the local site and the recording.
+5. **Built with Stellar**: what the network gives that the project needs, in three lines, with links to the files.
+6. **Claims and proof**: each claim with its test, file or transaction.
+7. **The problem**: who has it, with sourced facts, and how weak the evidence is.
+8. **In your payment code**: what the user prepares, then changes.
+9. **Limits**: what the project does not protect against or has not measured.
+10. **Similar projects**: a short table; the sources are in `docs/comparison.md`.
+11. **Unfinished, and next**: what would come after.
+12. **Getting started**: setup that works in under 2 minutes on a clean machine.
+13. **Project structure**: short tree of the main folders.
+14. **Team and license**.
 
 A figure, a quote or a statement about someone else's work links to its source, read by the person who writes it. A measurement made by a third party is called that, with its date.
 

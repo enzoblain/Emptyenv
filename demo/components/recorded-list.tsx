@@ -1,7 +1,7 @@
 import type { Recorded } from '../lib/types.ts';
 import { ExplorerLink, sentence, utc } from './format.tsx';
 
-/** Results kept in the repository, each with its date and who signed its token. */
+/** Results kept in the repository, each with its date and who signs the tokens of the site that made it. */
 export function RecordedList({ results }: { results: Recorded[] }) {
   return (
     <ul className="results">
@@ -16,7 +16,7 @@ export function RecordedList({ results }: { results: Recorded[] }) {
             </dd>
             <dt>Recorded</dt>
             <dd>
-              {utc(at)}, with {tokens === 'Vercel' ? 'tokens from Vercel' : 'the local test issuer'}
+              {utc(at)}, on a site that gets its tokens from {tokens === 'Vercel' ? 'Vercel' : 'the local test issuer'}
             </dd>
             <dt>Proof</dt>
             <dd>

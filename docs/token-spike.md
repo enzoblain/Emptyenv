@@ -6,7 +6,7 @@ Can a Vercel function get a token bound to one exact payment, and is that token 
 - **Live result, 2026-12-27:** custom audience `yes`, re-exchange `no`, token of 1334 bytes that lives 7200 seconds; the contract can read it. All facts: [token-spike-2026-12-27-12-38-39.json](token-spike-2026-12-27-12-38-39.json).
 - **Conclusion:** OIDC is kept.
 <!-- /live-result -->
-- **Provisional choice: OIDC tokens.** The [switch rule](#choice-and-switch-rule) says when to abandon it.
+- **Choice: OIDC tokens.** The [switch rule](#choice-and-switch-rule) says when to abandon it.
 - Sources read on 2026-12-25: Vercel's documentation and the published source of [`@vercel/oidc` 6.0.8](https://www.npmjs.com/package/@vercel/oidc/v/6.0.8).
 
 "No key" in this project means no key to the money. A small fee key stays on the server to pay network fees; it has no right over the money.
@@ -20,11 +20,24 @@ Can a Vercel function get a token bound to one exact payment, and is that token 
 | (c) Expiry | Function tokens [last two hours](https://vercel.com/docs/oidc/reference), and Vercel reuses one [for the first part of that time](https://vercel.com/docs/oidc/access-other-services). The lifetime of an *exchanged* token is not documented; the endpoint returns an `expiry` that the package reads. | `platformToA.lifetimeSeconds` |
 | (d) Exchange a token for audience A again, for audience B | **Not answered.** See below. | `reexchange` |
 
-Vercel's pages do not answer (c) for an exchanged token, nor (d). A third party measured both on its own team: see [below](#measured-by-a-third-party).
+Vercel's pages do not answer (c) for an exchanged token, nor (d). We measured both, and so did a third party.
+
+### Measured by us
+
+**Once, on one team, on 2026-12-27**, by the function in `spike/`: [the report](token-spike-2026-12-27-12-38-39.json), which holds no token, name or identifier.
+
+| Question | Result |
+|---|---|
+| (a) Custom audience | the 64-character hash is kept as given, and the signature verifies with a 2048-bit RSA key |
+| (b) Length | 1,334 bytes there; 1,306 in the payments of the [live site](testnet.md#live-site), read on the ledger. It depends on the names of the team and project. |
+| (c) Expiry | the function's token lasts 7,200 seconds, and the exchanged one ends at the same time |
+| (d) Exchanged again | refused by the three paths: status 401 directly, 400 without an audience, 400 for the default audience |
+
+**What it does not prove:** that another team or plan gets the same answers, that Vercel will not change them, or that no other request works. The quota, the token of `vercel env pull` and the token of a build were not measured.
 
 ### Re-exchange: what the evidence shows
 
-Neither Vercel's documentation nor the package's source settles it.
+Neither Vercel's documentation nor the package's source settles it, which is why it was measured.
 
 - The package posts `{ token, aud, jti? }` to `https://oidc.vercel.com/~token` with **no other credential** ([source](https://github.com/vercel/vercel/blob/main/packages/oidc/src/exchange-vercel-oidc-token.ts)). If the server accepts an exchanged token, anyone who reads one on the ledger can exchange it, from anywhere.
 - The package does not check whether its input was already exchanged. Any refusal would come from the server, whose code is not public.
@@ -43,20 +56,14 @@ Neither Vercel's documentation nor the package's source settles it.
 | A token from `vercel env pull` says `environment: development` and names the user, whether pulled for `preview`, `production` or `staging` | the contract would refuse it: a colleague who can only pull could not pay |
 | `scope` equals `sub` for function, custom-environment and personal tokens | `scope` does not tell what kind of token it is. Kilo concludes that a build's token cannot be told from a function's; it does not report measuring a build's token |
 
-What this does not prove for us:
-
-- **The indirect paths.** Kilo exchanged an exchanged token again directly. Our spike also goes through a token requested without an audience and through the platform's default audience.
-- **Our own team and project.** Vercel documents neither the refusal nor the quota, so either may differ or change.
-- **Our audience and our contract.** Kilo used addresses as audiences, not a 64-character hash, and no contract read its tokens.
-
-So a `no` is likely, and the [switch rule](#choice-and-switch-rule) stays the same: only our own measurement decides.
+Kilo and we agree on the two points that both measured: the direct exchange is refused with status 401, and the expiry is kept. Only we tried the two indirect paths, a 64-character hash as the audience, and a contract that reads the token. Only Kilo measured the quota and `vercel env pull`.
 
 ### Facts T2 needs
 
 - **Issuer:** a token with a custom audience [always uses the team issuer](https://vercel.com/docs/oidc/api#use-a-custom-audience), `https://oidc.vercel.com/<team>`, even when the project uses the global one.
 - **`act` is a nested object that has its own audience.** A parser that searches for the first `"aud"` can read the wrong one. Read top-level claims only, and test a token whose nested `aud` differs.
-- **Algorithm:** the [OpenID configuration](https://oidc.vercel.com/.well-known/openid-configuration) lists RS256 only. The [global key set](https://oidc.vercel.com/.well-known/jwks) held two 2048-bit keys with exponent 65537 on 2026-12-25. On the same day the team address, `https://oidc.vercel.com/<team>/.well-known/jwks`, returned the same two keys for any team name, even a made-up one. That a real team's tokens are signed by them is unverified.
-- **Privacy:** the token names the team, project, environment and deployment, and becomes public with the transaction.
+- **Algorithm:** the [OpenID configuration](https://oidc.vercel.com/.well-known/openid-configuration) lists RS256 only. The [global key set](https://oidc.vercel.com/.well-known/jwks) held two 2048-bit keys with exponent 65537 on 2026-12-25. On the same day the team address, `https://oidc.vercel.com/<team>/.well-known/jwks`, returned the same two keys for any team name, even a made-up one. The account of the live site trusts the keys published there, and accepted tokens of a real team on 2026-12-27.
+- **Privacy:** the token holds the names and identifiers of the team and project, the environment, the deployment's identifier and the team's plan, and becomes public with the transaction.
 
 ## Get the live result
 
@@ -85,7 +92,7 @@ If the reply is `no OIDC token`, check the OIDC setting in the project's *Settin
 
 ## Choice and switch rule
 
-**Provisional: OIDC tokens.** They need no extra service, and the contract itself can check the project and environment.
+**OIDC tokens, final since the result of 2026-12-27.** They need no extra service, and the contract itself can check the project and environment.
 
 - `reexchange` is `no`: keep OIDC.
 - `reexchange` is `yes`: **fall back to [Vercel KMS](https://vercel.com/docs/kms) with a P-256 key (`ES256`)**, with the cap in the contract. One published token would otherwise authorize any later payment within the rules until it expires.
@@ -122,7 +129,7 @@ trait CallVerifier {
 
 T2 built this: see [architecture](architecture.md) and the [contract interface](api.md). Outside the contract, a switch reaches further: see [switching to Vercel KMS](architecture.md#switching-to-vercel-kms).
 
-Until the live result, the contract and SDK are built against a local test issuer. Tests, docs and demos must say so.
+The contract and SDK were built against a local test issuer, before the live result. The tests and the local demos still use it, and must say so.
 
 ## Toolchain check
 

@@ -4,7 +4,7 @@ Who holds the key, what the chain verifies, and whether a spending cap and a lis
 
 | | Who holds the key | What the chain verifies | Cap on chain | Recipients on chain |
 |---|---|---|---|---|
-| **Emptyenv** | Vercel holds the key that signs tokens. The server holds only a small fee key, with no right over the money. | Vercel's signature, the project, the `production` environment and the hash of the exact call. So far with [test tokens](testnet.md) only. | yes, per UTC day | yes |
+| **Emptyenv** | Vercel holds the key that signs tokens. The server holds only a small fee key, with no right over the money. | Vercel's signature, the project, the `production` environment and the hash of the exact call. [Shown live](testnet.md#live-site) on 2026-12-27. | yes, per UTC day | yes |
 | **[Vercel KMS](https://vercel.com/docs/kms)** (beta) | Vercel. A [project grant](https://vercel.com/docs/kms/concepts/project-grants) says which project and environments may sign. | A signature by that key. Vercel checks the project and environment before it signs. | not found | not found |
 | **Vercel OIDC and AWS KMS**, a combination **we did not test** | AWS. Vercel's guide limits [an AWS role](https://vercel.com/docs/oidc/aws) to one project and environment; AWS KMS signs with [Ed25519](https://aws.amazon.com/about-aws/whats-new/2025/11/aws-kms-edwards-curve-digital-signature-algorithm/), the signature of ordinary Stellar accounts. | A signature by that key. AWS checks the project and environment. | not found | not found |
 | **[OpenZeppelin smart accounts](https://docs.openzeppelin.com/stellar-contracts/accounts/smart-account)**, a library | The signers you choose: keys, passkeys, other accounts, or anything a [verifier contract](https://docs.openzeppelin.com/stellar-contracts/accounts/signers-and-verifiers) can check. | Their signatures, and that a rule of the account allows the call. | yes, over a rolling period: [`spending_limit`](https://github.com/OpenZeppelin/stellar-contracts/blob/v0.8.0/packages/accounts/src/policies/spending_limit.rs) | [`recipient_guard`](https://github.com/OpenZeppelin/stellar-contracts/blob/v0.9.0-rc.1/packages/accounts/src/policies/recipient_guard.rs), in 0.9.0-rc.1; not in 0.8.0 |
@@ -17,7 +17,7 @@ Who holds the key, what the chain verifies, and whether a spending cap and a lis
 
 - **Vercel KMS and AWS KMS** publish no token and need no RSA verification written by hand. A contract that trusts such a key can add a cap and a list of recipients. That is our [fallback](token-spike.md#choice-and-switch-rule), which is [not built](architecture.md#switching-to-vercel-kms). Vercel [advises one issuer per project and environment](https://vercel.com/docs/kms#best-practices), so the separation exists there too, enforced by Vercel.
 - **OpenZeppelin's accounts** are a general library with more rules than ours. LetMeIn and Nilkey each added a token verifier to them, so a verifier like ours could be added too. We have not tried.
-- **Nilkey** is ahead on live proof, for another use: it upgrades contracts from GitHub Actions and makes no payments. It has [runs on testnet with real GitHub tokens](https://github.com/lidxgoesgiri/nilkey/blob/main/evidence/README.md), a [public site](https://nilkey.vercel.app) and API, and a [second repository](https://github.com/lidxgoesgiri/nilkey-example) by the same author that uses it. Read again on 2026-12-27.
+- **Nilkey** has live proof too, for another use: it upgrades contracts from GitHub Actions and makes no payments. It has [runs on testnet with real GitHub tokens](https://github.com/lidxgoesgiri/nilkey/blob/main/evidence/README.md), a [public site](https://nilkey.vercel.app) and API, and a [second repository](https://github.com/lidxgoesgiri/nilkey-example) by the same author that uses it. Read again on 2026-12-27.
 - **LetMeIn** has a public site and a package on npm.
 
 ## Why not a KMS key plus an OpenZeppelin account?
@@ -29,6 +29,6 @@ It is a sound choice, and for many teams a simpler one to trust: no token is pub
 
 ## What Emptyenv does differently
 
-The chain itself checks which deployment asks (this project, production and not preview) and for which exact call. No service that we run is involved, and no AWS account is needed. The price: Vercel is trusted, each payment publishes a token that names the project, and nothing has run on Vercel yet.
+The chain itself checks which deployment asks (this project, production and not preview) and for which exact call. No service that we run is involved, and no AWS account is needed. The price: Vercel is trusted, each payment publishes a token that names the project, and it relies on Vercel refusing to exchange a published token, which we [measured once](token-spike.md#measured-by-us) and Vercel does not document.
 
 Zero-knowledge Google logins on Stellar ([StellaRay](https://github.com/Adwaitbytes/StellaRay), [stellar-zklogin](https://github.com/nobak-net/stellar-zklogin)) are a different approach.
