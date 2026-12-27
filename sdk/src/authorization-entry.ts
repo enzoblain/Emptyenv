@@ -1,5 +1,6 @@
 /** Reads a Soroban authorization entry, and compares it with the requested call. */
 import { Address, xdr } from '@stellar/stellar-sdk';
+import { SERVER_PROOF } from './proof.ts';
 
 /** The one call that was asked for. Never taken from the RPC server's answers. */
 export interface RequestedCall {
@@ -51,5 +52,30 @@ export function credentialsOf(entry: xdr.SorobanAuthorizationEntry): xdr.Soroban
       return credentials.value;
     default:
       throw new TypeError(`unsupported credentials: ${credentials.type}`);
+  }
+}
+
+/** Whether the account was given a server's token, and not an owner's approval. */
+export function usesToken(entry: xdr.SorobanAuthorizationEntry): boolean {
+  const { signature } = credentialsOf(entry);
+  const kind = signature.type === 'scvVec' ? signature.vec?.[0] : undefined;
+  return kind?.type === 'scvSymbol' && kind.value === SERVER_PROOF;
+}
+
+/** The token that `entry` holds, as anyone can read it on the public ledger. */
+export function tokenOf(entry: xdr.SorobanAuthorizationEntry): string | undefined {
+  const { signature } = credentialsOf(entry);
+  const token = usesToken(entry) && signature.type === 'scvVec' ? signature.vec?.[1] : undefined;
+  return token?.type === 'scvBytes' ? new TextDecoder().decode(token.bytes.toBytes()) : undefined;
+}
+
+/** When a token expires, in Unix seconds. Undefined if it cannot be read. */
+export function expiryOf(token: string): number | undefined {
+  try {
+    const claims = token.split('.')[1] ?? '';
+    const { exp } = JSON.parse(atob(claims.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: unknown };
+    return typeof exp === 'number' ? exp : undefined;
+  } catch {
+    return undefined;
   }
 }
