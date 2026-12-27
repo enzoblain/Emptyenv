@@ -41,6 +41,12 @@ A payment publishes its token on the ledger, so Vercel must refuse to exchange t
 
 `npm run site` does the same on a page, at http://localhost:3219. Its keys are thrown away. On a newer Node, ignore the `EBADENGINE` warning for `emptyenv-demo`.
 
+## Why Stellar
+
+- **An account can check a token instead of a signature:** it runs its own code, `__check_auth`.
+- **Authorizing a payment and paying its fee are separate:** so the fee key has no right over the money.
+- **Each authorization works once:** the network consumes its nonce. A whole payment, RSA check included, [cost 0.0024 XLM](docs/testnet.md#cost) on testnet; the first one cost 0.0149.
+
 ## Claims and proof
 
 From 2026-12-25 on testnet, with tokens of the local test issuer. [Testnet evidence](docs/testnet.md) keeps each result: explorer links work until testnet is reset. Account of one demo run: [`CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO`](https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
@@ -117,8 +123,8 @@ Tying an identity token to one call is not new. What we add: the chain checks wh
 
 ## Built with Stellar
 
-- **Soroban custom account** (`__check_auth`): [`soroban/src/lib.rs`](soroban/src/lib.rs)
-- **RS256 verified in the contract,** [about 23 M instructions per payment](docs/testnet.md#cost): [`soroban/src/verifier/`](soroban/src/verifier/)
+- **Custom account:** [`soroban/src/lib.rs`](soroban/src/lib.rs)
+- **RS256 verified in the contract:** [`soroban/src/verifier/`](soroban/src/verifier/)
 - **`secp256r1` host function** for the owner's passkey: [`soroban/src/owner.rs`](soroban/src/owner.rs)
 - **Authorization entries:** `vercelSigner` is a stellar-sdk `SigningCallback`: [`sdk/src/signer.ts`](sdk/src/signer.ts)
 - **Soroban RPC:** simulation with the signed entry: [`sdk/src/transaction.ts`](sdk/src/transaction.ts); nonce read back before a retry: [`sdk/src/usage.ts`](sdk/src/usage.ts)

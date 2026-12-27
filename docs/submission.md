@@ -34,6 +34,12 @@ The money sits in a smart account, a Soroban contract. For each payment the serv
 
 The user first creates the account with its cap, recipients and passkey, sends it money, sets a separate fee key and moves the code to the SDK's `pay`. Then one line changes: the payer becomes `vercelSigner({ account })` instead of `Keypair.fromSecret(...)`.
 
+### Why Stellar
+
+- **An account can check a token instead of a signature:** it runs its own code, `__check_auth`.
+- **Authorizing a payment and paying its fee are separate:** so the fee key has no right over the money.
+- **Each authorization works once:** the network consumes its nonce. A whole payment, RSA check included, cost 0.0024 XLM on testnet (https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#cost); the first one cost 0.0149.
+
 ### Demo
 
 [Recorded run of the local site](https://github.com/enzoblain/Emptyenv/blob/main/docs/images/demo-site.webp) (animated screens with captions, 56 seconds, waits shortened): a payment, then the refusals. It is not a run on Vercel: a local test issuer plays it. Its account and transactions: https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#the-recording
