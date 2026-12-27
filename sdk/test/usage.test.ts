@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { Keypair } from '@stellar/stellar-sdk';
-import { preparePayment } from '../src/index.ts';
-import { failure, JWT, network, payment, startNetwork } from './fake-network.ts';
+import { Address, Keypair, type xdr } from '@stellar/stellar-sdk';
+import { preparePayment, vercelSigner } from '../src/index.ts';
+import { ACCOUNT, failure, JWT, network, payment, startNetwork } from './fake-network.ts';
 
 beforeEach(startNetwork);
 
@@ -71,4 +71,50 @@ test('one network error does not stop settle, and silence is an EmptyenvError', 
   assert.equal(error.kind, 'uncertain');
   assert.equal(error.retry, 'same');
   assert.equal(error.call, call);
+});
+
+test('settle gives up after five failures in a row, not five in all', async () => {
+  const call = await preparePayment(payment());
+  const read = network.getLedgerEntries.bind(network);
+  const answers = async (list: string) => {
+    const left = [...list];
+    network.getLedgerEntries = async (...keys) => {
+      if (left.shift() === 'x') throw new Error('socket closed');
+      network.ledger = call.validUntilLedger + (left.length === 0 ? 1 : 0);
+      return read(...keys);
+    };
+    return call.settle();
+  };
+  assert.equal(await answers('xxxx.xxxx.'), undefined);
+  assert.equal((await failure(answers('xxxxx.'))).kind, 'uncertain');
+});
+
+// A record looked for under another name is never found, and a payment that was
+// made then looks unused.
+test('looks for the nonce and for the call hash that the token was issued for', async () => {
+  const asked: string[] = [];
+  const from = vercelSigner({
+    account: ACCOUNT,
+    tokenSource: { getToken: async (audience) => (asked.push(audience), JWT) },
+  });
+  const call = await preparePayment({ ...payment(), from });
+  const read = network.getLedgerEntries.bind(network);
+  let keys: xdr.LedgerKey[] = [];
+  network.getLedgerEntries = async (...wanted) => read(...(keys = wanted));
+  network.ledger = call.validUntilLedger + 1;
+  assert.equal(await call.settle(), undefined);
+
+  const [nonce, used] = keys.map((key) => {
+    assert.ok(key.type === 'contractData');
+    assert.equal(Address.fromScAddress(key.value.contract).toString(), ACCOUNT);
+    assert.equal(key.value.durability.name, 'temporary');
+    return key.value.key;
+  });
+  assert.ok(nonce?.type === 'scvLedgerKeyNonce');
+  assert.equal(nonce.value.nonce, network.nonce);
+  assert.ok(used?.type === 'scvVec');
+  const [name, hash] = used.vec ?? [];
+  assert.ok(name?.type === 'scvSymbol' && hash?.type === 'scvBytes');
+  assert.equal(name.value, 'Used');
+  assert.deepEqual([Buffer.from(hash.bytes.toBytes()).toString('hex')], asked);
 });

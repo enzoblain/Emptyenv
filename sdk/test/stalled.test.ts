@@ -106,3 +106,33 @@ test('a transaction is waited for as long as the network advances', async () => 
   };
   assert.deepEqual(await Promise.race([pay(payment()), hourPassed]), { hash: sent });
 });
+
+// The server then answers from a ledger that stays behind: asking it again
+// about these would hide the refusal for four minutes, then call it uncertain.
+for (const [outcome, end] of Object.entries({
+  'the network did not take': () => ({ status: 'ERROR' }),
+  'the network was too busy for': () => ({ status: 'TRY_AGAIN_LATER' }),
+  'failed on the ledger': (hash: string) =>
+    void network.outcomes.set(hash, { status: 'FAILED', diagnosticEventsXdr: refusedWith(1) }),
+  'expired': () => void (closeTime += 3600),
+})) {
+  test(`a transaction that ${outcome} is not asked about again`, async () => {
+    network.onSend = [end];
+    const read = network.getTransaction;
+    network.getTransaction = async (hash) => {
+      const answer = await read(hash);
+      network.outcomes.clear();
+      closeTime = Math.floor(Date.now() / 1000);
+      return answer;
+    };
+    const simulate = network.simulateTransaction.bind(network);
+    network.simulateTransaction = async (tx) => {
+      if (network.sent.length > 0) network.refusal = refusedWith(1);
+      return simulate(tx);
+    };
+    const error = await failure(pay(payment()));
+    assert.equal(error.refusal?.name, 'Paused');
+    assert.ok(elapsed < MINUTE, `${elapsed / 1000} s`);
+    assert.equal(network.sent.length, 1);
+  });
+}

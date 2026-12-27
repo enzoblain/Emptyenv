@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, mock, test } from 'node:test';
 import { inspect } from 'node:util';
 import { pay, preparePayment } from '../src/index.ts';
 import { failure, JWT, network, payment, refusedWith, startNetwork } from './fake-network.ts';
@@ -96,6 +96,44 @@ test('an unreachable network is uncertain, never a reason to pay anew', async ()
   const error = await failure(call.submit());
   assert.equal(error.kind, 'uncertain');
   assert.equal(error.retry, 'same');
+});
+
+test('five attempts, further and further apart, and not one more', async () => {
+  const pauses: number[] = [];
+  mock.method(globalThis, 'setTimeout', (callback: () => void, ms: number) => {
+    pauses.push(ms);
+    setImmediate(callback);
+  });
+  const call = await preparePayment(payment());
+  network.outages = 5;
+  assert.equal((await failure(call.submit())).kind, 'uncertain');
+  assert.equal(network.outages, 0);
+  assert.deepEqual(pauses, [1500, 3000, 4500, 6000]);
+
+  network.outages = 4;
+  assert.ok((await call.submit()).hash, 'the fifth attempt pays');
+});
+
+test('the last temporary problem is told after five attempts', async () => {
+  const notIncluded = async () => ({ status: 'NOT_FOUND', latestLedgerCloseTime: Infinity });
+  for (const [answer, told] of [
+    [{ status: 'ERROR', errorResult: { result: { type: 'txBadSeq' } } }, 'the network rejected the transaction (txBadSeq)'],
+    [{ status: 'ERROR' }, 'the network rejected the transaction (no reason given)'],
+    [{ status: 'TRY_AGAIN_LATER' }, 'the network is busy'],
+    [{ status: 'PENDING' }, 'the transaction was not included in time'],
+  ] as const) {
+    startNetwork();
+    network.getTransaction = notIncluded;
+    network.onSend = Array(5).fill(() => answer);
+    const error = await failure(pay(payment()));
+    assert.equal(error.kind, 'uncertain');
+    assert.ok(error.message.includes(`after 5 attempts: ${told}.`), error.message);
+    assert.equal(network.sent.length, 5);
+  }
+  startNetwork();
+  const call = await preparePayment(payment());
+  network.outages = Infinity;
+  assert.match((await failure(call.submit())).message, /after 5 attempts: the RPC server could not be reached\./);
 });
 
 test('the call does not show its token when logged', async () => {
