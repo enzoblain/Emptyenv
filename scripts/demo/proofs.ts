@@ -1,6 +1,7 @@
 /**
- * Proofs that an account must refuse. They are made here and not in the SDK:
- * no application should be able to build one by accident.
+ * More proofs that an account must refuse, besides those of
+ * `cli/shared/proofs.ts`. None is in the SDK: no application should be able to
+ * build one by accident.
  */
 import { createHash, createPrivateKey, type KeyObject, privateEncrypt, constants, sign } from 'node:crypto';
 import type { Prover, TokenSource } from 'emptyenv';

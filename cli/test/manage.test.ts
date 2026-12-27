@@ -200,7 +200,7 @@ test('add-keys: nothing is sent when every key is known', async () => {
   network.keys.set('known', new Uint8Array(256).fill(0x80));
   publish('known');
   await command('add-keys');
-  assert.match(output(), /already trusts every published key/);
+  assert.match(output(), /already knows every published key; a new one waits for its delay/);
   assert.equal(approved.length, 0);
   assert.equal(network.sent, 0);
 });

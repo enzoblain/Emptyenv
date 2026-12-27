@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { toHex } from 'emptyenv';
 import { isCodeInstalled } from '../../cli/shared/ledger.ts';
-import { patiently } from '../../cli/shared/patiently.ts';
+import { NoAnswer, patiently } from '../../cli/shared/patiently.ts';
 import { buyUsdc, USDC } from '../../cli/shared/usdc.ts';
 import { accountExists } from '../../cli/src/account.ts';
-import { type AccountConfig, accountAddress, checkAccount, deployAccount } from '../../cli/src/deployment.ts';
-import { contractLink } from '../../cli/src/explorer.ts';
+import { type AccountConfig, accountAddress, checkAccount, deployAccount, WrongSettingsError } from '../../cli/src/deployment.ts';
+import { contractLink, transactionLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import { fetchSigningKeys, vercelIssuer } from '../../cli/src/issuer.ts';
 import { ensureFunded, formatAmount, type Network, readBalance } from '../../cli/src/network.ts';
@@ -75,7 +75,10 @@ export async function prepareAccount(
       const bought = await patient(
         'buy test USDC',
         buyUsdc(network, feeKey, wallet, FUNDS, steps.purchase, (purchase) => progress.save({ purchase })),
-      );
+      ).catch((error: unknown) => {
+        if (!(error instanceof NoAnswer) || !steps.purchase) throw error;
+        throw new NoAnswer(`${error.message}\n${purchaseHelp(steps.purchase.hash, progress.file)}`);
+      });
       if (!bought) {
         progress.save({ purchase: undefined });
         throw new CliError(
@@ -117,12 +120,22 @@ export async function prepareAccount(
   };
   if (!steps.account) {
     const expected = accountAddress(network, feeKey.publicKey(), Buffer.from(salt, 'hex'));
-    await patient('create the account', async () => {
-      // Also true if an earlier attempt succeeded without an answer.
-      if (await accountExists(network, expected)) return checkAccount(network, expected, config);
-      const wasm = (await isCodeInstalled(network)) ? undefined : readFileSync(join(root, 'contracts/emptyenv_account.wasm'));
-      await deployAccount(network, feeKey, config, wasm, Buffer.from(salt, 'hex'));
+    const wrong = await patient('create the account', async () => {
+      try {
+        // Also true if an earlier attempt succeeded without an answer.
+        if (await accountExists(network, expected)) await checkAccount(network, expected, config);
+        else {
+          const wasm = (await isCodeInstalled(network)) ? undefined : readFileSync(join(root, 'contracts/emptyenv_account.wasm'));
+          await deployAccount(network, feeKey, config, wasm, Buffer.from(salt, 'hex'));
+        }
+        return undefined;
+      } catch (error) {
+        // An answer of testnet, not an outage: trying again would not change it.
+        if (error instanceof WrongSettingsError) return error;
+        throw error;
+      }
     });
+    if (wrong) throw wrong;
     // For the owner's commands, such as set-cap and withdraw.
     new Store(join(root, '.emptyenv')).saveAccount(expected, { owner: 'passkey', credentialId });
     progress.save({ account: expected });
@@ -145,4 +158,13 @@ export async function prepareAccount(
   progress.save({ funded: true });
   say(`The account holds ${formatAmount(FUNDS, 7)} test ${steps.token} and pays at most ${formatAmount(DAILY_CAP, 7)} a day.`);
   return { ...result, account };
+}
+
+/** How to go on when testnet no longer tells whether a purchase was made. */
+function purchaseHelp(hash: string, file: string): string {
+  return `Run the command again: it looks for this purchase first, and does not repeat it.
+If its result stays unknown, look for it at ${transactionLink(hash)}.
+- If it is missing or failed there: in ${file}, delete the field "purchase" and its value, then run the command again. It buys again.
+- If it succeeded there: in the same file, replace the field "purchase" and its value by "token": "USDC", then run the command again.
+Change nothing else, and never delete the folder: it holds the keys.`;
 }

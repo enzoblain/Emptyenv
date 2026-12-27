@@ -181,6 +181,40 @@ test('an unknown result keeps the payment until its result is known', inChrome, 
   await assertOnePayment(relay, paid);
 });
 
+test('a problem that leaves the payment valid keeps it', inChrome, async (t) => {
+  const { browser, relay, paid } = await visit(t);
+  let label = SEND_BUTTON;
+  for (const code of ['limit', 'fees', 'funds', 'setup', 'wrong-place'] as const) {
+    relay.breakNext(SEND, { code, message: `the problem ${code}` });
+    await click(browser, label);
+    await until(browser, `${ALERT}?.innerText.includes('the problem ${code}') && ${button(CHECK_BUTTON)}`);
+    label = CHECK_BUTTON;
+  }
+  await click(browser, CHECK_BUTTON);
+  await until(browser, `${says('Accepted, as expected')} && ${button(SEND_BUTTON)}`);
+  await assertOnePayment(relay, paid);
+});
+
+test('without storage the page works, and sends no payment that it could not follow', inChrome, async (t) => {
+  const { browser, relay, paid } = await visit(t);
+  const refused = `${ALERT}?.innerText.includes('Nothing was sent. This browser does not let the site keep') && ${button(SEND_BUTTON)}`;
+  // Full: it can be read, not written.
+  await browser.evaluate("Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }");
+  await click(browser, SEND_BUTTON);
+  await until(browser, refused);
+
+  relay.blocksStorage = true;
+  await reload(browser);
+  assert.equal(await browser.evaluate("(() => { try { return sessionStorage.length; } catch ({ name }) { return name; } })()"), 'SecurityError');
+  await until(browser, button(SEND_BUTTON));
+  await click(browser, SEND_BUTTON);
+  await until(browser, refused);
+  await click(browser, /^Pay from/);
+  await until(browser, "document.body.innerText.includes('Refused, as expected')");
+  assert.deepEqual(relay.bodies(SEND), []);
+  assert.equal(await paid(), 0);
+});
+
 // Expected with two tabs: each keeps its own payment (sessionStorage). A copy of
 // a tab copies its pending payment too, so both follow the same one. A tab
 // opened on its own knows nothing of the first: it offers a payment, makes none

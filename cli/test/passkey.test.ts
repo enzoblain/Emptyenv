@@ -65,7 +65,7 @@ test('the page only answers itself', async () => {
   assert.equal((await post(url, 'http://localhost:1', { step: 1, rejected: true })).status, 404);
   assert.equal((await post(url, origin, { step: 0, rejected: true })).status, 409);
   assert.equal((await post(url, origin, { step: 1, rejected: true })).status, 204);
-  await assert.rejects(answer, /Rejected/);
+  await assert.rejects(answer, /Rejected on the passkey page\. This action was not done\.$/);
 });
 
 test('the page holds both addresses that localhost can mean, until it closes', onIpv6, async () => {

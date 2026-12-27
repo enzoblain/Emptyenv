@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
-import { Asset, Keypair, Networks, Operation, type rpc, SorobanDataBuilder } from '@stellar/stellar-sdk';
+import { Asset, Keypair, Networks, Operation, type rpc, SorobanDataBuilder, type Transaction } from '@stellar/stellar-sdk';
 import { EmptyenvError, toHex } from 'emptyenv';
 import type { Network, Pending } from '../src/network.ts';
 import { Store } from '../src/store.ts';
@@ -163,6 +163,18 @@ test('a stuck server is recognized through the SDK and through a saved transfer'
   } finally {
     rmSync(folder, { recursive: true });
   }
+});
+
+test('a purchase gives at most 3,000 test XLM', async () => {
+  const { server } = network;
+  const send = server.sendTransaction.bind(server);
+  let most: string | undefined;
+  mock.method(server, 'sendTransaction', (transaction: Transaction) => {
+    for (const operation of transaction.operations) if (operation.type === 'pathPaymentStrictReceive') most = operation.sendMax;
+    return send(transaction);
+  });
+  await SENDERS.buyUsdc.start()();
+  assert.equal(Number(most), 3_000);
 });
 
 test('a purchase is saved before it is sent', async () => {

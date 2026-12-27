@@ -120,6 +120,17 @@ export class DeployBench implements Deployed {
     this.#progress().save(change as Partial<Steps>);
   }
 
+  get progressFile(): string {
+    return this.#progress().file;
+  }
+
+  /** Edits the file by hand, as a message can ask. */
+  editProgress(edit: (steps: Record<string, unknown>) => void): void {
+    const steps = JSON.parse(readFileSync(this.progressFile, 'utf8')) as Record<string, unknown>;
+    edit(steps);
+    writeFileSync(this.progressFile, JSON.stringify(steps));
+  }
+
   /** A file of the repository. */
   read(file: string): string {
     return readFileSync(join(this.root, file), 'utf8');

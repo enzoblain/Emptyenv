@@ -22,7 +22,8 @@ const HELP = `npm run deploy -- [options]
   --test-xlm                    pay test XLM if nobody sells test USDC
   --preview-transaction <hash>  refusal made by hand on the preview deployment
 
-Run it again after an interruption: it continues, and never creates or pays twice.`;
+Run it again after an interruption: it continues, and never creates or pays twice.
+Only a test payment older than 20 hours is made again, if the preview still needs one.`;
 
 const root = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 

@@ -132,6 +132,18 @@ function withdrawal(): string[] {
   return ['withdraw', '--account', ACCOUNT, '--to', Keypair.random().publicKey(), '--amount', '1', '--owner', 'test'];
 }
 
+test('withdraw: after a failure on the ledger, the command waits until the approval is dead', async () => {
+  const command = withdrawal();
+  const start = network.ledger;
+  // One ledger every five seconds.
+  Object.defineProperty(network, 'ledger', { get: () => start + Math.floor(bench.elapsed / 5_000) });
+  network.fails = true;
+  await assert.rejects(run(command, store), /failed on the ledger/);
+  assert.match(printed.join('\n'), /Waiting until this approval/);
+  // Before that, anyone could still send the public approval again.
+  assert.ok(network.ledger > start + 50, `only ${network.ledger - start} ledgers later`);
+});
+
 test('withdraw: running it again after an outage does not withdraw twice', async () => {
   const command = withdrawal();
   network.onSend = () => {

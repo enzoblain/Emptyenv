@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
+import { EmptyenvError } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { FakeTestnet } from '../../cli/test/shared/fake-testnet.ts';
 import { POST as attack } from '../app/api/attack/[name]/route.ts';
@@ -11,6 +12,7 @@ import { POST as send } from '../app/api/payment/send/route.ts';
 import { GET as status } from '../app/api/status/route.ts';
 import { place, TEST_PROJECT } from '../lib/server/identity.ts';
 import { count, resetLimits } from '../lib/server/limits.ts';
+import { toProblem } from '../lib/server/problem.ts';
 import { forgetStatus } from '../lib/server/status.ts';
 import { respond } from '../lib/server/respond.ts';
 import type { AttackResult, EnvironmentList, Problem, Recorded, Status } from '../lib/types.ts';
@@ -103,6 +105,23 @@ test('a replay needs a payment, then is refused', async () => {
   assert.equal(result.attacked!.transaction, (paid.checks[0]!.evidence as { transaction: string }).transaction);
 });
 
+test('a replay of a token that is over is refused for its date', async () => {
+  await pay();
+  const today = Date.now();
+  mock.method(Date, 'now', () => today + 24 * 3_600_000);
+  forgetStatus();
+  const result = await run('replay');
+  assert.deepEqual(results(result), ['refused, 19 Expired', 'refused, 16 WrongAudience']);
+  assert.ok(allAsExpected(result));
+});
+
+test('a replay copies a payment of the site, not a later one of another amount', async () => {
+  const paid = await pay();
+  testnet.account.forgets.add(18);
+  assert.equal(results(await run('preview'))[0], 'accepted', 'a small payment was made');
+  assert.equal((await run('replay')).attacked!.transaction, (paid.checks[0]!.evidence as { transaction: string }).transaction);
+});
+
 test('preview is refused, and production accepted for the same payment', async () => {
   const result = await run('preview');
   assert.deepEqual(results(result), ['refused, 18 WrongEnvironment', 'accepted']);
@@ -184,6 +203,40 @@ test('a held payment names the empty fee key, and can be followed afterwards', a
   assert.equal((await json<AttackResult>(send(post(held)))).checks[0]!.actual, 'accepted');
 });
 
+test('a held payment names the empty account, and can be followed afterwards', async () => {
+  const [held, made] = [await authorize(), await authorize()];
+  await send(post(made));
+  testnet.accountBalance = 9_999_999n;
+  const { sent } = testnet;
+  assert.equal((await json(send(post(held)))).problem!.code, 'funds');
+  assert.equal((await json<AttackResult>(send(post(made)))).checks[0]!.actual, 'accepted');
+  assert.equal(testnet.sent, sent, 'nothing is tried');
+});
+
+test('an account with too little money says so: first for a payment, then for the attacks', async () => {
+  testnet.accountBalance = 9_999_999n;
+  const low = await now();
+  assert.deepEqual([low.blocked?.code, low.attacksBlocked], ['funds', undefined]);
+  testnet.accountBalance = 999_999n;
+  assert.equal((await now()).attacksBlocked?.code, 'funds');
+  assert.equal((await run('steal')).problem!.code, 'funds');
+});
+
+test('a paused account stops everything, with the reason', async () => {
+  testnet.account.accept('set_paused', [true], []);
+  const { blocked, attacksBlocked } = await now();
+  assert.deepEqual([blocked?.code, attacksBlocked?.code], ['paused', 'paused']);
+  assert.equal((await json(start(post()))).problem!.code, 'paused');
+});
+
+test('a held payment that is too old is expired, and one that the ledger forgot is of unknown result', async () => {
+  const payment = await authorize();
+  testnet.ledger += 1_000;
+  assert.equal((await json(send(post(payment)))).problem!.code, 'expired');
+  const forgotten = new EmptyenvError('uncertain', 'too late to know', { retry: 'check' });
+  assert.equal(toProblem(forgotten).code, 'unclear');
+});
+
 test('a silent testnet gives a clear answer that leaks nothing', async () => {
   process.env.STELLAR_RPC_URL = 'https://rpc.example.invalid/private-access-key';
   const payment = await authorize();
@@ -241,7 +294,17 @@ test('a changed or invented payment is refused', async () => {
 });
 
 test('other sites and unknown attacks get nothing', async () => {
-  assert.equal((await json(start(post(undefined, { 'sec-fetch-site': 'cross-site' })))).problem!.code, 'wrong-place');
+  const payment = await authorize();
+  const elsewhere = { 'sec-fetch-site': 'cross-site' };
+  const { sent } = testnet;
+  for (const answer of [
+    start(post(undefined, elsewhere)),
+    send(post(payment, elsewhere)),
+    attack(post(undefined, elsewhere), { params: Promise.resolve({ name: 'steal' }) }),
+  ]) {
+    assert.equal((await json(answer)).problem!.code, 'wrong-place');
+  }
+  assert.equal(testnet.sent, sent);
   assert.equal((await attack(post(), { params: Promise.resolve({ name: 'constructor' }) })).status, 404);
 });
 

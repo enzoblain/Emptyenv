@@ -26,7 +26,7 @@ You need Node 24 or later, a free Vercel account (the Hobby plan is enough), and
 4. When the browser opens, create the passkey, then approve once with it. This passkey owns the account.
 5. At the end, put the changed files in a pull request with the commands it prints.
 
-If it stops, read the message and run `npm run deploy` again: it continues, and never creates or pays twice. After a `STOP`, it stops again: the result is kept. To see the plan first: `npm run deploy -- --dry-run`.
+If it stops, read the message and run `npm run deploy` again: it continues, and never creates or pays twice. One exception: if it stopped before the preview was refused, and its test payment is more than 20 hours old, it makes a new one. After a `STOP`, it stops again: the result is kept. To see the plan first: `npm run deploy -- --dry-run`.
 
 ## What can stop it
 
@@ -40,6 +40,7 @@ If it stops, read the message and run `npm run deploy` again: it continues, and 
 | `... is not public: Vercel asks for a sign-in` | The team protects production too. Change the setting that the message names, then run the command again. |
 | `already has a project named ...` | That project was not made by this command, so it is left alone. Rename or delete it. |
 | `Nobody sells ... test USDC` | Try later, or add `-- --test-xlm`. |
+| `The payment has no known result`, or a purchase that `stays unknown` | Follow the message: look on the explorer, then change the one field it names in `.emptyenv/deploy/progress.json`. Never delete that folder. |
 | `A temporary access to the previews ... may remain` | Run the command again to remove it, or remove it where the message says. |
 | `The project ... was deleted or renamed` | The account only trusts that project. Follow the message. |
 | `do this step by hand` | The preview could not be reached. Follow the message: one click, then one command. |

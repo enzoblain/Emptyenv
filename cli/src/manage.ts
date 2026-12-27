@@ -137,7 +137,7 @@ async function missingKeys({ network, account }: Context): Promise<OwnerAction[]
   for (const key of await fetchSigningKeys(issuer)) {
     if ((await readKey(network, account, key.kid)) === null) actions.push(ownerActions.addKey(key));
   }
-  if (actions.length === 0) console.log('The account already trusts every published key.');
+  if (actions.length === 0) console.log('The account already knows every published key; a new one waits for its delay.');
   return actions;
 }
 
