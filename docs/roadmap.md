@@ -2,7 +2,7 @@
 
 Who builds what, and when, until the Stellar Hacks: Full Orbit submission. Every agent picks its task here and works only on it.
 
-Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets.
+Last updated: 2026-12-27. All times are Europe/Paris (UTC+1). Days are targets.
 
 ## Who is who
 | Person | Role | Time zone | Owns (folders) |
@@ -54,6 +54,7 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 | T17 | What third parties already measured or documented, a sourced problem, a comparison table and a README whose first screen is enough | Dec 26 | T16 | `docs/sourced-claims` | README.md, docs/ | Every figure and statement about others links to a source read for this task; third-party measurements are named as such and dated; [comparison.md](comparison.md) gives the source of each cell; the README is not longer than before; [problem.md](problem.md#other-evidence) says that the evidence of demand is weak; the list below matches the new wording | ✅ |
 | T18 | Two long files of the contract split by responsibility, with the same compiled bytes, and file sizes checked in CI | Dec 26 | T17 | `refactor/contract-split` | soroban/, .github/, docs/ | No source file of `soroban/` is over 300 lines; the build gives the bytes of `contracts/emptyenv_account.wasm` on macOS and Linux; the contract's tests are the same; the `file-size` job is required by `ci`, passes on the whole repository without an exception, and fails on a source file of 301 lines and a test file of 501 | ✅ |
 | T19 | An account that is not lost when the network drops during its creation, and a passkey page that also opens in a container | Dec 26 | T18 | `fix/account-creation-recovery` | cli/, docs/, test commands | With the network cut after, during and before the creation, the command says whether an account exists and how to continue, and its address and passkey are saved before the transaction leaves; the passkey page holds one port on both 127.0.0.1 and ::1, so that no other program answers for `localhost`, works without IPv6, and creates and uses a passkey in Chrome; a test that hangs fails after three minutes | ✅ |
+| T20 | Tests for limits that could change unnoticed: when a payment may be made again, and what the constructor refuses | Dec 27 | T19 | `test/time-limits-and-constructor` | sdk/test/, soroban/src/test/, .githooks/, README.md, docs/ | Both sides of each limit are tested and fail when the limit moves; the contract's bytes are unchanged; the README names the RPC server's effect on a signature's lifetime; the hook also scans files with a NUL byte and lines that start with `++` | ✅ |
 
 ### Sentences to update after the live run (T4c)
 
