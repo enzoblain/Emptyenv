@@ -90,11 +90,13 @@ If the reply is `no OIDC token`, check the OIDC setting in the project's *Settin
 - `reexchange` is `yes`: **fall back to [Vercel KMS](https://vercel.com/docs/kms) with a P-256 key (`ES256`)**, with the cap in the contract. One published token would otherwise authorize any later payment within the rules until it expires.
 - `inconclusive` after several runs: treat it as `yes`.
 
-KMS avoids the problem because the ledger then shows a signature over one call, not a token that Vercel would exchange. It has costs:
+KMS with `ES256` avoids the problem because the ledger then shows a signature over one call, not a token that Vercel would exchange. It has costs:
 
 - KMS is in [beta](https://vercel.com/docs/kms), and each signature is billed.
 - The project and environment are checked by a [KMS project grant](https://vercel.com/docs/kms/concepts/project-grants), no longer by the contract. The chain only proves that the KMS key signed.
-- The documentation lists the `ES*` family without naming curves; `ES256` means P-256 in [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-3.4). Signing with it is untested.
+- The documentation lists `ES256` without naming its curve; `ES256` means P-256 in [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-3.4). Signing with it is untested.
+
+**A second route, documented and untested:** KMS also signs `RS256` tokens with a `kid`, `nbf`, `exp` and claims imposed by the grant, so the present contract might read one unchanged. Vercel does not document the size of the RSA key, the exact `iss`, whether `aud` is kept as given, or the limits. A thief with a function token could also choose a long lifetime. [What it needs and what it changes](architecture.md#a-token-signed-by-kms-rs256-documented-untested). It does not change when to leave OIDC, only what could replace it. Before any choice, sign one such token and check it against the contract.
 
 If re-exchange works but no accepted path ends with `actorAudience: platform`, the contract could instead accept only tokens whose `act.aud` is the platform's default audience. A path through the default audience may defeat this. It is an untested idea that relies on one changelog entry, and not a replacement for the rule above.
 

@@ -27,13 +27,13 @@ git clone https://github.com/enzoblain/Emptyenv.git && cd Emptyenv && npm run de
 
 ## The open question
 
-A payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, [measured that refusal](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) on its own Vercel team on 2026-11-25. Ours is still to do: [`npm run deploy`](docs/deploy.md) starts with it. If Vercel accepts, we must switch to [Vercel KMS](https://vercel.com/docs/kms), which is [not built](docs/architecture.md#switching-to-vercel-kms). [What is known](docs/token-spike.md#measured-by-a-third-party).
+A payment publishes its token on the ledger, so Vercel must refuse to exchange that token for a new one. Kilo, a third party, [measured that refusal](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) on its own Vercel team on 2026-11-25. Ours is still to do: [`npm run deploy`](docs/deploy.md) starts with it. If Vercel accepts, we must switch to [Vercel KMS](https://vercel.com/docs/kms), which is [not built](docs/architecture.md#switching-to-vercel-kms). [Details](docs/token-spike.md#measured-by-a-third-party).
 
 ## Recorded run
 
-![Recording of the local demo site, whose banner says that its tokens are not from Vercel: a payment is accepted, then each theft, a replay and a preview's token are refused.](docs/images/demo-site.webp)
+![Recording of the local demo site, whose banner says its tokens are not from Vercel: a payment is accepted, then each theft, a replay and a preview's token are refused.](docs/images/demo-site.webp)
 
-56 seconds, looping: the local site on testnet, 2026-12-25. **This is not a run on Vercel:** a local test issuer plays it. Captions added, waits shortened. [Its account and transactions](docs/testnet.md#the-recording).
+56 seconds: the local site on testnet, 2026-12-25. **This is not a run on Vercel:** a local test issuer plays it. Captions added, waits shortened. [Its account and transactions](docs/testnet.md#the-recording).
 
 ## The demo
 
@@ -83,8 +83,8 @@ const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
 - **Each new recipient needs the owner's passkey:** not for paying unknown customers.
 - **Whoever can deploy to production can pay within the rules;** so can malicious code there, or a stolen function token. Trust the build and its dependencies too: we know of [no way to tell its token](docs/architecture.md#limits) from a function's.
 - **`vercel env pull` should not be enough to pay.** Kilo, not us, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that pulled tokens say `environment: development`, which the contract refuses.
-- **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference), and Kilo [measured](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that a token exchanged from it keeps the same expiry.
-- **A burst of more than about 100 payments may fail:** each needs an exchange, and Kilo [got about 100](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), then errors for up to about 65 seconds.
+- **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference), and Kilo [measured the same day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that a token exchanged from it keeps the same expiry.
+- **A burst of more than about 100 payments may fail:** each needs an exchange, and Kilo [got about 100 that day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), then errors for up to about 65 seconds.
 - **Vercel is trusted:** whoever holds its signing key can pay within the rules. If it changes, payments stop until the owner adds the new key and its delay (1 hour to 30 days) passes.
 - **A stolen passkey can withdraw everything.** A lost one cannot be recovered.
 - **A stolen fee key spends its own XLM and blocks payments,** not the account's money.
@@ -116,7 +116,7 @@ The live run on Vercel with [`npm run deploy`](docs/deploy.md), so far tested ag
 
 ## Getting started
 
-Node 24 or later. For the contract, also Rust 1.97.1 with the `wasm32v1-none` target and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.0.
+Node 24 or later. For the contract, Rust 1.97.1 with the `wasm32v1-none` target and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.0.
 
 ```bash
 npm ci                             # install and build
