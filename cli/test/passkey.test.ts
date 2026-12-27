@@ -1,71 +1,131 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import dns from 'node:dns';
 import { request } from 'node:http';
-import { mock, test } from 'node:test';
-import { isApprovedBy } from '../src/owner.ts';
+import { createServer, Server } from 'node:net';
+import { afterEach, mock, test } from 'node:test';
+import { type Assertion, isApprovedBy } from '../src/owner.ts';
 import { PasskeyOwner, PasskeyPage } from '../src/passkey.ts';
 import { findChrome, openTestBrowser } from './browser.ts';
 
 const REQUEST = { title: 'Pause server payments', details: [['Account', 'C<b>ABC</b>']] as [string, string][] };
 const HASH = createHash('sha256').update('call').digest();
 
+const pages: PasskeyPage[] = [];
+const servers: Server[] = [];
+// Also after a failure: an open server would keep the test run alive.
+afterEach(async () => {
+  await Promise.all(pages.splice(0).map((page) => page.close('Stopped')));
+  for (const server of servers.splice(0)) server.close();
+});
+
 /** Opens a page without a browser and starts one request on it. */
-async function openPage() {
+async function openPage<T = Assertion>(ask = (page: PasskeyPage) => page.approve(HASH, REQUEST) as Promise<T>) {
   const opened = Promise.withResolvers<string>();
   const page = new PasskeyPage(opened.resolve);
-  const answer = page.approve(HASH, REQUEST);
-  answer.catch(() => {});
+  pages.push(page);
+  const answer = ask(page);
+  // Fails too if the page cannot open: its address then never comes.
+  answer.catch(opened.reject);
   const url = await opened.promise;
   return { page, answer, url, origin: new URL(url).origin };
+}
+
+const openCreation = () => openPage((page) => page.create('Emptyenv prj_test'));
+
+/** Asks one address for the page, under the name that a browser would send. */
+const statusAt = (address: string, url: string, host = new URL(url).host) =>
+  new Promise<number | undefined>((resolve, reject) => {
+    const { port, pathname } = new URL(url);
+    request({ host: address, port, path: pathname, headers: { host } }, (response) => resolve(response.resume().statusCode))
+      .on('error', reject)
+      .end();
+  });
+
+/** Runs `before` ahead of each attempt to listen on ::1. */
+function beforeIpv6(before: (server: Server, port: number) => boolean | Promise<boolean>) {
+  const { listen } = Server.prototype as unknown as { listen: (this: Server, ...args: unknown[]) => Server };
+  return mock.method(Server.prototype, 'listen', function (this: Server, ...args: unknown[]) {
+    servers.push(this);
+    if (args[1] !== '::1') return listen.apply(this, args);
+    void Promise.resolve(before(this, args[0] as number)).then((goOn) => goOn && listen.apply(this, args));
+    return this;
+  } as never);
 }
 
 const post = (url: string, origin: string, body: object) =>
   fetch(`${url}answer`, { method: 'POST', headers: { origin }, body: JSON.stringify(body) });
 
 test('the page only answers itself', async () => {
-  const { page, answer, url, origin } = await openPage();
+  const { answer, url, origin } = await openPage();
   assert.equal((await fetch(origin)).status, 404);
   assert.equal((await fetch(url)).status, 200);
   assert.equal((await post(url, 'http://localhost:1', { step: 1, rejected: true })).status, 404);
   assert.equal((await post(url, origin, { step: 0, rejected: true })).status, 409);
   assert.equal((await post(url, origin, { step: 1, rejected: true })).status, 204);
   await assert.rejects(answer, /Rejected/);
-  await page.close('Done');
 });
 
-test('the page is on 127.0.0.1, even where localhost means ::1', async () => {
-  // As in a container without IPv6, where a client only tries 127.0.0.1.
-  const lookup = mock.method(dns, 'lookup', (name: string, _all: object, done: (error: null, found: object[]) => void) =>
-    done(null, [name === 'localhost' ? { address: '::1', family: 6 } : { address: name, family: 4 }]),
-  );
-  const { page, answer, url } = await openPage().finally(() => lookup.mock.restore());
-  const { host, port, pathname } = new URL(url);
-  assert.equal(host, `localhost:${port}`, 'the passkey belongs to localhost');
-  const status = await new Promise((resolve, reject) => {
-    request({ host: '127.0.0.1', port, path: pathname, headers: { host } }, (response) => resolve(response.resume().statusCode))
-      .on('error', reject)
-      .end();
-  });
-  assert.equal(status, 200);
+test('the page holds both addresses that localhost can mean, until it closes', async () => {
+  const { page, url } = await openPage();
+  assert.equal(new URL(url).hostname, 'localhost', 'the passkey belongs to localhost');
+  for (const address of ['127.0.0.1', '::1']) assert.equal(await statusAt(address, url), 200, address);
   await page.close('Done');
-  await assert.rejects(answer, /closed/);
+  for (const address of ['127.0.0.1', '::1']) await assert.rejects(statusAt(address, url), /ECONNREFUSED/, address);
 });
+
+test('the page only answers to its own name', async () => {
+  const { url } = await openPage();
+  const { port } = new URL(url);
+  // Another site can point its own domain at this computer.
+  for (const host of [`rebound.example:${port}`, `127.0.0.1:${port}`, 'localhost']) {
+    assert.equal(await statusAt('127.0.0.1', url, host), 404, host);
+  }
+});
+
+test('a port that another program has on ::1 is not used', async (t) => {
+  const other = createServer();
+  let taken = 0;
+  const listening = beforeIpv6(async (_server, port) => {
+    if (taken) return true;
+    taken = port;
+    await new Promise<void>((resolve) => other.once('listening', resolve).listen({ port, host: '::1' }));
+    return true;
+  });
+  t.after(() => listening.mock.restore());
+  const { url } = await openPage();
+  assert.ok(taken);
+  assert.notEqual(Number(new URL(url).port), taken);
+  assert.equal(await statusAt('::1', url), 200);
+  await assert.rejects(statusAt('127.0.0.1', `http://localhost:${taken}/`), /ECONNREFUSED/, 'the first port is given back');
+});
+
+test('the page gives up when no port is free on ::1', async (t) => {
+  const listening = beforeIpv6((server) => server.emit('error', Object.assign(new Error('taken'), { code: 'EADDRINUSE' })) && false);
+  t.after(() => listening.mock.restore());
+  await assert.rejects(openPage(), /taken/);
+  assert.equal(listening.mock.callCount(), 20, 'ten ports, on two addresses');
+});
+
+for (const code of ['EADDRNOTAVAIL', 'EAFNOSUPPORT']) {
+  test(`the page works without IPv6 (${code})`, async (t) => {
+    const listening = beforeIpv6((server) => server.emit('error', Object.assign(new Error('no IPv6'), { code })) && false);
+    t.after(() => listening.mock.restore());
+    const { url } = await openPage();
+    assert.equal(await statusAt('127.0.0.1', url), 200);
+  });
+}
 
 test('an incomplete answer is refused', async () => {
-  const { page, answer, url, origin } = await openPage();
+  const { answer, url, origin } = await openPage();
   await post(url, origin, { step: 1, result: { authenticatorData: 5 } });
   await assert.rejects(answer, /incomplete/);
-  await page.close('Done');
 });
 
 // CI sets CHROME_PATH, so this can only be skipped on a developer's machine.
 const chrome = findChrome();
 test('creates and uses a real passkey in Chrome', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
-  const opened = Promise.withResolvers<string>();
-  const page = new PasskeyPage(opened.resolve);
-  const created = page.create('Emptyenv prj_test');
-  const browser = await openTestBrowser(chrome!, await opened.promise);
+  const { page, answer: created, url } = await openCreation();
+  const browser = await openTestBrowser(chrome!, url);
   const stop = browser.confirmEveryStep();
   try {
     const { publicKey, credentialId } = await created;
@@ -124,10 +184,8 @@ const pageAt = (title: string) => `new Promise((resolve) => { const timer = setI
 }, 50); })`;
 
 test('the page never offers to retry when only the terminal is gone', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
-  const opened = Promise.withResolvers<string>();
-  const page = new PasskeyPage(opened.resolve);
-  const created = page.create('Emptyenv prj_test');
-  const browser = await openTestBrowser(chrome!, await opened.promise);
+  const { url } = await openCreation();
+  const browser = await openTestBrowser(chrome!, url);
   try {
     await browser.evaluate(pageAt('Create the owner passkey'));
     // The passkey works, but its answer is not accepted.
@@ -140,9 +198,7 @@ test('the page never offers to retry when only the terminal is gone', { skip: !c
     assert.match(shown, /run the command again/);
     assert.doesNotMatch(shown, /passkey was not used|Create passkey/);
   } finally {
-    created.catch(() => {});
     await browser.close();
-    await page.close('Stopped');
   }
 });
 
