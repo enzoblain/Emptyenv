@@ -159,7 +159,7 @@ export class PasskeyPage {
     );
     try {
       const answer = await this.#answer.promise;
-      if (answer.rejected) throw new CliError('Rejected on the passkey page. Nothing was changed.');
+      if (answer.rejected) throw new CliError('Rejected on the passkey page. This action was not done.');
       return (answer.result ?? {}) as Record<string, unknown>;
     } finally {
       clearTimeout(timer);

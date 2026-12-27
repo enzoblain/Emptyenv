@@ -137,7 +137,7 @@ export async function runOwnerAction(
     const receipt = await call.settle();
     if (receipt) return receipt;
     throw error.kind === 'uncertain'
-      ? new RejectedError('The approval expired unused: nothing was changed. Run the command again.')
+      ? new RejectedError('The approval expired unused: this action was not done. Run the command again.')
       : error;
   }
 }
