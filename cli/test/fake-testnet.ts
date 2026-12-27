@@ -89,6 +89,8 @@ export class FakeTestnet {
   onSend: () => void = () => {};
   /** The server has dropped the period of earlier transactions. */
   forgets = false;
+  /** Answers, but from a ledger that never changes and holds no new transaction. */
+  frozen = false;
   /** Loses the transaction instead of including it. */
   drop = false;
   /** Refuses each transaction with this status instead of taking it. */
@@ -128,6 +130,8 @@ export class FakeTestnet {
   /** The account accepts no approval, not even its owner's. */
   refusesOwner = false;
 
+  readonly #frozenAt = now();
+
   install() {
     const server = rpc.Server.prototype as unknown as Record<string, (...args: never[]) => unknown>;
     const returned = new Map<string, xdr.ScVal>();
@@ -163,6 +167,7 @@ export class FakeTestnet {
     });
     mock.method(server, 'getTransaction', async (hash: string) => {
       this.beforeAnswer();
+      if (this.frozen) return { status: 'NOT_FOUND', latestLedgerCloseTime: this.#frozenAt, oldestLedgerCloseTime: now() - 86_400 };
       return {
         status: this.made.get(hash) ?? 'NOT_FOUND',
         returnValue: returned.get(hash),

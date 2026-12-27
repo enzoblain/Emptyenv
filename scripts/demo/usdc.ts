@@ -1,6 +1,7 @@
 import { Asset, type Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
-import { readAccount, toHex } from 'emptyenv';
-import { follow, formatAmount, type Network, type Pending, RejectedError } from '../../cli/src/network.ts';
+import { readAccount } from 'emptyenv';
+import { formatAmount, type Network, type Pending } from '../../cli/src/network.ts';
+import { sendOnce } from './send-once.ts';
 
 /** Circle's USDC on testnet: https://developers.circle.com/stablecoins/usdc-contract-addresses */
 export const USDC = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
@@ -25,45 +26,26 @@ export function buyUsdc(
   sent?: Pending,
   remember: (pending: Pending) => void = () => {},
 ): () => Promise<boolean> {
-  let pending = sent;
-  return async () => {
-    if (!pending) {
-      const source = await readAccount(server, feeKey.publicKey());
-      if (!source) throw new Error('the fee key has no account yet');
-      const transaction = new TransactionBuilder(source, { fee: '10000', networkPassphrase })
-        .addOperation(Operation.changeTrust({ asset: USDC }))
-        .addOperation(Operation.changeTrust({ asset: USDC, source: recipient.publicKey() }))
-        .addOperation(
-          Operation.pathPaymentStrictReceive({
-            sendAsset: Asset.native(),
-            sendMax: MOST_XLM,
-            destination: feeKey.publicKey(),
-            destAsset: USDC,
-            destAmount: formatAmount(amount, 7),
-          }),
-        )
-        .setTimeout(TRANSACTION_SECONDS)
-        .build();
-      transaction.sign(feeKey, recipient);
-      pending = {
-        hash: toHex(transaction.hash()),
-        deadline: Number(transaction.timeBounds?.maxTime ?? 0),
-      };
-      remember(pending);
-      const { status } = await server.sendTransaction(transaction);
-      if (status === 'ERROR' || status === 'TRY_AGAIN_LATER') {
-        pending = undefined;
-        throw new Error(`the network did not take the transaction (${status})`);
-      }
-    }
-    try {
-      if (await follow(server, pending)) return true;
-    } catch (error) {
-      // It failed on the ledger: nobody sells USDC at this price.
-      if (error instanceof RejectedError) return false;
-      throw error;
-    }
-    pending = undefined;
-    throw new Error('the transaction was not included in time');
+  const build = async () => {
+    const source = await readAccount(server, feeKey.publicKey());
+    if (!source) throw new Error('the fee key has no account yet');
+    const transaction = new TransactionBuilder(source, { fee: '10000', networkPassphrase })
+      .addOperation(Operation.changeTrust({ asset: USDC }))
+      .addOperation(Operation.changeTrust({ asset: USDC, source: recipient.publicKey() }))
+      .addOperation(
+        Operation.pathPaymentStrictReceive({
+          sendAsset: Asset.native(),
+          sendMax: MOST_XLM,
+          destination: feeKey.publicKey(),
+          destAsset: USDC,
+          destAmount: formatAmount(amount, 7),
+        }),
+      )
+      .setTimeout(TRANSACTION_SECONDS)
+      .build();
+    transaction.sign(feeKey, recipient);
+    return transaction;
   };
+  // If it failed on the ledger, nobody sells USDC at this price.
+  return sendOnce(server, build, () => true, () => false, sent, remember);
 }

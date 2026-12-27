@@ -19,10 +19,10 @@ import {
   type Receipt,
   refusalCode,
   REFUSALS,
-  toHex,
 } from 'emptyenv';
 import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
-import { follow, type Network, type Pending, RejectedError } from '../../cli/src/network.ts';
+import type { Network } from '../../cli/src/network.ts';
+import { sendOnce } from './send-once.ts';
 
 const INCLUSION_FEE = '10000';
 const TRANSACTION_SECONDS = 60;
@@ -31,6 +31,8 @@ const VALID_FOR_LEDGERS = 60;
 const ATTEMPTS = 6;
 const PAUSE_MS = 3_000;
 const STILL_WAITING_MS = 20_000;
+/** As long as `LedgerWatch` waits: after that, the server is stuck and the next attempt would wait as long. */
+const LONGEST_ATTEMPT_MS = 4 * 60_000;
 
 /** What the host says when an account rejects a proof without a code of its own. */
 export const NOT_AUTHORIZED = 'Error(Auth, InvalidAction)';
@@ -59,17 +61,19 @@ export class NoAnswer extends Error {}
  * Repeats `work` while testnet is slow or unreachable, and says so. `work` must
  * be harmless to repeat.
  *
- * @throws {NoAnswer} after the last attempt
+ * @throws {NoAnswer} after the last attempt, or one that waited four minutes
  */
 export async function patiently<T>(what: string, work: () => Promise<T>, say: (line: string) => void): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
+    const start = performance.now();
     const reminder = setInterval(() => say(`... still waiting for testnet: ${what}`), STILL_WAITING_MS);
     try {
       return await work();
     } catch (error) {
       // The message only: a network error carries its whole request.
       const message = error instanceof Error ? error.message : 'no reason given';
-      if (attempt === ATTEMPTS) throw new NoAnswer(`Testnet did not complete this step: ${what}. Last answer: ${message}`);
+      const tooLong = performance.now() - start >= LONGEST_ATTEMPT_MS;
+      if (attempt === ATTEMPTS || tooLong) throw new NoAnswer(`Testnet did not complete this step: ${what}. Last answer: ${message}`);
       say(`... testnet problem while trying to ${what}: ${message}`);
       say(`    trying again (${attempt + 1} of ${ATTEMPTS})`);
     } finally {
@@ -204,37 +208,18 @@ export function sendUnchecked(
   resources: xdr.SorobanTransactionData,
 ): () => Promise<Outcome> {
   const { server } = stage.network;
-  let pending: Pending | undefined;
-  return async () => {
-    if (!pending) {
-      const transaction = await build(stage, operation, resources);
-      transaction.sign(stage.feeKey);
-      const sent = {
-        hash: toHex(transaction.hash()),
-        deadline: Number(transaction.timeBounds?.maxTime ?? 0),
-      };
-      pending = sent;
-      // If this throws, the transaction may have arrived: the next attempt looks.
-      const { status } = await server.sendTransaction(transaction);
-      if (status === 'ERROR' || status === 'TRY_AGAIN_LATER') {
-        pending = undefined;
-        throw new Error(`the network did not take the transaction (${status})`);
-      }
-    }
-    const { hash } = pending;
-    try {
-      if (await follow(server, pending)) return { result: 'accepted', hash };
-      pending = undefined;
-    } catch (error) {
-      if (!(error instanceof RejectedError)) throw error;
-      const failed = await server.getTransaction(hash);
-      if (failed.status !== rpc.Api.GetTransactionStatus.FAILED) throw error;
-      const code = refusalCode(failed.diagnosticEventsXdr, stage.account);
-      // Without a code, the account may not be what refused it.
-      return code === undefined ? { result: 'failed for another reason', hash } : { ...refused(code), hash };
-    }
-    throw new Error('the transaction was not included in time');
+  const signed = async () => {
+    const transaction = await build(stage, operation, resources);
+    transaction.sign(stage.feeKey);
+    return transaction;
   };
+  return sendOnce<Outcome>(server, signed, (hash) => ({ result: 'accepted', hash }), async (hash, error) => {
+    const found = await server.getTransaction(hash);
+    if (found.status !== rpc.Api.GetTransactionStatus.FAILED) throw error;
+    const code = refusalCode(found.diagnosticEventsXdr, stage.account);
+    // Without a code, the account may not be what refused it.
+    return code === undefined ? { result: 'failed for another reason', hash } : { ...refused(code), hash };
+  });
 }
 
 /** Whether the contract code is on testnet. It is not after a testnet reset. */

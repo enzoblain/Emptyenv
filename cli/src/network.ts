@@ -8,10 +8,11 @@ import {
   rpc,
   scValToNative,
   StrKey,
+  type Transaction,
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
-import { hostError, readAccount, REFUSALS, toHex } from 'emptyenv';
+import { hostError, LedgerWatch, readAccount, REFUSALS, toHex } from 'emptyenv';
 import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 
@@ -82,6 +83,11 @@ export interface Pending {
   deadline: number;
 }
 
+/** What it takes to find a signed transaction again, once it was sent. */
+export function pendingOf(transaction: Transaction): Pending {
+  return { hash: toHex(transaction.hash()), deadline: Number(transaction.timeBounds?.maxTime ?? 0) };
+}
+
 /**
  * Sends one operation signed by `key`, for calls that no Emptyenv account
  * authorizes. Once sent, only a definite answer ends the wait.
@@ -106,16 +112,14 @@ export async function submit(
   if (rpc.Api.isSimulationError(simulation)) throw new CliError(explain(simulation.error, contract));
   const transaction = rpc.assembleTransaction(raw, simulation).build();
   transaction.sign(key);
-  const pending = {
-    hash: toHex(transaction.hash()),
-    deadline: Number(transaction.timeBounds?.maxTime ?? 0),
-  };
+  const pending = pendingOf(transaction);
   onSend?.(pending);
   let status: string | undefined;
   try {
     ({ status } = await server.sendTransaction(transaction));
   } catch {
-    // It may have arrived even though the answer did not.
+    // It may have arrived even though the answer did not. `sendOnce` of the
+    // demo throws here instead: it is repeated, and the outage announced.
   }
   if (status === 'ERROR' || status === 'TRY_AGAIN_LATER') {
     throw new RejectedError(`The network did not accept the transaction (${status}). Try again.`);
@@ -128,17 +132,23 @@ export async function submit(
 /** The transaction is known to have had no effect: sending another is safe. */
 export class RejectedError extends CliError {}
 
+/** The server is behind the network: until it moves again, no answer it gives is current. */
+export class StuckServerError extends CliError {}
+
 /**
  * Waits for the result of a transaction, through temporary network errors.
  *
  * @returns undefined if it never was included and no longer can be
  * @throws {RejectedError} if it failed
+ * @throws {StuckServerError} if the server shows no new ledger for four minutes
  * @throws {CliError} with its hash, if its result cannot be known
  */
 export async function follow(
   server: rpc.Server,
   { hash, deadline }: Pending,
 ): Promise<rpc.Api.GetSuccessfulTransactionResponse | undefined> {
+  // One for the whole wait: a failed request must not restart its count.
+  const watch = new LedgerWatch();
   for (let failures = 0; failures < MAX_FAILURES; ) {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS * (failures + 1)));
     let result: rpc.Api.GetTransactionResponse;
@@ -156,6 +166,11 @@ export async function follow(
     // The server forgets old transactions: silence then proves nothing.
     if (result.oldestLedgerCloseTime >= deadline - TRANSACTION_SECONDS) break;
     if (result.latestLedgerCloseTime > deadline) return undefined;
+    if (watch.isStuck(result.latestLedgerCloseTime)) {
+      throw new StuckServerError(
+        `The RPC server shows no new ledger for 4 minutes, so the result of transaction ${hash} is not known: it may have been made. Check ${transactionLink(hash)}, or set STELLAR_RPC_URL to another testnet server.`,
+      );
+    }
   }
   throw new CliError(
     `The result of transaction ${hash} is not known: it may have been made. Check ${transactionLink(hash)}.`,

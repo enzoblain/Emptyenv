@@ -6,7 +6,7 @@ import { type AccountConfig, accountAddress, checkAccount, sendAccount, WrongSet
 import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 import { fetchSigningKeys, vercelIssuer } from './issuer.ts';
-import { type Network, parseAmount, readDecimals, RejectedError, recipientAddress, testnet, tokenAddress } from './network.ts';
+import { type Network, parseAmount, readDecimals, RejectedError, recipientAddress, StuckServerError, testnet, tokenAddress } from './network.ts';
 import { COMMAND, required, type Values } from './options.ts';
 import type { Owner } from './owner.ts';
 import { checkOwner } from './owner-action.ts';
@@ -122,9 +122,14 @@ async function deploy(
     });
   } catch (error) {
     if (sent && !(error instanceof RejectedError)) {
+      // A server that is behind also answers "MissingValue" for an account that exists.
+      const next =
+        error instanceof StuckServerError
+          ? 'This server is behind, so its answer to the status command proves nothing. Open the link first: only if the transaction is missing there or failed, no account was made.'
+          : 'Wait two minutes, then run the status command below. If it fails with "MissingValue", no account was made: run create again.';
       throw new CliError(`${messageOf(error)}
 If it was made, the account is ${account}. Do not send money to it yet.
-Wait two minutes, then run the status command below. If it fails with "MissingValue", no account was made: run create again.
+${next}
 ${howToContinue(account, config.recipients, store)}`);
     }
     store.forgetAccount(account);
