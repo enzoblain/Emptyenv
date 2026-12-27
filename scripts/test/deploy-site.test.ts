@@ -86,7 +86,7 @@ test('a payment without a known result has a way out: not made, or made', async 
 for (const code of ['cap', 'refused']) {
   test(`a payment that the account refused (${code}) is said not to be made`, async () => {
     bench.site.instead = (path) => (path === '/api/payment/send' ? problem(code) : undefined);
-    await bench.stops(bench.run(), new RegExp(`was not made: the problem ${code}\n.*never pays twice`));
+    await bench.stops(bench.run(), new RegExp(`was not made: the problem ${code}\nRun the command again once the reason is gone`));
     assert.doesNotMatch(bench.printed.join('\n'), /no known result|not ready/);
     assert.ok(bench.steps.sealed);
     bench.site.instead = () => undefined;

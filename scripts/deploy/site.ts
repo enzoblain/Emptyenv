@@ -137,15 +137,15 @@ export async function payOnce(tools: SiteTools, progress: Progress, url: string,
 /** Says what is known of a payment that the site did not make, and how to go on. */
 function notPaid({ code, message }: Problem, file: string, account: string): string {
   if (code === 'cap' || code === 'refused') {
-    return `The account refused the payment, so it was not made: ${message}\nRun the command again once the reason is gone. It never pays twice.`;
+    return `The account refused the payment, so it was not made: ${message}\nRun the command again once the reason is gone.`;
   }
   if (code !== 'unclear') {
-    return `The payment has no known result: ${message}\nSolve this, then run the command again: it follows the same payment, and never pays twice.`;
+    return `The payment has no known result: ${message}\nSolve this, then run the command again: it follows the same payment.`;
   }
   return `The payment has no known result: ${message}
 To go on, wait ten minutes, so that it can no longer be made. Then look for it among the payments of ${contractLink(account)}.
 - If it is not there: in ${file}, delete the field "sealed" and its value, then run the command again. It makes a new payment.
-- If it is there: in the same file, replace the field "sealed" and its value by "payment": {"transaction": "<hash>", "ledger": <number>, "at": "<UTC time, like 2026-01-31T12:00:00Z>", "amount": "<amount, like 1>"}, then run the command again. It does not pay again.
+- If it is there: in the same file, replace the field "sealed" and its value by "payment": {"transaction": "<hash>", "ledger": <number>, "at": "<UTC time, like 2026-01-31T12:00:00Z>", "amount": "<amount, like 1>"}, then run the command again. It does not pay again, unless that payment is more than 20 hours old: the preview needs a recent one.
 Change nothing else, and never delete the folder: it holds the keys.`;
 }
 

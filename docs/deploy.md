@@ -26,7 +26,7 @@ You need Node 24 or later, a free Vercel account (the Hobby plan is enough), and
 4. When the browser opens, create the passkey, then approve once with it. This passkey owns the account.
 5. At the end, put the changed files in a pull request with the commands it prints.
 
-If it stops, read the message and run `npm run deploy` again: it continues, and never creates or pays twice. After a `STOP`, it stops again: the result is kept. To see the plan first: `npm run deploy -- --dry-run`.
+If it stops, read the message and run `npm run deploy` again: it continues, and never creates or pays twice. One exception: if it stopped before the preview was refused, and its test payment is more than 20 hours old, it makes a new one. After a `STOP`, it stops again: the result is kept. To see the plan first: `npm run deploy -- --dry-run`.
 
 ## What can stop it
 
