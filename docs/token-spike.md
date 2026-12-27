@@ -39,6 +39,7 @@ Neither Vercel's documentation nor the package's source settles it.
 | Exchanging an exchanged token is refused: status 401, "Token has already been exchanged" | a token read on the ledger could not be turned into one for another payment |
 | The exchanged token has the same `exp` as the function's token | it lives two hours at most, the [documented life](https://vercel.com/docs/oidc/reference) of a function token |
 | In a burst, about 100 exchanges succeed, then 429; the quota refills within about 65 seconds. It is shared by the project or the team, not kept per deployment. Slower steady rates passed: 25 every 3 seconds, 50 every 8 seconds; how long they ran is not stated | each payment needs its own exchange, so a burst of more than about 100 payments may fail |
+| A token from `vercel env pull` says `environment: development` and names the user, whether pulled for `preview`, `production` or `staging` | the contract would refuse it: a colleague who can only pull could not pay |
 | `scope` equals `sub` for function, custom-environment and personal tokens | `scope` does not tell what kind of token it is. Kilo concludes that a build's token cannot be told from a function's; it does not report measuring a build's token |
 
 What this does not prove for us:
@@ -89,11 +90,14 @@ If the reply is `no OIDC token`, check the OIDC setting in the project's *Settin
 - `reexchange` is `yes`: **fall back to [Vercel KMS](https://vercel.com/docs/kms) with a P-256 key (`ES256`)**, with the cap in the contract. One published token would otherwise authorize any later payment within the rules until it expires.
 - `inconclusive` after several runs: treat it as `yes`.
 
-KMS avoids the problem because the ledger then shows a signature over one call, not a token that Vercel would exchange. It has costs:
+KMS with `ES256` avoids the problem because the ledger then shows a signature over one call, not a token that Vercel would exchange. It has costs:
 
 - KMS is in [beta](https://vercel.com/docs/kms), and each signature is billed.
 - The project and environment are checked by a [KMS project grant](https://vercel.com/docs/kms/concepts/project-grants), no longer by the contract. The chain only proves that the KMS key signed.
-- The documentation lists the `ES*` family without naming curves; `ES256` means P-256 in [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-3.4). Signing with it is untested.
+- The documentation lists `ES256` without naming its curve; `ES256` means P-256 in [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-3.4). Signing with it is untested.
+- A thief with a function token could sign payments for later, valid for months, and the contract could not see it. [What the owner would have to do](architecture.md#a-signature-over-the-call-hash-es256).
+
+**A second route, documented and untested:** KMS also signs `RS256` tokens with a `kid`, `nbf`, `exp` and claims imposed by the grant, so the present contract might read one unchanged. Vercel does not document the size of the RSA key, the exact `iss`, whether `aud` is kept as given, or the limits. A thief with a function token could prepare payments here too, but the contract refuses a token while it has more than 24 hours left. [What it needs and what it changes](architecture.md#a-token-signed-by-kms-rs256-documented-untested). It does not change when to leave OIDC, only what could replace it. Before any choice, sign one such token and check it against the contract.
 
 If re-exchange works but no accepted path ends with `actorAudience: platform`, the contract could instead accept only tokens whose `act.aud` is the platform's default audience. A path through the default audience may defeat this. It is an untested idea that relies on one changelog entry, and not a replacement for the rule above.
 

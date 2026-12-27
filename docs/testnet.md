@@ -11,7 +11,7 @@ Run on 2026-12-25 on Stellar testnet (protocol 30), with throwaway keys, test XL
 
 ## How long this evidence lasts
 
-- **The tables stand alone:** each transaction has its link, result, ledger and time. Success or failure, ledger and time were read from the ledger on 2026-12-25; refusal codes are those reported during the runs.
+- **The tables stand alone:** each transaction has its link, result, ledger and time. Success or failure, ledger and time were read from the ledger on 2026-12-25; refusal codes are those reported during the runs. The explorer's page of a refused transaction shows only "Failed", not the code.
 - **Testnet RPC servers keep transactions and events for about seven days** (120,960 ledgers). The refusal codes can no longer be read from them afterwards.
 - **The explorer links depend on testnet not being reset.** A reset deletes every account and transaction here.
 - **`npm run demo` makes new evidence at any time.** It only reads transactions that it has just sent.

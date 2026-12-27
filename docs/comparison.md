@@ -17,8 +17,15 @@ Who holds the key, what the chain verifies, and whether a spending cap and a lis
 
 - **Vercel KMS and AWS KMS** publish no token and need no RSA verification written by hand. A contract that trusts such a key can add a cap and a list of recipients. That is our [fallback](token-spike.md#choice-and-switch-rule), which is [not built](architecture.md#switching-to-vercel-kms). Vercel [advises one issuer per project and environment](https://vercel.com/docs/kms#best-practices), so the separation exists there too, enforced by Vercel.
 - **OpenZeppelin's accounts** are a general library with more rules than ours. LetMeIn and Nilkey each added a token verifier to them, so a verifier like ours could be added too. We have not tried.
-- **Nilkey is ahead of us:** runs on testnet with real GitHub tokens, a public site and API, and a second repository that uses it.
+- **Nilkey** is ahead on live proof, for another use: it upgrades contracts from GitHub Actions and makes no payments. It has [runs on testnet with real GitHub tokens](https://github.com/lidxgoesgiri/nilkey/blob/main/evidence/README.md), a [public site](https://nilkey.vercel.app) and API, and a [second repository](https://github.com/lidxgoesgiri/nilkey-example) by the same author that uses it. Read again on 2026-12-27.
 - **LetMeIn** has a public site and a package on npm.
+
+## Why not a KMS key plus an OpenZeppelin account?
+
+It is a sound choice, and for many teams a simpler one to trust: no token is published, no RSA verification is written by hand, and the account can hold the cap. We have not tried it.
+
+- **What changes:** Vercel or AWS checks the project and the environment before it signs. The chain sees only a valid signature, not which deployment asked.
+- **What is left to build:** for OpenZeppelin's accounts we read ready-made helpers for [Ed25519 and passkeys](https://docs.openzeppelin.com/stellar-contracts/accounts/signers-and-verifiers) only. An Ed25519 key in AWS KMS fits the first. A Vercel KMS signature with `ES256` is not a passkey's, so it would need its own verifier contract.
 
 ## What Emptyenv does differently
 

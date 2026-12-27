@@ -29,13 +29,13 @@ Then:
 3. **The open question**: what is still to be measured on Vercel.
 4. **Recorded run**: the recording of the demo site.
 5. **The demo**: the one-command demo and the local site.
-6. **Claims and proof**: each claim with its test, file or transaction.
-7. **The problem**: who has it, with sourced facts, and how weak the evidence is.
-8. **In your payment code**: what the user prepares, then changes.
-9. **Limits**: what the project does not protect against or has not measured.
-10. **Similar projects**: a short table; the sources are in `docs/comparison.md`.
-11. **Unfinished, and next**: what would come after.
-12. **Built with Stellar**: where and how each sponsor technology is used, with links to the files.
+6. **Built with Stellar**: what the network gives that the project needs, in three lines, with links to the files.
+7. **Claims and proof**: each claim with its test, file or transaction.
+8. **The problem**: who has it, with sourced facts, and how weak the evidence is.
+9. **In your payment code**: what the user prepares, then changes.
+10. **Limits**: what the project does not protect against or has not measured.
+11. **Similar projects**: a short table; the sources are in `docs/comparison.md`.
+12. **Unfinished, and next**: what would come after.
 13. **Getting started**: setup that works in under 2 minutes on a clean machine.
 14. **Project structure**: short tree of the main folders.
 15. **Team and license**.

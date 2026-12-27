@@ -97,7 +97,7 @@ An AI coding agent, the one that wrote the script, read 50 matches drawn at rand
 
 Read on 2026-12-26. **None of it shows demand for Emptyenv:** it has no user, and we found no direct request for it.
 
-**Official guides that put a paying key in a variable.** We have not tried Emptyenv with either.
+**Official guides that put a paying key in a variable.** They show the habit, not Vercel apps: read again on 2026-12-27, neither page mentions Vercel. The quickstart runs two Node programs on your computer, and the platform's page gives settings for Kubernetes or a Docker container. We have not tried Emptyenv with either.
 
 - Stellar's [x402 quickstart](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) reads the payer's key from `STELLAR_PRIVATE_KEY` in `.env`. It warns that a secret key gives full access, and keeps `.env` files for hot wallets on testnet.
 - The Stellar Disbursement Platform is configured with [`DISTRIBUTION_SEED`](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp), the private key of the host's distribution account. Payments through the platform reached $4.5 million in the third quarter of 2026, over 13,484 payments ([Blockworks report](https://blockworks.com/api/investor-report/stellar-token-holder-report-q3-2026/pdf), page 13). The report does not say how these organizations keep their keys.
