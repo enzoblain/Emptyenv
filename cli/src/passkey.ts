@@ -17,6 +17,9 @@ const ANSWER_TIMEOUT_MS = 5 * 60_000;
 /** Shorter than any proxy or browser limit; the page asks again. */
 const POLL_MS = 25_000;
 const MAX_BODY = 16_384;
+const PORT_ATTEMPTS = 10;
+/** What a computer without IPv6 answers for ::1. */
+const NO_IPV6 = ['EADDRNOTAVAIL', 'EAFNOSUPPORT'];
 
 interface Step {
   id: number;
@@ -39,7 +42,8 @@ interface Step {
  * ask for this passkey, but never use it without the owner's approval.
  */
 export class PasskeyPage {
-  readonly #server: Server;
+  #servers: Server[] = [];
+  #port = 0;
   readonly #open: (url: string) => void;
   /** Stops other local pages and programs from finding this one. */
   readonly #path = `/${randomBytes(16).toString('hex')}/`;
@@ -52,12 +56,6 @@ export class PasskeyPage {
   /** @param open - shows the address to the owner; opens a browser by default */
   constructor(open: (url: string) => void = openBrowser) {
     this.#open = open;
-    this.#server = createServer((request, response) => {
-      this.#handle(request, response).catch(() => {
-        if (!response.headersSent) response.writeHead(400);
-        response.end();
-      });
-    });
   }
 
   /** Creates a passkey and returns what identifies it. */
@@ -102,16 +100,54 @@ export class PasskeyPage {
       new Promise((resolve) => (timer = setTimeout(resolve, 2_000))),
     ]);
     clearTimeout(timer);
-    this.#server.close();
-    this.#server.closeAllConnections();
+    this.#stopServing();
+  }
+
+  /**
+   * Takes one port on both addresses that `localhost` can mean. On 127.0.0.1
+   * alone, another program could take the port on ::1, which macOS tries first,
+   * and answer in this page's place.
+   */
+  async #serve(): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        this.#port = await this.#listen('127.0.0.1', 0);
+        await this.#listen('::1', this.#port);
+        return;
+      } catch (error) {
+        const { code = '' } = error as NodeJS.ErrnoException;
+        if (this.#servers.length > 0 && NO_IPV6.includes(code)) return;
+        this.#stopServing();
+        if (code !== 'EADDRINUSE' || attempt === PORT_ATTEMPTS) throw error;
+      }
+    }
+  }
+
+  /** @returns the port, chosen by the system if `port` is 0 */
+  async #listen(host: string, port: number): Promise<number> {
+    const server = createServer((request, response) => {
+      this.#handle(request, response).catch(() => {
+        if (!response.headersSent) response.writeHead(400);
+        response.end();
+      });
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject).listen(port, host, resolve);
+    });
+    this.#servers.push(server);
+    return (server.address() as AddressInfo).port;
+  }
+
+  #stopServing(): void {
+    for (const server of this.#servers.splice(0)) {
+      server.close();
+      server.closeAllConnections();
+    }
   }
 
   async #ask(step: Omit<Step, 'id'>): Promise<Record<string, unknown>> {
     if (!this.#opened) {
-      // `localhost` and not an IP address: a passkey needs a domain name.
-      await new Promise<void>((resolve, reject) => {
-        this.#server.once('error', reject).listen(0, 'localhost', resolve);
-      });
+      await this.#serve();
       this.#opened = true;
       this.#open(`${this.#origin}${this.#path}`);
     }
@@ -132,8 +168,9 @@ export class PasskeyPage {
     }
   }
 
+  /** `localhost` and not an IP address: a passkey needs a domain name. */
   get #origin(): string {
-    return `http://localhost:${(this.#server.address() as AddressInfo).port}`;
+    return `http://localhost:${this.#port}`;
   }
 
   #show(step: Omit<Step, 'id'>): void {

@@ -4,6 +4,6 @@
   "type": "module",
   "engines": { "node": "24.x" },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-timeout=180000"
   }
 }

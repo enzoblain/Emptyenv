@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "check": "tsc -p tsconfig.json",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test --test-timeout=180000 \"test/*.test.ts\""
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",

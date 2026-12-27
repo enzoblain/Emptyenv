@@ -166,6 +166,7 @@ export async function follow(
  * Calls a function that only reads.
  *
  * @throws {CliError} if it fails, for example when the contract does not exist
+ *   or the network does not answer
  */
 export async function read(
   network: Network,
@@ -175,12 +176,18 @@ export async function read(
 ): Promise<unknown> {
   // Reading needs no real account: nothing is signed or paid.
   const nobody = new Account(StrKey.encodeEd25519PublicKey(new Uint8Array(32)), '0');
-  const simulation = await network.server.simulateTransaction(
-    new TransactionBuilder(nobody, { fee: '100', networkPassphrase: network.networkPassphrase })
-      .addOperation(Operation.invokeContractFunction({ contract, function: functionName, args }))
-      .setTimeout(60)
-      .build(),
-  );
+  const call = new TransactionBuilder(nobody, { fee: '100', networkPassphrase: network.networkPassphrase })
+    .addOperation(Operation.invokeContractFunction({ contract, function: functionName, args }))
+    .setTimeout(60)
+    .build();
+  let simulation: rpc.Api.SimulateTransactionResponse;
+  try {
+    simulation = await network.server.simulateTransaction(call);
+  } catch (error) {
+    // The message only: a network error carries its whole request.
+    const reason = error instanceof Error ? error.message : 'no reason given';
+    throw new CliError(`Testnet did not answer while reading ${functionName} from ${contract}: ${reason}`);
+  }
   if (rpc.Api.isSimulationError(simulation)) {
     throw new CliError(`Reading ${functionName} from ${contract} failed: ${explain(simulation.error, 'account')}`);
   }

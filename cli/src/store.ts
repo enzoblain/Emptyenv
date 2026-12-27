@@ -61,12 +61,21 @@ export class Store {
 
   saveAccount(account: string, record: AccountRecord): void {
     this.#prepare();
-    writeFileSync(join(this.#folder, `${account}.json`), `${JSON.stringify(record, null, 2)}\n`);
+    writeFileSync(this.accountFile(account), `${JSON.stringify(record, null, 2)}\n`);
   }
 
   account(account: string): AccountRecord | undefined {
-    const file = join(this.#folder, `${account}.json`);
+    const file = this.accountFile(account);
     return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as AccountRecord) : undefined;
+  }
+
+  /** For an account that was not created after all. */
+  forgetAccount(account: string): void {
+    rmSync(this.accountFile(account), { force: true });
+  }
+
+  accountFile(account: string): string {
+    return join(this.#folder, `${account}.json`);
   }
 
   /** Remembers a transfer before it is sent, so that no run sends it twice. */
