@@ -20,7 +20,7 @@ const DAILY_CAP = 10n * UNIT + UNIT / 2n;
 
 /**
  * Makes everything the site needs on testnet, with throwaway keys and a test
- * issuer. Nothing is written to disk.
+ * issuer. No key is written to disk.
  *
  * @returns the environment of the site
  * @throws {NoAnswer} if testnet stays silent
