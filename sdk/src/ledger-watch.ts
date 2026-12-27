@@ -6,7 +6,11 @@
  */
 const STUCK_MS = 4 * 60_000;
 
-/** Notices a server that still answers, but no longer follows the network. */
+/**
+ * Notices a server that still answers, but no longer follows the network. For
+ * code that waits for a transaction of its own: make one for the whole wait, and
+ * ask it after each answer that is not final.
+ */
 export class LedgerWatch {
   #latest = -Infinity;
   // Elapsed time: a clock that is corrected meanwhile changes nothing.

@@ -3,7 +3,7 @@ import { type Keypair, Operation } from '@stellar/stellar-sdk';
 import { AuthorizedCall, EmptyenvError, type Receipt } from 'emptyenv';
 import { contractLink, transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
-import { follow, type Network, RejectedError, submit } from './network.ts';
+import { follow, isServerStuck, type Network, RejectedError, StuckServerError, submit } from './network.ts';
 import type { Owner } from './owner.ts';
 import { ownerActions, runOwnerAction } from './owner-action.ts';
 import { address, i128 } from './scval.ts';
@@ -144,7 +144,8 @@ async function forgetOnceKnown<T>(store: Store, work: () => Promise<T>): Promise
     }
     const pending = store.pending();
     if (!pending) throw error;
-    throw new CliError(
+    const Unknown = isServerStuck(error) ? StuckServerError : CliError;
+    throw new Unknown(
       `${error instanceof Error ? error.message : 'Unknown error.'}
 The next fund or withdraw looks for this transfer first, so running the command again does not repeat it.
 If its result stays unknown, look for it at ${pending.link} (${pending.what}). Then delete ${store.pendingFile} and run the command again only if the transfer is missing there.`,

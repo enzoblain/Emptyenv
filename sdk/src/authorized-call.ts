@@ -273,6 +273,7 @@ export class AuthorizedCall {
     return this.#error(
       'uncertain',
       `The RPC server shows no new ledger for 4 minutes, so it cannot tell whether the call was made. It may still be made until ledger ${this.validUntilLedger}.`,
+      { serverStuck: true },
     );
   }
 

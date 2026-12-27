@@ -27,6 +27,8 @@ export interface Bench {
   network: FakeTestnet;
   folder: string;
   store: Store;
+  /** Time spent waiting, in milliseconds: only pauses make it pass. */
+  readonly elapsed: number;
   /** Every line shown to the user, on both outputs. */
   printed: string[];
   /** What the command tried to reach outside the test. */
@@ -69,9 +71,23 @@ export function startBench(): Bench {
   for (const stream of ['log', 'error', 'warn'] as const) {
     mock.method(console, stream, (line: string) => printed.push(line));
   }
-  mock.method(globalThis, 'setTimeout', (callback: () => void) => setImmediate(callback));
+  let elapsed = 0;
+  mock.method(performance, 'now', () => elapsed);
+  mock.method(globalThis, 'setTimeout', (callback: () => void, ms = 0) => {
+    elapsed += ms;
+    return setImmediate(callback);
+  });
   process.env.FEE_PAYER_SECRET_KEY = Keypair.random().secret();
-  return { network, folder, store: new Store(folder), printed, escapes };
+  return {
+    network,
+    folder,
+    store: new Store(folder),
+    printed,
+    escapes,
+    get elapsed() {
+      return elapsed;
+    },
+  };
 }
 
 /** Undoes {@link startBench}. Fails if anything tried to leave the test. */

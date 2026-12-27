@@ -108,6 +108,14 @@ test("a rate limit is waited out", async () => {
   assert.deepEqual(waits, [1000, 60_000, 7000]);
 });
 
+test("a rate limit that never ends stops the count", async () => {
+  for (const headers of [{ "retry-after": "7" }, {}] as Record<string, string>[]) {
+    const { get, waits } = answering(...Array.from({ length: 50 }, () => refusal(429, "", headers)));
+    await assert.rejects(get("/repos/a/b"), /still refuses after 10 waits/);
+    assert.equal(waits.length, 10);
+  }
+});
+
 test("a server error is tried five times", async () => {
   const { get, waits } = answering(...Array.from({ length: 5 }, () => refusal(502, "")));
   await assert.rejects(get("/repos/a/b"), /502/);

@@ -1,6 +1,9 @@
 // Read-only GitHub REST calls that wait for the rate limit instead of failing.
 // The token is only ever put in the request header.
 
+/** Most rate limits waited out for one request: each wait should be the last. */
+const MAX_WAITS = 10;
+
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 export type Get = (path: string, accept?: string) => Promise<Response | null>;
@@ -14,10 +17,10 @@ export function github(token: string, log: (line: string) => void, request: type
   /**
    * @returns the response, or `null` when the repository is gone, empty or blocked.
    * @throws on any other answer, so that nothing unread is counted as not asking,
-   * after five attempts for network and server errors.
+   * after five attempts for network and server errors, and ten waits for the rate limit.
    */
   return async function get(path: string, accept = "application/vnd.github+json"): Promise<Response | null> {
-    for (let failures = 0; ; ) {
+    for (let failures = 0, waits = 0; ; ) {
       let response: Response;
       try {
         response = await request(`https://api.github.com${path}`, {
@@ -36,6 +39,8 @@ export function github(token: string, log: (line: string) => void, request: type
       const refusal = response.status === 403 || response.status === 429;
       const message = refusal ? await response.text() : "";
       if (response.status === 403 && /repository access blocked/i.test(message)) return null;
+      const limited = refusal && (retryAfter || exhausted || response.status === 429 || /rate limit/i.test(message));
+      if (limited && ++waits > MAX_WAITS) throw new Error(`GitHub still refuses after ${MAX_WAITS} waits for its rate limit`);
       // The headers decide: a rate limit can come with an empty body.
       if (refusal && (retryAfter || exhausted)) {
         const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;

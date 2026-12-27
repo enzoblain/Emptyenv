@@ -124,7 +124,8 @@ async function deploy(
     if (sent && !(error instanceof RejectedError)) {
       throw new CliError(`${messageOf(error)}
 If it was made, the account is ${account}. Do not send money to it yet.
-Wait two minutes, then run the status command below. If it fails with "MissingValue", no account was made: run create again.
+Wait two minutes, then open the link. Only if the transaction is missing there or failed, no account was made: run create again.
+Do not decide from the status command: a server that is behind answers "MissingValue" for an account that exists.
 ${howToContinue(account, config.recipients, store)}`);
     }
     store.forgetAccount(account);

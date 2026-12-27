@@ -82,11 +82,11 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 | `expired` | the authorization ran out unused |
 | `uncertain` | the network could not say what happened |
 
-**If the RPC server answers but shows no new ledger for 4 minutes,** `submit()` and `settle()` stop with `uncertain` and `retry: 'same'`: the payment may have been made, so submit the same call again. Give a function more than 4 minutes, or save the call before sending it: one that is stopped earlier reports nothing.
+**If the RPC server answers but shows no new ledger for 4 minutes,** `submit()` and `settle()` stop with `uncertain`, `retry: 'same'` and `serverStuck: true`: the payment may have been made, so submit the same call again. Give a function more than 4 minutes, or save the call before sending it: one that is stopped earlier reports nothing.
 
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
-With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it. `toHex(transaction.hash())` writes the hash as the network and explorers do, for the `Uint8Array` that stellar-sdk returns.
+With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it. `toHex(transaction.hash())` writes the hash as the network and explorers do, for the `Uint8Array` that stellar-sdk returns. If you wait for a transaction yourself, make one `LedgerWatch` for the whole wait: after each `getTransaction` that gives no result, `watch.isStuck(answer.latestLedgerCloseTime)` says whether the server has shown no new ledger for 4 minutes. The result is then unknown: do not pay again. The account command waits this way.
 
 ## Where the proof comes from
 
@@ -137,7 +137,8 @@ npm run emptyenv -- create --project prj_... --team my-team --cap 5 --recipient 
 
 - **A published key the contract cannot use** is skipped and named. The command fails only if none is left.
 - **After a network failure, run the command again.** `fund` and `withdraw` write the transfer to `.emptyenv/pending-transfer.json` before sending it. The next `fund` or `withdraw` looks for it first, for about five minutes at most: if it was made and you ask for the same one, nothing is sent again. The other owner actions can be repeated without harm.
-- **After a failure of `create`, read its last lines first.** The account's address and passkey are saved in `.emptyenv/` before the transaction leaves. The message says whether the account exists, does not exist or may exist, and gives the two commands that finish the check, `status` and `resume`. Running `create` again makes a second account.
+- **After a failure of `create`, read its last lines first.** The account's address and passkey are saved in `.emptyenv/` before the transaction leaves. The message says whether the account exists, does not exist or may exist, and gives the two commands that finish the check, `status` and `resume`. Running `create` again makes a second account. If it may exist, open the link in the message first: a server that is behind makes `status` fail for an account that exists.
+- **If the RPC server answers but shows no new ledger for 4 minutes,** a command stops waiting and says that the result is unknown. An owner action can take twice as long: once for its transaction, once for its approval. What was saved stays, so `fund` and `withdraw` continue as above. Open the link in the message, or set `STELLAR_RPC_URL` to another testnet server.
 - **If a transfer's result stays unknown,** for example after days, the command gives a link. Look for the transfer there, then delete `.emptyenv/pending-transfer.json`. Run the command again only if the transfer is missing.
 
 ### Keys
