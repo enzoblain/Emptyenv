@@ -36,6 +36,14 @@ test('a project whose creation had no answer is found again, not made twice', as
   bench.assertDeployedOnce();
 });
 
+test('an account with other settings than the ones asked for gets no money', async () => {
+  bench.testnet.account.cap = 1n;
+  // The attempt that creates it must already notice: it is not repeated once it succeeds.
+  await bench.stops(bench.run(), /create the account[\s\S]*does not have the requested settings/);
+  assert.equal(bench.testnet.deployed, 1);
+  assert.deepEqual([bench.steps.account, bench.steps.funded], [undefined, undefined]);
+});
+
 test('a project of the same name made by someone else is left alone', async () => {
   bench.setState({ projects: [{ id: 'prj_theirs', name: 'emptyenv-token-spike', createdAt: 1, env: {}, bypass: {} }] });
   await bench.stops(bench.run(), /did not create/);

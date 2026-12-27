@@ -243,6 +243,7 @@ for (const [what, trouble] of [
   ['a network lost before the transaction', { offline: true }],
   ['a transaction that is refused', { refusal: 'TRY_AGAIN_LATER' }],
   ['a transaction that fails', { fails: true }],
+  ['a transaction that is never included', { drop: true }],
 ] as const) {
   test(`create: ${what} leaves no account, and says so`, async () => {
     const { message } = await stopped(() => Object.assign(network, trouble));
