@@ -107,7 +107,7 @@ The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptye
 - A stolen passkey can withdraw everything. A lost one cannot be recovered.
 - A stolen fee key spends its own XLM and blocks payments, not the account's money.
 - The cap follows UTC days: up to twice the cap can leave around midnight.
-- Each payment publishes on the ledger the names and Vercel identifiers of the team and project, the environment and the deployment.
+- Each payment publishes on the ledger the names and Vercel identifiers of the team and project, the environment, the deployment and the plan of the team.
 - The RSA verification is written by hand and has not been audited: Soroban has no host function for it. It is tested with 275 official vectors, from Wycheproof and NIST: https://github.com/enzoblain/Emptyenv/blob/main/soroban/testdata/README.md
 - Vercel only, testnet only, no audit.
 

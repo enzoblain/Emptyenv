@@ -28,7 +28,7 @@ On [the live site](testnet.md#live-site) the issuer is Vercel. The one-command d
 | Production function of the project | pay allowed recipients in one token, under the daily cap | change a rule, call anything else |
 | Owner's passkey | everything, including withdrawing | |
 | Anyone who reads a used token on the ledger | nothing with that token, unless Vercel exchanges it for another audience. [Vercel refused](token-spike.md#measured-by-us) when we tried, on 2026-12-27; it does not document this | |
-| Thief of a payment token not used yet | [make that exact payment](#a-payment-token-stolen-before-use), once | change its recipient or amount, or exchange it |
+| Thief of a payment token not used yet | [make that exact payment](#a-payment-token-stolen-before-use), once | change its recipient or amount. Vercel refused to exchange such a token when we tried, once |
 
 ## Modules of the contract
 

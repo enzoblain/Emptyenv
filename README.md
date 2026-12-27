@@ -91,7 +91,7 @@ const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
 - **A stolen passkey can withdraw everything;** a lost one cannot be recovered. A stolen fee key spends its own XLM and blocks payments.
 - **A dishonest RPC server can [make a signature last longer](docs/sdk.md#what-a-dishonest-rpc-server-can-do).**
 - **The cap follows UTC days:** around midnight, up to twice the cap can leave.
-- **Each payment publishes** the names and Vercel identifiers of the team and project, the environment and the deployment.
+- **Each payment publishes** the names and Vercel identifiers of the team and project, the environment, the deployment and the plan of the team.
 - **The RSA verification is written by hand and has not been audited:** [Soroban has no host function for it](docs/architecture.md#limits). Tested with 275 [official vectors](soroban/testdata/README.md), from Wycheproof and NIST.
 
 ## Similar projects
