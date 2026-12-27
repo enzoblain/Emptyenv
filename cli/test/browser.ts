@@ -6,6 +6,8 @@ import { join } from 'node:path';
 /** A headless Chrome with a virtual passkey device: no person, real WebAuthn. */
 export interface TestBrowser {
   evaluate(expression: string): Promise<unknown>;
+  /** Gives the page this width, in CSS pixels. */
+  resize(width: number): Promise<unknown>;
   /** Presses the page's main button each time a new step appears. */
   confirmEveryStep(): () => void;
   close(): Promise<void>;
@@ -94,6 +96,8 @@ export async function openTestBrowser(chrome: string, url: string): Promise<Test
   };
   return {
     evaluate,
+    resize: (width) =>
+      send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId),
     confirmEveryStep() {
       const timer = setInterval(() => {
         evaluate(`(() => {

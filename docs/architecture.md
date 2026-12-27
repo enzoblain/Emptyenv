@@ -103,6 +103,7 @@ The price is documented: [$0.03 for 10,000 `RS256` signatures](https://vercel.co
 | [`sdk/src/authorize.ts`](../sdk/src/authorize.ts) | first simulation, check that the server asks for the requested call, signature |
 | [`sdk/src/authorized-call.ts`](../sdk/src/authorized-call.ts) | one authorization: sending, retries, waiting for the result |
 | [`sdk/src/usage.ts`](../sdk/src/usage.ts) | whether the ledger holds the authorization as used, which makes a retry safe |
+| [`sdk/src/ledger-watch.ts`](../sdk/src/ledger-watch.ts) | notices an RPC server that answers but shows no new ledger, which ends the wait |
 | [`sdk/src/saved-call.ts`](../sdk/src/saved-call.ts) | text of a saved call, readable by later versions |
 | [`sdk/src/transaction.ts`](../sdk/src/transaction.ts) | the transaction of a call: building, second simulation, fee key's signature |
 | [`sdk/src/authorization-entry.ts`](../sdk/src/authorization-entry.ts) | reading a signed entry and its token, and comparing it with the requested call; the demo and the site import it too |

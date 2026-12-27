@@ -210,7 +210,9 @@ test('create: a network lost after the creation leaves an account that can be us
   network.offline = false;
   const commands = [...message.matchAll(/npm run emptyenv -- (.+)/g)].map(([, command]) => command!.split(' '));
   assert.deepEqual(commands.map(([name]) => name), ['status', 'resume']);
+  assert.ok(commands[0]!.join(' ').endsWith(` --recipient ${ALICE}`));
   for (const command of commands) await run(command, new Store(bench.folder), page);
+  assert.match(output(), new RegExp(`^Recipient: +${ALICE}, allowed: yes$`, 'm'));
   assert.equal(network.created.length, 1);
   assert.deepEqual(network.calls, [{ contract: account, functionName: 'set_paused', args: [false] }]);
 });

@@ -24,6 +24,8 @@ Create
 
 Commands on an account (default: EMPTYENV_ACCOUNT_ID)
   status                              show the rules
+    --recipient <address>             also say whether the server can pay it; repeat it for several
+    --kid <id>                        also say whether this issuer key is trusted
   fund --amount <amount>              send tokens from the fee key
   pause | resume                      owner: stop or restart server payments
   set-cap --cap <amount>              owner: change the daily cap

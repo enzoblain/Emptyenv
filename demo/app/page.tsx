@@ -1,5 +1,6 @@
 import { connection } from 'next/server';
 import { Demo } from '../components/demo.tsx';
+import { ExplorerLink } from '../components/format.tsx';
 import { RecordedList } from '../components/recorded-list.tsx';
 import { place } from '../lib/server/identity.ts';
 import { toProblem } from '../lib/server/problem.ts';
@@ -7,6 +8,8 @@ import type { Place, Recorded } from '../lib/types.ts';
 import recorded from '../recorded.json' with { type: 'json' };
 
 const REPOSITORY = 'https://github.com/enzoblain/Emptyenv';
+/** The transaction that docs/testnet.md lists as the pause with the passkey. */
+const PAUSE = 'f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc';
 const RESULTS = recorded as Recorded[];
 
 export default async function Page() {
@@ -37,6 +40,10 @@ export default async function Page() {
           The money sits in a smart account on Stellar testnet. To pay, this server needs an identity token made for one
           exact payment, and the account checks it. The server keeps one small key, which only pays network fees.
         </p>
+        <p className="lead">
+          In an emergency, the owner pauses every payment with a passkey, as in{' '}
+          <ExplorerLink path={`tx/${PAUSE}`} label="this recorded pause" /> of another test account, approved with a virtual passkey in Chrome.
+        </p>
         {where && <Demo place={where} recorded={RESULTS} />}
         <section aria-labelledby="recorded">
           <h2 id="recorded">Recorded results</h2>
@@ -51,6 +58,7 @@ export default async function Page() {
           <ul className="plain">
             <li>Malicious code in the server can still pay, but only approved addresses and only up to the daily cap.</li>
             <li>A stolen fee key can spend its own XLM. Payments then stop until the server gets a new one.</li>
+            <li>A stolen passkey can withdraw everything: the daily cap does not limit the owner.</li>
             <li>The contract has not been audited. It runs on testnet, with money that has no value.</li>
           </ul>
           <p>

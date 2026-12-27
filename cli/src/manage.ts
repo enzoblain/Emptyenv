@@ -1,7 +1,7 @@
 /** The commands on an account that exists. */
 import { StrKey } from '@stellar/stellar-sdk';
 import type { Receipt } from 'emptyenv';
-import { readIdentity, readKey, readRules, type Rules } from './account.ts';
+import { isRecipient, readIdentity, readKey, readRules, type Rules } from './account.ts';
 import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 import { fetchSigningKeys } from './issuer.ts';
@@ -61,7 +61,9 @@ export async function manage(name: string, values: Values, store: Store, page: P
   return account;
 }
 
-async function statusCommand({ network, account, rules, decimals }: Context): Promise<void> {
+/** Checks the addresses before it shows anything. The contract cannot list whom it allows: it only answers for one. */
+async function statusCommand({ network, account, rules, decimals, values }: Context): Promise<void> {
+  const recipients = (values.recipient ?? []).map(recipientAddress);
   const [issuer, project] = await readIdentity(network, account);
   const balance = await readBalance(network, rules.token, account);
   console.log(`Account:     ${account}
@@ -71,6 +73,18 @@ Payments:    ${rules.paused ? 'paused' : 'allowed'}
 Daily cap:   ${formatAmount(rules.daily_cap, decimals)}, ${formatAmount(rules.spent_today, decimals)} paid today (UTC)
 Project:     ${project}
 Issuer:      ${issuer}`);
+  for (const recipient of recipients) {
+    console.log(`Recipient:   ${recipient}, allowed: ${(await isRecipient(network, account, recipient)) ? 'yes' : 'no'}`);
+  }
+  if (values.kid) console.log(`Issuer key:  ${values.kid}, trusted: ${await trust(network, account, values.kid)}`);
+}
+
+/** Whether tokens signed by this key are accepted: a new key has to wait. */
+async function trust(network: Network, account: string, kid: string): Promise<string> {
+  const key = await readKey(network, account, kid);
+  if (!key) return 'no';
+  const start = Number(key.active_at) * 1000;
+  return start <= Date.now() ? 'yes' : `not before ${new Date(start).toISOString()}`;
 }
 
 async function fundCommand(context: Context): Promise<void> {

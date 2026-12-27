@@ -233,3 +233,34 @@ test('status: a paused account is shown as paused', async () => {
   await command('status');
   assert.equal(field('Payments'), 'paused');
 });
+
+test('status: says whether the server can pay each address that is asked about', async () => {
+  network.recipients.add(ALICE);
+  await command('status');
+  assert.doesNotMatch(output(), /^(Recipient|Issuer key):/m, 'only when asked');
+  await command('status', '--recipient', ALICE, '--recipient', BOB);
+  assert.deepEqual(
+    [...output().matchAll(/^Recipient: +(.*)$/gm)].map(([, line]) => line),
+    [`${ALICE}, allowed: yes`, `${BOB}, allowed: no`],
+  );
+  assert.equal(network.sent, 0);
+});
+
+test('status: a wrong address is refused before anything is shown', async () => {
+  for (const wrong of ['alice', `${ALICE.slice(0, -1)}${ALICE.endsWith('A') ? 'B' : 'A'}`]) {
+    await assert.rejects(command('status', '--recipient', ALICE, '--recipient', wrong), new RegExp(`"${wrong}" is not an address`));
+  }
+  assert.equal(output(), '');
+});
+
+test('status: says whether an issuer key is trusted, and from when', async () => {
+  network.keys.set('known', new Uint8Array(256).fill(0x80));
+  await command('status', '--kid', 'known');
+  await command('status', '--kid', 'other');
+  network.keysActiveAt = Date.UTC(2100, 0, 1) / 1000;
+  await command('status', '--kid', 'known');
+  assert.deepEqual(
+    [...output().matchAll(/^Issuer key: +(.*)$/gm)].map(([, line]) => line),
+    ['known, trusted: yes', 'other, trusted: no', 'known, trusted: not before 2100-01-01T00:00:00.000Z'],
+  );
+});

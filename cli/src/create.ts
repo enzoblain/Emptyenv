@@ -54,7 +54,7 @@ export async function create(values: Values, store: Store, page: PasskeyPage): P
     if (error instanceof WrongSettingsError) throw error;
     throw new CliError(`${messageOf(error)}
 Do not send money to ${account} yet: it was created, but its ${unchecked} could not be checked.
-${howToContinue(account, store)}`);
+${howToContinue(account, recipients, store)}`);
   }
   console.log('Owner:       checked, the account accepts it');
   console.log(`\nSet EMPTYENV_ACCOUNT_ID=${account} in the application, then add money:`);
@@ -125,7 +125,7 @@ async function deploy(
       throw new CliError(`${messageOf(error)}
 If it was made, the account is ${account}. Do not send money to it yet.
 Wait two minutes, then run the status command below. If it fails with "MissingValue", no account was made: run create again.
-${howToContinue(account, store)}`);
+${howToContinue(account, config.recipients, store)}`);
     }
     store.forgetAccount(account);
     const passkey = record.owner === 'passkey' ? ' The new passkey controls nothing: you can delete it.' : '';
@@ -134,12 +134,12 @@ ${howToContinue(account, store)}`);
 }
 
 /** What to do with an account whose check did not finish. */
-function howToContinue(account: string, store: Store): string {
+function howToContinue(account: string, recipients: string[], store: Store): string {
   return `Its address and owner are saved in ${store.accountFile(account)}. Running create again would make a second account.
 To continue, run these two commands. Send money only if both succeed:
-  ${COMMAND} status --account ${account}
+  ${COMMAND} status --account ${account}${recipients.map((recipient) => ` --recipient ${recipient}`).join('')}
     shows the cap, token, project and issuer: compare them with what you asked for.
-    The recipients are in the transaction that created the account
+    It must say "allowed: yes" for each recipient
   ${COMMAND} resume --account ${account}
     changes nothing on a new account, but only succeeds if the owner controls it`;
 }

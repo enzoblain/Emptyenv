@@ -12,6 +12,13 @@ export interface Rules {
   token: string;
 }
 
+/** An issuer key, as the contract returns it. */
+export interface TrustedKey {
+  /** Unix time from which its tokens are accepted. */
+  active_at: bigint;
+  modulus: Uint8Array;
+}
+
 /** Whether a contract exists at this address. */
 export async function accountExists({ server }: Network, account: string): Promise<boolean> {
   const { entries } = await server.getLedgerEntries(new Contract(account).getFootprint());
@@ -38,6 +45,6 @@ export async function readKey(
   network: Network,
   account: string,
   kid: string,
-): Promise<{ modulus: Uint8Array } | null> {
-  return ((await read(network, account, 'signing_key', [text(kid)])) as { modulus: Uint8Array } | undefined) ?? null;
+): Promise<TrustedKey | null> {
+  return ((await read(network, account, 'signing_key', [text(kid)])) as TrustedKey | undefined) ?? null;
 }

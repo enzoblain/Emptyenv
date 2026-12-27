@@ -82,6 +82,8 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 | `expired` | the authorization ran out unused |
 | `uncertain` | the network could not say what happened |
 
+**If the RPC server answers but shows no new ledger for 4 minutes,** `submit()` and `settle()` stop with `uncertain` and `retry: 'same'`: the payment may have been made, so submit the same call again. Give a function more than 4 minutes, or save the call before sending it: one that is stopped earlier reports nothing.
+
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
 With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it.
@@ -127,6 +129,7 @@ npm run emptyenv -- create --project prj_... --team my-team --cap 5 --recipient 
 | `status`, `fund` | nobody; `fund` sends the fee key's own tokens |
 | `pause`, `resume`, `set-cap`, `allow`, `disallow`, `add-keys`, `remove-key`, `withdraw` | the owner |
 
+- **To check who can be paid,** run `status --recipient G...` (repeat the option for several). It asks the contract, which answers for one address but cannot list them all. `status --kid <id>` says the same of an issuer key.
 - **Check the team and project.** They cannot be changed later, and Vercel's server publishes keys for any team name, so a typing error is not detected.
 - **Tokens:** `native` (test XLM), `CODE:ISSUER` or a contract address. The token contract must exist, and recipients need a trustline for an issued asset.
 - **When Vercel publishes a new key,** run `add-keys`. The account trusts it after the delay chosen at creation, 24 hours by default.
