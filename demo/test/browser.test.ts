@@ -85,8 +85,10 @@ test('nothing is wider than the page, on a small phone and on a desktop', inChro
   const { browser } = await visit(t);
   for (const width of [320, 1280]) {
     await browser.resize(width);
-    await until(browser, `document.documentElement.clientWidth === ${width}`);
-    assert.equal(await browser.evaluate('document.documentElement.scrollWidth'), width);
+    await until(browser, `innerWidth === ${width}`);
+    // Less than the width where the scroll bar takes room, as on Linux.
+    const [content, visible] = (await browser.evaluate('[document.documentElement.scrollWidth, document.documentElement.clientWidth]')) as number[];
+    assert.equal(content, visible, `at ${width} px`);
   }
 });
 
