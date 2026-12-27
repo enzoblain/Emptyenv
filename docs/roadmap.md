@@ -2,7 +2,7 @@
 
 Who builds what, and when, until the Stellar Hacks: Full Orbit submission. Every agent picks its task here and works only on it.
 
-Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets.
+Last updated: 2026-12-27. All times are Europe/Paris (UTC+1). Days are targets.
 
 ## Who is who
 | Person | Role | Time zone | Owns (folders) |
@@ -13,7 +13,7 @@ Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets.
 | When | Milestone |
 |------|-----------|
 | Dec 25 | T1: spike ready, provisional choice of OIDC |
-| Before Dec 27 | T4c, first step: riskiest assumption tested live, go or no-go |
+| As soon as possible (target was before Dec 27) | T4c, first step: riskiest assumption tested live, go or no-go. Deployment ready, live run planned, not done |
 | Dec 28 | End-to-end demo on testnet |
 | Dec 29, 09:00 | Crunch start |
 | Dec 29, 20:30 | Merge freeze |
@@ -34,7 +34,7 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 | T3 | SDK `vercelSigner` and account creation command (hard) | Dec 27 | T2 | `feat/account-sdk` | sdk/, cli/, docs/ | A sample function replaces Keypair.fromSecret with one line and pays on testnet. Usage in docs/sdk.md, evidence in docs/testnet.md; tokens from the test issuer until T1b | ✅ |
 | T4 | **UI** Demo site, built and verified locally with the test issuer: payout, thief button, replay and preview refusals (hard) | Dec 25 | T3 | `feat/demo-site` | demo/, docs/ | `npm run site` pays and shows each refusal with a transaction or simulation result; the page states what the fee key can do; it only ever prints test values; UI skills from docs/agents/ui.md applied, ux-audit clean. See [demo-site.md](demo-site.md) | ✅ |
 | T4b | One-command deployment of the spike and the site, dry-run tested | Dec 26 | T4 | `feat/demo-deploy` | scripts/, cli/, demo/, spike/, docs/ | One command prepares the account and deploys both; its dry run shows every step without a Vercel account; it follows [what a deployment needs](demo-site.md#what-a-deployment-needs). `npm run deploy`, see [deploy.md](deploy.md); never run against the real Vercel | ✅ |
-| T4c | Live run of [`npm run deploy`](deploy.md): token result (was T1b), go or no-go on OIDC, live site, recorded refusal of a real preview token | as soon as unblocked | T4b, the user's Vercel sign-in and passkey | `docs/demo-live` | demo/recorded.json, docs/, README.md | docs/token-spike.md links the measured facts and the choice is final; the live site pays with Vercel tokens; its link is in the README; the preview refusal in `demo/recorded.json` comes from Vercel; the spike project is deleted; the [sentences written before the live run](#sentences-to-update-after-the-live-run-t4c) are updated | ⛔ blocked: waits for the user |
+| T4c | Live run of [`npm run deploy`](deploy.md): token result (was T1b), go or no-go on OIDC, live site, recorded refusal of a real preview token | as soon as unblocked | T4b, the user's Vercel sign-in and passkey | `docs/demo-live` | demo/recorded.json, docs/, README.md | docs/token-spike.md links the measured facts and the choice is final; the live site pays with Vercel tokens; its link is in the README; the preview refusal in `demo/recorded.json` comes from Vercel; the spike project is deleted; the [sentences written before the live run](#sentences-to-update-after-the-live-run-t4c) are updated | ⬜ deployment ready, live run planned, not done |
 | T5 | Local replay with test tokens and one-command demo (hard) | Dec 28 | T2 | `feat/demo-replay` | scripts/, contracts/, docs/ | A clean clone replays every case with a test issuer and says so: `npm run demo`, evidence in docs/testnet.md | ✅ |
 
 ## Assembly and submission
@@ -55,6 +55,7 @@ Features, each merged into `main` when finished: `feature/account` (T2, T3); `fe
 | T18 | Two long files of the contract split by responsibility, with the same compiled bytes, and file sizes checked in CI | Dec 26 | T17 | `refactor/contract-split` | soroban/, .github/, docs/ | No source file of `soroban/` is over 300 lines; the build gives the bytes of `contracts/emptyenv_account.wasm` on macOS and Linux; the contract's tests are the same; the `file-size` job is required by `ci`, passes on the whole repository without an exception, and fails on a source file of 301 lines and a test file of 501 | ✅ |
 | T19 | An account that is not lost when the network drops during its creation, and a passkey page that also opens in a container | Dec 26 | T18 | `fix/account-creation-recovery` | cli/, docs/, test commands | With the network cut after, during and before the creation, the command says whether an account exists and how to continue, and its address and passkey are saved before the transaction leaves; the passkey page holds one port on both 127.0.0.1 and ::1, so that no other program answers for `localhost`, works without IPv6, and creates and uses a passkey in Chrome; a test that hangs fails after three minutes | ✅ |
 | T21 | Three copies removed from the deployment, the demo and the site, with the same behavior | Dec 27 | T19 | `refactor/shared-setup-and-plan` | scripts/, demo/, sdk/, docs/ | The plan of `npm run deploy -- --dry-run` takes its paths and amounts from what the run uses, keeps its text, and a test fails if a command, a request or an amount differs from a run on the fakes; the demo and the local site create their test account with one function; reading a token's proof exists once and the exports of `emptyenv` are the same; full runs and resumed runs on the fakes give the same calls, messages and saved state as before | ✅ |
+| T22 | Answers to what a first-time reader could not find: for whom, why Stellar, why not KMS, the reason of each refusal, who in a team can pay, and a second KMS route | Dec 27 | T21 | `docs/reader-questions` | README.md, docs/ | Each answer is checked in the code or at its source, and is the same in the README and the [submission text](submission.md); the README is not longer than before; what Vercel KMS documents and leaves out is in [architecture.md](architecture.md#switching-to-vercel-kms), as untested; the state of T4c and the list below are accurate | ✅ |
 
 ### Sentences to update after the live run (T4c)
 
@@ -62,15 +63,15 @@ Each of these is true only until Vercel has been measured. `npm run deploy` rewr
 
 | File | What to update |
 |---|---|
-| [README](../README.md) | "not yet run on Vercel" in the first paragraph; add the live link under the diagram; "Three proofs ... with test tokens" (add live transactions); "State"; "The open question" (our result replaces it, Kilo's stays as a source); "Recorded run" (local site, test issuer); "Claims and proof" says test tokens; in "Limits", the lifetime, the build token, the quota and "would publish"; "test tokens so far" in "Similar projects"; Nilkey "is ahead of us" and the KMS lines of "Similar projects"; "Unfinished, and next" |
-| [submission.md](submission.md) | "Status" and "The open question", "Demo" (live link, the recorded run), "Similar projects" ("test tokens so far"), "Limits" (lifetime, build token, quota, "would publish"), "Unfinished", the criteria table |
-| [comparison.md](comparison.md) | "So far with test tokens only"; Nilkey "is ahead of us"; "nothing has run on Vercel yet" |
-| [architecture.md](architecture.md) | "The site is not deployed yet"; "has never seen a token signed by Vercel"; "we have not measured it yet" in "Who can do what"; "Switching to Vercel KMS" (keep or remove); in "Limits", "We have not measured it" (lifetime), "We have not verified it on Vercel" (build token) and the quota |
+| [README](../README.md) | "not yet run on Vercel" in the first paragraph; add the live link under the diagram; "Three proofs ... with test tokens" (add live transactions); "State"; "The open question" (our result replaces it, Kilo's stays as a source); "Recorded run" (local site, test issuer); "Claims and proof" says test tokens; in "Limits", "should not be enough to pay" (`vercel env pull`), the lifetime, the build token, the quota and "would publish"; in "Similar projects", "test tokens so far", "the live proof that we lack" (Nilkey) and the KMS paragraph; "Unfinished, and next" |
+| [submission.md](submission.md) | "Status" and "The open question", "Demo" (live link, the recorded run), "Similar projects" ("test tokens so far", "the live proof that we lack", the KMS paragraph), "Limits" (`vercel env pull`, lifetime, build token, quota, "would publish"), "Unfinished", the criteria table |
+| [comparison.md](comparison.md) | "So far with test tokens only"; Nilkey "is ahead on live proof"; "nothing has run on Vercel yet" |
+| [architecture.md](architecture.md) | "The site is not deployed yet"; "has never seen a token signed by Vercel"; "we have not measured it yet" in "Who can do what"; "Switching to Vercel KMS" (keep or remove, both routes); in "Limits", "We have not measured it on Vercel" (`vercel env pull`), "We have not measured it" (lifetime), "We have not verified it on Vercel" (build token) and the quota |
 | [demo-site.md](demo-site.md) | "It is not deployed yet"; "It has never run against the real Vercel" |
 | [deploy.md](deploy.md) | "It has never run against the real Vercel"; "Not verified on Vercel" |
 | [sdk.md](sdk.md) | "Nothing here has run on Vercel yet"; "We have not measured ours" (quota) |
 | [testnet.md](testnet.md) | "The size of a real Vercel token is not known yet" |
-| [token-spike.md](token-spike.md) | "Provisional choice"; "That a real team's tokens are signed by them is unverified"; "Measured by a third party" (compare with our result); "Until the live result, ..." |
+| [token-spike.md](token-spike.md) | "Provisional choice"; "That a real team's tokens are signed by them is unverified"; "Measured by a third party" (compare with our result); the second KMS route, "documented and untested"; "Until the live result, ..." |
 
 The comment on `MAX_TOKEN` in `soroban/src/verifier/token.rs` also calls the length unmeasured; change it only if the contract is rebuilt.
 
