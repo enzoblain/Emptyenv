@@ -10,6 +10,15 @@ const OVERRIDES = ['VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID', 'VERCEL
 const TIMEOUT_MS = 20 * 60_000;
 const LONGEST_ERROR = 2_000;
 
+/** Path of every request to Vercel's REST API. The dry run prints these same paths. */
+export const paths = {
+  search: (name: string) => `/v10/projects?search=${name}&limit=100`,
+  create: '/v11/projects',
+  project: (id: string) => `/v9/projects/${id}`,
+  domains: (id: string) => `/v9/projects/${id}/domains?production=true&redirects=false&limit=100`,
+  bypass: (id: string) => `/v1/projects/${id}/protection-bypass`,
+};
+
 /** Arguments of every Vercel command used. The dry run prints these same lists. */
 export const commands = {
   whoami: () => ['whoami', '--json'],

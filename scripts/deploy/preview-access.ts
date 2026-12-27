@@ -2,7 +2,7 @@
 import { CliError } from '../../cli/src/failure.ts';
 import type { Progress } from './progress.ts';
 import { SITE_PROJECT } from './projects.ts';
-import type { Vercel } from './vercel.ts';
+import { paths, type Vercel } from './vercel.ts';
 
 /** Finds the temporary secrets that this command made, and only them. */
 const BYPASS_NOTE = 'emptyenv deploy, temporary';
@@ -18,7 +18,7 @@ const REVOKE_ATTEMPTS = 3;
 export async function openAccess(vercel: Vercel, progress: Progress, project: string): Promise<Record<string, string>> {
   // Before the request: its answer can be lost.
   progress.save({ accessOpen: true });
-  const { protectionBypass } = await vercel.api(`/v1/projects/${project}/protection-bypass`, 'PATCH', { generate: { note: BYPASS_NOTE } });
+  const { protectionBypass } = await vercel.api(paths.bypass(project), 'PATCH', { generate: { note: BYPASS_NOTE } });
   const [secret] = ours(protectionBypass);
   if (!secret) throw new CliError('Vercel did not give a temporary access to the preview.');
   vercel.hide(secret);
@@ -37,18 +37,19 @@ const ours = (bypasses: Record<string, { note?: string }> = {}) =>
 export async function closeAccess(vercel: Vercel, progress: Progress): Promise<void> {
   const { site, accessOpen } = progress.steps;
   if (!site?.id) return;
+  const project = site.id;
   // Without a confirmed sign-in, only what is on disk is known.
   let closed = !vercel.scope && !accessOpen;
   let gone = false;
   for (let attempt = 1; vercel.scope && !closed && attempt <= REVOKE_ATTEMPTS; attempt += 1) {
     try {
-      const { projects } = (await vercel.api(`/v10/projects?search=${SITE_PROJECT}&limit=100`)) as { projects: { id: string }[] };
-      gone = !projects.some(({ id }) => id === site.id);
+      const { projects } = (await vercel.api(paths.search(SITE_PROJECT))) as { projects: { id: string }[] };
+      gone = !projects.some(({ id }) => id === project);
       if (gone) break;
-      const left = async () => ours((await vercel.api(`/v9/projects/${site.id}`)).protectionBypass);
+      const left = async () => ours((await vercel.api(paths.project(project))).protectionBypass);
       for (const secret of await left()) {
         vercel.hide(secret);
-        await vercel.api(`/v1/projects/${site.id}/protection-bypass`, 'PATCH', { revoke: { secret, regenerate: false } });
+        await vercel.api(paths.bypass(project), 'PATCH', { revoke: { secret, regenerate: false } });
       }
       closed = (await left()).length === 0;
     } catch {
