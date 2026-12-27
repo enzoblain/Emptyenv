@@ -18,7 +18,7 @@ import { run } from '../src/main.ts';
 import { ensureFunded, readBalance, testnet } from '../src/network.ts';
 import { PasskeyPage } from '../src/passkey.ts';
 import { Store } from '../src/store.ts';
-import { findChrome, openTestBrowser } from './browser.ts';
+import { chooseBrowser, openTestBrowser } from './browser.ts';
 
 const PROJECT = 'prj_emptyenv_test';
 const XLM = 10_000_000n;
@@ -28,6 +28,8 @@ for (const name of ['FEE_PAYER_SECRET_KEY', 'EMPTYENV_TEST_OWNER_KEY', 'EMPTYENV
   // Never the developer's own keys.
   delete process.env[name];
 }
+// Before anything is sent: a wrong CHROME_PATH stops the run here.
+const { path: chrome, skip } = chooseBrowser();
 const folder = mkdtempSync(join(tmpdir(), 'emptyenv-testnet-'));
 const network = testnet();
 const step = (what: string, result: string) => console.log(`\n## ${what}: ${result}`);
@@ -92,7 +94,6 @@ try {
   await run(['withdraw', '--to', feeKey.publicKey(), '--amount', '1'], store);
   await run(['status'], store);
 
-  const chrome = findChrome();
   if (chrome) {
     const opened = Promise.withResolvers<string>();
     const running = run([...create, '--owner', 'passkey'], store, new PasskeyPage(opened.resolve));
@@ -112,7 +113,7 @@ try {
     }
     await browser.close();
   } else {
-    step('Passkey part', 'skipped, Chrome not found (set CHROME_PATH)');
+    step('Passkey part', `skipped, ${skip}`);
   }
 } finally {
   rmSync(folder, { recursive: true });

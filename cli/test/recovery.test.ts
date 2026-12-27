@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { cpSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Address, Keypair, nativeToScVal, rpc } from '@stellar/stellar-sdk';
 import { fetchSigningKeys } from '../src/issuer.ts';
@@ -250,6 +251,6 @@ test('the installed command runs without import.meta.main', async () => {
   const source = new URL(`../${bin.emptyenv.replace('dist', 'src').replace('.js', '.ts')}`, import.meta.url);
   const code = readFileSync(source, 'utf8').replaceAll(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /import\.meta\.main/);
-  const { stdout } = await promisify(execFile)(process.execPath, [source.pathname, '--help']);
+  const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(source), '--help']);
   assert.match(stdout, /npm run emptyenv -- create/);
 });

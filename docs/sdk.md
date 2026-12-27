@@ -86,7 +86,7 @@ Every failure is an `EmptyenvError`. It never contains a token, and neither does
 
 A refusal is normally found by the simulation: nothing is sent, and `hash` is undefined.
 
-With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it.
+With your own transaction code, `refusalCode(events, account)` finds the account's code in the diagnostic events of a simulation or a failed transaction, and `REFUSALS[code]` explains it. `toHex(transaction.hash())` writes the hash as the network and explorers do, for the `Uint8Array` that stellar-sdk returns.
 
 ## Where the proof comes from
 
@@ -156,8 +156,18 @@ The passkey belongs to `localhost`. It works from any computer where it is synce
 
 | Command | What it runs |
 |---|---|
-| `npm test` | unit tests of every package, with a simulated network; the passkey page in Chrome with a virtual device, if Chrome is found or `CHROME_PATH` is set |
+| `npm test` | unit tests of every package, with a simulated network; the passkey page and the demo site in [a real browser](#browser-of-the-tests) |
 | `npm run demo` | the [demo](testnet.md#one-command-demo) on testnet, with throwaway keys and nothing to configure; CI runs its logic on a testnet in memory |
 | `npm run site` | the [demo site](demo-site.md) on this computer, on testnet, with throwaway keys and nothing to configure |
 | `npm run deploy` | the [live site](deploy.md) on Vercel and testnet; asks first, and `-- --dry-run` only prints the plan; CI runs its logic with a fake Vercel and a testnet in memory |
 | `npm run testnet` | the [whole scenario on testnet](testnet.md#sdk-and-command), with throwaway keys; not in CI |
+
+### Browser of the tests
+
+The passkey page, the demo site and `npm run testnet` use the first browser found, headless and with a virtual passkey device:
+
+1. the path in `CHROME_PATH`, which CI sets. A path that names no file is an error;
+2. an installed Google Chrome;
+3. the newest headless Chromium that Playwright left in `~/Library/Caches/ms-playwright`, on a Mac with Apple silicon.
+
+The output names it: `Browser of the tests: installed Chrome, /Applications/...`. Without any, these tests are skipped, and each one says why.

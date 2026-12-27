@@ -1,6 +1,7 @@
 /** The account contract, written again in TypeScript for the testnet in memory. */
 import { createPublicKey, verify } from 'node:crypto';
 import { Address, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { readApproval, readSigned, rulesValue, signingKeyValue } from '../../cli/test/fake-contract.ts';
 import { isApprovedBy } from '../../cli/src/owner.ts';
 
@@ -92,7 +93,7 @@ export class FakeAccount {
     this.#refuse(3, name !== 'transfer');
     this.#refuse(6, !this.#config.recipients.includes(to));
     this.#refuse(7, this.#spent + amount > this.#cap);
-    this.#checkToken(Buffer.from(proof).toString(), Buffer.from(wanted).toString('hex'));
+    this.#checkToken(Buffer.from(proof).toString(), toHex(wanted));
     this.#refuse(8, this.#used.has(nonceKey));
     return [nonceKey, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Used'), xdr.ScVal.scvBytes(wanted)]).toXdr('base64')];
   }

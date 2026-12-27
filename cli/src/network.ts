@@ -11,7 +11,7 @@ import {
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
-import { hostError, readAccount, REFUSALS } from 'emptyenv';
+import { hostError, readAccount, REFUSALS, toHex } from 'emptyenv';
 import { transactionLink } from './explorer.ts';
 import { CliError } from './failure.ts';
 
@@ -107,7 +107,7 @@ export async function submit(
   const transaction = rpc.assembleTransaction(raw, simulation).build();
   transaction.sign(key);
   const pending = {
-    hash: Buffer.from(transaction.hash()).toString('hex'),
+    hash: toHex(transaction.hash()),
     deadline: Number(transaction.timeBounds?.maxTime ?? 0),
   };
   onSend?.(pending);

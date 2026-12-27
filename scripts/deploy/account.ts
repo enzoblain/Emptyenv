@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { accountExists } from '../../cli/src/account.ts';
 import { type AccountConfig, accountAddress, checkAccount, deployAccount } from '../../cli/src/deployment.ts';
 import { contractLink } from '../../cli/src/explorer.ts';
@@ -89,7 +90,7 @@ export async function prepareAccount(
   if (!steps.owner) {
     say('Your turn: create the owner passkey in the browser page that opens.');
     const { publicKey, credentialId } = await passkeys.create('Emptyenv live demo');
-    progress.save({ owner: { publicKey: Buffer.from(publicKey).toString('hex'), credentialId } });
+    progress.save({ owner: { publicKey: toHex(publicKey), credentialId } });
   }
   const { publicKey, credentialId } = steps.owner!;
   const issuer = vercelIssuer(steps.team!);
@@ -98,7 +99,7 @@ export async function prepareAccount(
     progress.save({
       creation: {
         salt: randomBytes(32).toString('hex'),
-        keys: keys.map(({ kid, modulus }) => ({ kid, modulus: Buffer.from(modulus).toString('hex') })),
+        keys: keys.map(({ kid, modulus }) => ({ kid, modulus: toHex(modulus) })),
       },
     });
   }

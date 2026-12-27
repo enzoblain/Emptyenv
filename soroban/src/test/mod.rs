@@ -7,6 +7,7 @@
 extern crate std;
 
 mod constructor;
+mod lifetime;
 mod owner;
 mod payment;
 mod rsa_vectors;

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mock, test } from 'node:test';
 import { Asset, Keypair, Networks, scValToNative } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { constructorArgs } from '../src/deployment.ts';
 import { fetchSigningKeys, readKeySet, vercelIssuer } from '../src/issuer.ts';
 import { formatAmount, parseAmount, recipientAddress, tokenAddress } from '../src/network.ts';
@@ -89,7 +90,7 @@ test('the test owner announces itself and signs like a passkey', async (t) => {
   for (let round = 0; round < 8; round += 1) {
     const assertion = await owner.approve(hash, { title: 'Pause', details: [] });
     assert.ok(isApprovedBy(owner.publicKey, assertion));
-    const s = BigInt(`0x${Buffer.from(assertion.signature.subarray(32)).toString('hex')}`);
+    const s = BigInt(`0x${toHex(assertion.signature.subarray(32))}`);
     assert.ok(s <= 0x7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8n, 'low s');
     const [kind, proof] = scValToNative(ownerProof(assertion));
     assert.equal(kind, 'Owner');

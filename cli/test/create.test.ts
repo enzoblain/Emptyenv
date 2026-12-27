@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Asset, hash, Keypair, Networks } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { CONTRACT_CODE } from '../src/deployment.ts';
 import { CliError } from '../src/failure.ts';
@@ -109,7 +110,7 @@ test('create: --token and --wasm choose the token and the code', async () => {
   await create('--token', `USDC:${BOB}`, '--wasm', file, ...BY_TEST_KEYS);
   assert.equal(settings().token, network.token);
   assert.deepEqual(network.uploaded.map((code) => Buffer.from(code)), [readFileSync(file)]);
-  assert.equal(network.created[0]!.code, Buffer.from(hash(wasm)).toString('hex'));
+  assert.equal(network.created[0]!.code, toHex(hash(wasm)));
 });
 
 test('create: --team trusts the keys that Vercel publishes for that team', async () => {

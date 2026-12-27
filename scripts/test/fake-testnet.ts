@@ -12,6 +12,7 @@ import {
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
+import { toHex } from 'emptyenv';
 import { accountAddress } from '../../cli/src/deployment.ts';
 import type { Network } from '../../cli/src/network.ts';
 import { bytesOf, unsignedEntry } from '../../cli/test/fake-contract.ts';
@@ -112,7 +113,7 @@ export class FakeTestnet {
 
   #send(transaction: Transaction) {
     this.sent += 1;
-    const id = Buffer.from(transaction.hash()).toString('hex');
+    const id = toHex(transaction.hash());
     const envelopeXdr = transaction.toEnvelope();
     const closed = { ledger: this.ledger, createdAt: Math.floor(Date.now() / 1000), envelopeXdr };
     // Only a purchase is not a call. Without a seller it fails on the ledger.

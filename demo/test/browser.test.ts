@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findChrome, openTestBrowser, type TestBrowser } from '../../cli/test/browser.ts';
+import { chooseBrowser, openTestBrowser, type TestBrowser } from '../../cli/test/browser.ts';
 import { Relay } from './relay.ts';
 
 const FOLDER = fileURLToPath(new URL('..', import.meta.url));
 const NEXT = fileURLToPath(new URL('dist/bin/next', import.meta.resolve('next/package.json')));
-const chrome = findChrome();
-const inChrome = { skip: !chrome && 'no Chrome: set CHROME_PATH' };
+const { path: chrome, skip } = chooseBrowser();
+const inChrome = { skip };
 const AUTHORIZE = '/api/payment';
 const SEND = '/api/payment/send';
 const SEND_BUTTON = /^Send 1 test XLM/;

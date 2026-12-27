@@ -19,6 +19,7 @@ import {
   type Receipt,
   refusalCode,
   REFUSALS,
+  toHex,
 } from 'emptyenv';
 import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
 import { follow, type Network, type Pending, RejectedError } from '../../cli/src/network.ts';
@@ -209,7 +210,7 @@ export function sendUnchecked(
       const transaction = await build(stage, operation, resources);
       transaction.sign(stage.feeKey);
       const sent = {
-        hash: Buffer.from(transaction.hash()).toString('hex'),
+        hash: toHex(transaction.hash()),
         deadline: Number(transaction.timeBounds?.maxTime ?? 0),
       };
       pending = sent;

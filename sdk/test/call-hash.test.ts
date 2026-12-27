@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Address, authorizeEntry, hash, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { callHash, callHashPreimage, readCall } from '../src/call-hash.ts';
+import { toHex } from '../src/hex.ts';
 import { accountSigner } from '../src/signer.ts';
 
 interface Case {
@@ -23,8 +24,6 @@ interface Case {
 const { cases } = JSON.parse(
   readFileSync(new URL('../../contracts/call-hash.json', import.meta.url), 'utf8'),
 ) as { cases: Case[] };
-
-const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
 
 function argument({ type, value }: Case['args'][number]): xdr.ScVal {
   if (type === 'address') return new Address(String(value)).toScVal();
@@ -72,15 +71,15 @@ for (const example of cases) {
       functionName: example.function,
       args: example.args.map(argument),
     };
-    assert.equal(hex(callHashPreimage(call)), example.preimage);
-    assert.equal(hex(callHash(call)), example.callHash);
+    assert.equal(toHex(callHashPreimage(call)), example.preimage);
+    assert.equal(toHex(callHash(call)), example.callHash);
     assert.equal(Buffer.from(callHash(call)).toString('base64url'), example.challenge);
   });
 
   test(`through authorizeEntry of stellar-sdk: ${example.name}`, async () => {
     let proved = '';
     const signer = accountSigner(example.account, async (callHash) => {
-      proved = hex(callHash);
+      proved = toHex(callHash);
       return xdr.ScVal.scvVoid();
     });
     await authorizeEntry(

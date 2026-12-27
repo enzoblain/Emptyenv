@@ -1,5 +1,5 @@
 import { Asset, type Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
-import { readAccount } from 'emptyenv';
+import { readAccount, toHex } from 'emptyenv';
 import { follow, formatAmount, type Network, type Pending, RejectedError } from '../../cli/src/network.ts';
 
 /** Circle's USDC on testnet: https://developers.circle.com/stablecoins/usdc-contract-addresses */
@@ -46,7 +46,7 @@ export function buyUsdc(
         .build();
       transaction.sign(feeKey, recipient);
       pending = {
-        hash: Buffer.from(transaction.hash()).toString('hex'),
+        hash: toHex(transaction.hash()),
         deadline: Number(transaction.timeBounds?.maxTime ?? 0),
       };
       remember(pending);

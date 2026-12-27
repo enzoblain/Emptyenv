@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { afterEach, mock, test } from 'node:test';
 import { type Assertion, isApprovedBy } from '../src/owner.ts';
 import { PasskeyOwner, PasskeyPage } from '../src/passkey.ts';
-import { findChrome, openTestBrowser } from './browser.ts';
+import { chooseBrowser, openTestBrowser } from './browser.ts';
 
 const REQUEST = { title: 'Pause server payments', details: [['Account', 'C<b>ABC</b>']] as [string, string][] };
 const HASH = createHash('sha256').update('call').digest();
@@ -125,8 +125,8 @@ test('an incomplete answer is refused', async () => {
 });
 
 // CI sets CHROME_PATH, so this can only be skipped on a developer's machine.
-const chrome = findChrome();
-test('creates and uses a real passkey in Chrome', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
+const { path: chrome, skip } = chooseBrowser();
+test('creates and uses a real passkey in Chrome', { skip, timeout: 60_000 }, async () => {
   const { page, answer: created, url } = await openCreation();
   const browser = await openTestBrowser(chrome!, url);
   const stop = browser.confirmEveryStep();
@@ -159,7 +159,7 @@ test('creates and uses a real passkey in Chrome', { skip: !chrome && 'Chrome not
   }
 });
 
-test('a request is shown as text, never as markup', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
+test('a request is shown as text, never as markup', { skip, timeout: 60_000 }, async () => {
   const { page, answer, url } = await openPage();
   const browser = await openTestBrowser(chrome!, url);
   try {
@@ -186,7 +186,7 @@ const pageAt = (title: string) => `new Promise((resolve) => { const timer = setI
   resolve(document.querySelector('section').innerText);
 }, 50); })`;
 
-test('the page never offers to retry when only the terminal is gone', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
+test('the page never offers to retry when only the terminal is gone', { skip, timeout: 60_000 }, async () => {
   const { url } = await openCreation();
   const browser = await openTestBrowser(chrome!, url);
   try {
@@ -205,7 +205,7 @@ test('the page never offers to retry when only the terminal is gone', { skip: !c
   }
 });
 
-test('an open decision follows the command when it moves on', { skip: !chrome && 'Chrome not found', timeout: 60_000 }, async () => {
+test('an open decision follows the command when it moves on', { skip, timeout: 60_000 }, async () => {
   const { page, answer, url, origin } = await openPage();
   const browser = await openTestBrowser(chrome!, url);
   try {
