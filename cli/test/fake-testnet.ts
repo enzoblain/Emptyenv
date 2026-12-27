@@ -109,6 +109,8 @@ export class FakeTestnet {
   identity = ['https://test-issuer.invalid/emptyenv', 'prj_test'];
   recipients = new Set<string>();
   keys = new Map<string, Uint8Array>();
+  /** Unix time from which its keys are accepted. */
+  keysActiveAt = 0;
   decimals = 7;
   balances = new Map<string, bigint>();
 
@@ -222,7 +224,7 @@ export class FakeTestnet {
       case 'account.is_recipient':
         return xdr.ScVal.scvBool(this.recipients.has(argument!));
       case 'account.signing_key':
-        return signingKeyValue(this.keys.get(argument!));
+        return signingKeyValue(this.keys.get(argument!), this.keysActiveAt);
       default:
         return undefined;
     }

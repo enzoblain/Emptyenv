@@ -1,5 +1,5 @@
 /** The contract's side of an Emptyenv account, for every testnet in memory: this one and that of `scripts/test/`. */
-import { Address, buildAuthorizationEntryPreimage, hash, Networks, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Address, buildAuthorizationEntryPreimage, hash, nativeToScVal, Networks, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { callHash, readCall } from 'emptyenv';
 import type { Assertion } from '../src/owner.ts';
 import { address, bool, bytes, i128, struct } from '../src/scval.ts';
@@ -17,8 +17,8 @@ export const rulesValue = (rules: { owner: Uint8Array; token: string; dailyCap: 
   });
 
 /** What `signing_key` answers for the key, or for none. */
-export const signingKeyValue = (modulus: Uint8Array | undefined) =>
-  modulus ? struct({ modulus: bytes(modulus) }) : xdr.ScVal.scvVoid();
+export const signingKeyValue = (modulus: Uint8Array | undefined, activeAt = 0) =>
+  modulus ? struct({ active_at: nativeToScVal(activeAt, { type: 'u64' }), modulus: bytes(modulus) }) : xdr.ScVal.scvVoid();
 
 /** The authorization that a simulation asks the account to sign. */
 export function unsignedEntry(account: string, nonce: bigint, call: xdr.InvokeContractArgs): xdr.SorobanAuthorizationEntry {
