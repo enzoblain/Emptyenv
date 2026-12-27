@@ -13,20 +13,47 @@ export interface TestBrowser {
   close(): Promise<void>;
 }
 
-/** Path of an installed Chrome, or undefined. */
-export function findChrome(): string | undefined {
-  const cache = join(homedir(), 'Library/Caches/ms-playwright');
-  const cached = existsSync(cache)
-    ? readdirSync(cache)
-        .filter((name) => name.startsWith('chromium_headless_shell'))
-        .map((name) => join(cache, name, 'chrome-headless-shell-mac-arm64/chrome-headless-shell'))
-    : [];
-  return [
-    process.env.CHROME_PATH,
-    '/usr/bin/google-chrome',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    ...cached,
-  ].find((path) => path && existsSync(path));
+/** Where a browser can be. Replaced in the tests of the choice itself. */
+const PLACES = {
+  installed: ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
+  /** Playwright's own Chromium on a Mac, left there by another project. */
+  playwright: join(homedir(), 'Library/Caches/ms-playwright'),
+};
+
+/**
+ * Chooses the browser of every test that needs one, and says which. The first
+ * of these is used:
+ * 1. the path in `CHROME_PATH`;
+ * 2. an installed Google Chrome;
+ * 3. the newest headless Chromium in Playwright's cache (Mac with Apple silicon).
+ *
+ * @returns its path, or why the tests that need one are skipped
+ * @throws {Error} if `CHROME_PATH` names no file: another browser is never used
+ *   in its place
+ */
+export function chooseBrowser(
+  say: (line: string) => void = console.log,
+  named = process.env.CHROME_PATH,
+  { installed, playwright } = PLACES,
+): { path: string; skip: false } | { path: undefined; skip: string } {
+  if (named && !existsSync(named)) throw new Error(`CHROME_PATH names no file: ${named}`);
+  const build = (name: string) => Number(name.split('-')[1]);
+  const cached = (existsSync(playwright) ? readdirSync(playwright) : [])
+    .filter((name) => /^chromium_headless_shell-\d+$/.test(name))
+    .sort((a, b) => build(b) - build(a))
+    .map((name) => join(playwright, name, 'chrome-headless-shell-mac-arm64/chrome-headless-shell'));
+  for (const [origin, paths] of [
+    ['CHROME_PATH', named ? [named] : []],
+    ['installed Chrome', installed],
+    ["Chromium of Playwright's cache", cached],
+  ] as const) {
+    const path = paths.find((one) => existsSync(one));
+    if (path) {
+      say(`Browser of the tests: ${origin}, ${path}`);
+      return { path, skip: false };
+    }
+  }
+  return { path: undefined, skip: "no browser: CHROME_PATH is not set, and neither Chrome nor Playwright's Chromium is installed" };
 }
 
 /** Opens `url` in a new browser that holds an empty virtual passkey device. */

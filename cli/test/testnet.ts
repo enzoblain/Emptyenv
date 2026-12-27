@@ -18,7 +18,7 @@ import { run } from '../src/main.ts';
 import { ensureFunded, readBalance, testnet } from '../src/network.ts';
 import { PasskeyPage } from '../src/passkey.ts';
 import { Store } from '../src/store.ts';
-import { findChrome, openTestBrowser } from './browser.ts';
+import { chooseBrowser, openTestBrowser } from './browser.ts';
 
 const PROJECT = 'prj_emptyenv_test';
 const XLM = 10_000_000n;
@@ -92,7 +92,7 @@ try {
   await run(['withdraw', '--to', feeKey.publicKey(), '--amount', '1'], store);
   await run(['status'], store);
 
-  const chrome = findChrome();
+  const { path: chrome, skip } = chooseBrowser();
   if (chrome) {
     const opened = Promise.withResolvers<string>();
     const running = run([...create, '--owner', 'passkey'], store, new PasskeyPage(opened.resolve));
@@ -112,7 +112,7 @@ try {
     }
     await browser.close();
   } else {
-    step('Passkey part', 'skipped, Chrome not found (set CHROME_PATH)');
+    step('Passkey part', `skipped, ${skip}`);
   }
 } finally {
   rmSync(folder, { recursive: true });
