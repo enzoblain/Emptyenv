@@ -48,7 +48,7 @@ If the entry uses the newer `SorobanCredentials::AddressV2`, the payload is that
 
 Parts 4 to 7 are complete `ScVal` encodings, including the 4-byte type. In JavaScript: `xdr.ScVal.scvVec(args).toXDR()`.
 
-[`contracts/call-hash.json`](../contracts/call-hash.json) holds complete examples, with every preimage. They were computed with `@stellar/stellar-sdk` and are checked by the contract's tests; the SDK must test against them too.
+[`contracts/call-hash.json`](../contracts/call-hash.json) holds complete examples, with every preimage. They were computed with `@stellar/stellar-sdk` and are checked by the tests of the contract and of the SDK.
 
 ### Proof
 

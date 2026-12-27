@@ -86,11 +86,11 @@ const payer = vercelSigner({ account: process.env.EMPTYENV_ACCOUNT_ID! });
 - **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference), and Kilo [measured the same day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that a token exchanged from it keeps the same expiry.
 - **A burst of more than about 100 payments may fail:** each needs an exchange; Kilo [got about 100 that day](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md), then errors for up to about 65 seconds.
 - **Vercel is trusted:** whoever holds its signing key can pay within the rules. If the key changes, payments stop until the owner adds the new one and its delay (1 hour to 30 days) passes.
-- **A stolen passkey can withdraw everything.** A lost one cannot be recovered.
-- **A stolen fee key spends its own XLM and blocks payments,** not the account's money.
+- **A stolen passkey can withdraw everything;** a lost one cannot be recovered. A stolen fee key spends its own XLM and blocks payments.
+- **A dishonest RPC server can [make a signature last longer](docs/sdk.md#what-a-dishonest-rpc-server-can-do).**
 - **The cap follows UTC days:** around midnight, up to twice the cap can leave.
 - **With Vercel's tokens, each payment would publish** the team, project, environment and deployment names.
-- **The RSA verification is written by hand and has not been audited:** Soroban has no host function for it, [as its lists of functions show](docs/architecture.md#limits). It is tested with 275 [official vectors](soroban/testdata/README.md), from Wycheproof and NIST.
+- **The RSA verification is written by hand and has not been audited:** [Soroban has no host function for it](docs/architecture.md#limits). Tested with 275 [official vectors](soroban/testdata/README.md), from Wycheproof and NIST.
 - **Vercel only, testnet only.**
 
 ## Similar projects
