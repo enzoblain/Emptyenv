@@ -2,7 +2,8 @@ import { Address, Keypair, nativeToScVal, scValToNative, StrKey, xdr } from '@st
 import { EmptyenvError } from 'emptyenv';
 import { formatAmount, read, readBalance, testnet } from '../../../cli/src/network.ts';
 import { readIdentity, readRules } from '../../../cli/src/account.ts';
-import { patiently, type Stage } from '../../../scripts/demo/ledger.ts';
+import type { Stage } from '../../../cli/shared/ledger.ts';
+import { patiently } from '../../../cli/shared/patiently.ts';
 import type { Problem, Status } from '../types.ts';
 import { place } from './identity.ts';
 import { CAP_REACHED, Trouble } from './problem.ts';

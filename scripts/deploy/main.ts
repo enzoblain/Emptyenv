@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { CliError } from '../../cli/src/failure.ts';
 import { testnet } from '../../cli/src/network.ts';
 import { PasskeyOwner, PasskeyPage } from '../../cli/src/passkey.ts';
-import { NoAnswer } from '../demo/ledger.ts';
+import { NoAnswer } from '../../cli/shared/patiently.ts';
 import type { Passkeys } from './account.ts';
 import { SITE_FILES, trackedFiles } from './files.ts';
 import { plan } from './plan.ts';

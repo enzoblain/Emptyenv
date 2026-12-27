@@ -2,9 +2,10 @@
 import type { xdr } from '@stellar/stellar-sdk';
 import { type AccountSigner, type TokenSource, vercelSigner } from 'emptyenv';
 import type { TestIssuer } from 'emptyenv/testing';
+import { type Outcome, simulate, type Stage, transferArgs } from '../../cli/shared/ledger.ts';
+import { patiently } from '../../cli/shared/patiently.ts';
 import { transactionLink } from '../../cli/src/explorer.ts';
 import type { Owner } from '../../cli/src/owner.ts';
-import { type Outcome, patiently, simulate, type Stage, transferArgs } from './ledger.ts';
 import type { Report } from './report.ts';
 
 export const PROJECT = 'prj_emptyenv_demo';

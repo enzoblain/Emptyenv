@@ -3,8 +3,9 @@ import { Address, xdr } from '@stellar/stellar-sdk';
 import { accountSigner } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import { TestOwner } from '../../cli/src/test-keys.ts';
-import { authorizeTwice, NOT_AUTHORIZED, refusal, sendUnchecked, transferArgs } from './ledger.ts';
-import { approvedBy, noToken, rewritten, signedBy, signingKey } from './proofs.ts';
+import { authorizeTwice, NOT_AUTHORIZED, refusal, sendUnchecked, transferArgs } from '../../cli/shared/ledger.ts';
+import { noToken, signedBy } from '../../cli/shared/proofs.ts';
+import { approvedBy, rewritten, signingKey } from './proofs.ts';
 import { PROJECT, type Scene, XLM } from './scene.ts';
 
 /** Shows what the thief finds, then tries what these values could be used for. */

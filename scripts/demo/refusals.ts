@@ -1,6 +1,7 @@
 /** Payments that the account refuses because of their token, their amount or their recipient. */
-import { authorizeTwice, copyFromLedger, refusal, sendUnchecked, transferArgs } from './ledger.ts';
-import { badlyPadded, rewritten, signingKey, tokenIn } from './proofs.ts';
+import { authorizeTwice, copyFromLedger, refusal, sendUnchecked, transferArgs } from '../../cli/shared/ledger.ts';
+import { tokenIn } from '../../cli/shared/proofs.ts';
+import { badlyPadded, rewritten, signingKey } from './proofs.ts';
 import { DAILY_CAP, type Scene, XLM } from './scene.ts';
 
 /**

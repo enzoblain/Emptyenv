@@ -7,7 +7,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { scValToNative } from '@stellar/stellar-sdk';
-import { FakeTestnet } from '../../scripts/test/fake-testnet.ts';
+import { FakeTestnet } from '../../cli/test/shared/fake-testnet.ts';
 import { setUp } from '../local/setup.ts';
 
 const testnet = new FakeTestnet();

@@ -1,5 +1,5 @@
 import { EmptyenvError } from 'emptyenv';
-import { NoAnswer } from '../../../scripts/demo/ledger.ts';
+import { NoAnswer } from '../../../cli/shared/patiently.ts';
 import type { Problem, ProblemCode } from '../types.ts';
 
 /** A failure whose message was written for the visitor. */

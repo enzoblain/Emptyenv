@@ -1,5 +1,5 @@
 import { AuthorizedCall, preparePayment, vercelSigner } from 'emptyenv';
-import { copyFromLedger } from '../../../scripts/demo/ledger.ts';
+import { copyFromLedger } from '../../../cli/shared/ledger.ts';
 import type { AttackResult } from '../types.ts';
 import { identity } from './identity.ts';
 import { Trouble } from './problem.ts';

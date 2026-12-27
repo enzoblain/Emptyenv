@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
-import { FakeTestnet } from '../../scripts/test/fake-testnet.ts';
+import { FakeTestnet } from '../../cli/test/shared/fake-testnet.ts';
 import { POST as attack } from '../app/api/attack/[name]/route.ts';
 import { GET as environment } from '../app/api/environment/route.ts';
 import { POST as start } from '../app/api/payment/route.ts';

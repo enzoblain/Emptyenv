@@ -1,5 +1,5 @@
 import type { rpc, Transaction } from '@stellar/stellar-sdk';
-import { follow, type Pending, pendingOf, RejectedError } from '../../cli/src/network.ts';
+import { follow, type Pending, pendingOf, RejectedError } from '../src/network.ts';
 
 /**
  * Sends a transaction whose result can be asked for again: while it may still

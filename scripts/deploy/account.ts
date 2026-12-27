@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { toHex } from 'emptyenv';
+import { isCodeInstalled } from '../../cli/shared/ledger.ts';
+import { patiently } from '../../cli/shared/patiently.ts';
+import { buyUsdc, USDC } from '../../cli/shared/usdc.ts';
 import { accountExists } from '../../cli/src/account.ts';
 import { type AccountConfig, accountAddress, checkAccount, deployAccount } from '../../cli/src/deployment.ts';
 import { contractLink } from '../../cli/src/explorer.ts';
@@ -13,8 +16,6 @@ import type { Owner } from '../../cli/src/owner.ts';
 import { checkOwner } from '../../cli/src/owner-action.ts';
 import { Store } from '../../cli/src/store.ts';
 import { fundAccount } from '../../cli/src/transfer.ts';
-import { isCodeInstalled, patiently } from '../demo/ledger.ts';
-import { buyUsdc, USDC } from '../demo/usdc.ts';
 import type { Progress } from './progress.ts';
 
 const UNIT = 10_000_000n;

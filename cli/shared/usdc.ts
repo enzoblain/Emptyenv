@@ -1,6 +1,6 @@
 import { Asset, type Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { readAccount } from 'emptyenv';
-import { formatAmount, type Network, type Pending } from '../../cli/src/network.ts';
+import { formatAmount, type Network, type Pending } from '../src/network.ts';
 import { sendOnce } from './send-once.ts';
 
 /** Circle's USDC on testnet: https://developers.circle.com/stablecoins/usdc-contract-addresses */

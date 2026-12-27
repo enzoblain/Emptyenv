@@ -1,5 +1,5 @@
 import { Address, Operation, SorobanDataBuilder, xdr } from '@stellar/stellar-sdk';
-import { accountSigner, type AccountSigner, AuthorizedCall, vercelSigner } from 'emptyenv';
+import { accountSigner, type AccountSigner, AuthorizedCall, credentialsOf, expiryOf, vercelSigner } from 'emptyenv';
 import {
   authorizeTwice,
   copyFromLedger,
@@ -9,11 +9,10 @@ import {
   sendUnchecked,
   simulate,
   transferArgs,
-} from '../../../scripts/demo/ledger.ts';
-import { noToken, signedBy, tokenIn } from '../../../scripts/demo/proofs.ts';
+} from '../../../cli/shared/ledger.ts';
+import { noToken, signedBy, tokenIn } from '../../../cli/shared/proofs.ts';
 import { readRules } from '../../../cli/src/account.ts';
 import { readBalance } from '../../../cli/src/network.ts';
-import { credentialsOf, expiryOf } from '../../../sdk/src/authorization-entry.ts';
 import type { Attack, AttackResult, Check } from '../types.ts';
 import { identity } from './identity.ts';
 import { Trouble } from './problem.ts';
