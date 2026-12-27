@@ -31,19 +31,19 @@ A payment publishes its token on the ledger, so Vercel must refuse to exchange t
 
 ## Recorded run
 
-![Recording of the local demo site, whose banner says its tokens are not from Vercel: a payment is accepted, then each theft, a replay and a preview's token are refused.](docs/images/demo-site.webp)
+![Recording of the local demo site, whose banner says its tokens are not from Vercel: a payment is accepted, then thefts outside the rules, a replay and a preview's token are refused.](docs/images/demo-site.webp)
 
-56 seconds: the local site on testnet, 2026-12-25. **This is not a run on Vercel:** a local test issuer plays it. Captions added, waits shortened. [Its account and transactions](docs/testnet.md#the-recording).
+56 seconds: the local site on testnet, 2026-12-25. **This is not a run on Vercel:** a local test issuer plays it. Captions added, waits shortened. [Account and transactions](docs/testnet.md#the-recording).
 
 ## The demo
 
-`npm run demo` creates an account on testnet, pays from it, then attacks it. `npm run site` does the same on a page, at http://localhost:3219. On a newer Node, ignore the `EBADENGINE` warning for `emptyenv-demo`.
+`npm run demo` creates an account on testnet, pays from it, then attacks it. `npm run site` does the same on a page, at http://localhost:3219. On a newer Node, ignore the `EBADENGINE` warning.
 
 ## Built with Stellar
 
 - **An account can check a token instead of a signature:** `__check_auth` is [our own code](soroban/src/lib.rs), with [RS256](soroban/src/verifier/) for the token and `secp256r1` for [the passkey](soroban/src/owner.rs).
 - **Authorizing a payment and paying its fee are separate,** so the fee key has no right over the money. The SDK [signs the authorization](sdk/src/signer.ts) with the token.
-- **Each authorization works once:** the network consumes its nonce, which the SDK [reads back](sdk/src/usage.ts) before a retry. A whole payment, RSA check included, [cost 0.0024 XLM](docs/testnet.md#cost) on testnet (first one: 0.0149).
+- **Each authorization works once:** the network consumes its nonce, which the SDK [reads back](sdk/src/usage.ts) before a retry. A payment, RSA check included, [cost 0.0024 XLM](docs/testnet.md#cost) on testnet with a 1,121-byte test token (first one: 0.0149).
 
 ## Claims and proof
 
@@ -56,7 +56,7 @@ From 2026-12-25 on testnet, with tokens of the local test issuer. Links work unt
 | No token, a copied payment, or a token for another call: refused | [10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/6378e481729feecd7f8b23ea80e41b6f6931e747beb9f61563f04f4bafcccfd3), [8 `Replayed`](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5), [16 `WrongAudience`](https://stellar.expert/explorer/testnet/tx/b1c7837e03c99ccdb9e0771d66333edee01ed540b36e0a83147ecf80b3fd6cc9) |
 | A preview's token is refused; the same call with a production token of the test issuer is paid | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
 | Daily cap, allow list, project and expiry hold | [payment tests](soroban/src/test/payment.rs), [token tests](soroban/src/test/token.rs), refused [7 `OverCap`](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a) and [19 `Expired`](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
-| The owner stops and restarts payments with a passkey (a virtual one in Chrome here) | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
+| The owner stops and restarts payments with a passkey (a virtual one in Chrome) | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
 | The SDK's own retries never pay twice; a new `pay` after an error [can](docs/sdk.md#never-pay-twice) | SDK tests: [retries](sdk/test/authorized-call.test.ts), [expiry](sdk/test/usage.test.ts), [saved payments](sdk/test/saved-call.test.ts) |
 | The code on testnet is this source | CI [rebuilds the contract and compares every byte](.github/workflows/ci.yml); `npm run demo` hashes the code of its account |
 

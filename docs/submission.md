@@ -38,7 +38,7 @@ The user first creates the account with its cap, recipients and passkey, sends i
 
 - **An account can check a token instead of a signature:** `__check_auth` is our own code, which verifies the RSA signature of the token.
 - **Authorizing a payment and paying its fee are separate,** so the fee key has no right over the money.
-- **Each authorization works once:** the network consumes its nonce. A whole payment, RSA check included, cost 0.0024 XLM on testnet, and 0.0149 the first time (https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#cost).
+- **Each authorization works once:** the network consumes its nonce. A whole payment, RSA check included, cost 0.0024 XLM on testnet with a 1,121-byte test token, and 0.0149 the first time (https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md#cost).
 
 ### Demo
 

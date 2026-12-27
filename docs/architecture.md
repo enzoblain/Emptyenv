@@ -55,6 +55,7 @@ The chain checks a plain signature, and this is more than one module:
 - **Command:** `create`, `status`, `add-keys`, `remove-key` and [`cli/src/issuer.ts`](../cli/src/issuer.ts) depend on them, and so do the key and identity parts of [`deployment.ts`](../cli/src/deployment.ts), [`account.ts`](../cli/src/account.ts) and [`owner-action.ts`](../cli/src/owner-action.ts).
 - **SDK:** besides a new `Prover`, [`usage.ts`](../sdk/src/usage.ts) reads the expiry from the token to know how long the ledger remembers a payment. A wrong KMS signature, checked with `secp256r1_verify`, stops the host without a contract error code, so the SDK would report `failed`, not `refused`.
 - **Demo, site and deployment:** they build and attack tokens, so they change too.
+- **Security: a stolen function token could sign payments for later,** valid as long as the authorization allows, which can be months. The contract receives only a hash of the authorization, so it cannot see that date, and its 24-hour limit on tokens has no equivalent here: the risk is larger than with a signed token. After a theft, the owner would have to remove the KMS key before resuming, so the new verifier needs a way to do it.
 
 ### A token signed by KMS (`RS256`): documented, untested
 
@@ -74,7 +75,7 @@ KMS also signs tokens. On paper the present contract could read one without a ch
 - **The exact `iss`.** The examples verify it as `https://kms.vercel.com/<issuerId>`, but no page states the claim.
 - **Whether `aud` is kept as given,** as one text of 64 characters.
 - **The other claims and headers, and the size of the token.** The contract accepts 4096 bytes.
-- **The longest lifetime, and the rate or daily limits.** The API lists a 429 answer without a figure.
+- **The longest lifetime, and the rate or daily limits.** The [API reference](https://vercel.com/docs/rest-api/kms/sign-a-token) lists a 429 answer without a figure.
 
 The price is documented: [$0.03 for 10,000 `RS256` signatures](https://vercel.com/docs/kms/pricing), with 5,000 a month included in the Hobby plan. KMS is in beta.
 
@@ -89,7 +90,7 @@ The price is documented: [$0.03 for 10,000 `RS256` signatures](https://vercel.co
 - **A payment publishes a token of another issuer.** KMS [asks for a token issued by `https://oidc.vercel.com`](https://vercel.com/docs/kms/concepts/project-grants) before it signs, so a published KMS token should not open anything. To be tested too.
 - **The project and environment become a promise of the grant.** The contract would read what the grant imposes. Whoever manages KMS in the Vercel team could change the grant, or let another project sign. An imported key would also exist outside Vercel, so the key must be made by KMS.
 - **Who can call KMS:** any deployment whose token matches the grant. The documentation does not set a production build apart from a function.
-- **A stolen function token could prepare payments for later.** Until it expires, the thief can ask KMS for tokens within the rules, and choose their lifetime. The contract refuses one with more than 24 hours left, but would accept it once less remains. A pause until the stolen token expires would then not be enough: the owner would also remove the KMS key from the account. The cap and the recipients still hold.
+- **A stolen function token could prepare payments for later.** Until it expires, the thief can ask KMS for tokens within the rules, and choose their lifetime. The contract refuses one with more than 24 hours left, but would accept it once less remains. A pause until the stolen token expires would then not be enough: the owner would also remove the KMS key from the account and, once the stolen token has expired, add a new one made by KMS. Never the same one again: the account would accept it after the delay, and with it the thief's tokens that have not expired. Payments stop until the new key's delay passes. The cap and the recipients still hold.
 
 ## Modules of the clients
 
