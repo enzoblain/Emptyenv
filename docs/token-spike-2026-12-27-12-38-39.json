@@ -1,0 +1,168 @@
+{
+  "customAudience": "yes",
+  "reexchange": "no",
+  "platformToken": {
+    "lengthBytes": 1211,
+    "segmentLengthsBytes": [
+      96,
+      771,
+      342
+    ],
+    "headerNames": [
+      "kid",
+      "alg",
+      "typ"
+    ],
+    "claimNames": [
+      "scope",
+      "iss",
+      "iat",
+      "exp",
+      "deployment_id",
+      "plan",
+      "aud",
+      "environment",
+      "owner",
+      "nbf",
+      "sub",
+      "project",
+      "project_id",
+      "owner_id"
+    ],
+    "algorithm": "RS256",
+    "issuerKind": "team",
+    "issuerMatches": null,
+    "environment": "production",
+    "audienceIsArray": false,
+    "lifetimeSeconds": 7200,
+    "notBeforeOffsetSeconds": 0,
+    "timesAreIntegers": true,
+    "depth": 1,
+    "hasEscapes": true
+  },
+  "platformToA": {
+    "status": 200,
+    "tokenReturned": true,
+    "audienceMatches": true,
+    "sameExpiryAsSource": true,
+    "actorAudience": "platform",
+    "nestedActor": false,
+    "signatureValid": true,
+    "keyBits": 2048,
+    "lengthBytes": 1334,
+    "segmentLengthsBytes": [
+      96,
+      894,
+      342
+    ],
+    "headerNames": [
+      "alg",
+      "typ",
+      "kid"
+    ],
+    "claimNames": [
+      "iss",
+      "owner",
+      "sub",
+      "scope",
+      "exp",
+      "deployment_id",
+      "plan",
+      "environment",
+      "nbf",
+      "project",
+      "project_id",
+      "owner_id",
+      "aud",
+      "iat",
+      "act"
+    ],
+    "algorithm": "RS256",
+    "issuerKind": "team",
+    "issuerMatches": true,
+    "environment": "production",
+    "audienceIsArray": false,
+    "lifetimeSeconds": 7200,
+    "notBeforeOffsetSeconds": 0,
+    "timesAreIntegers": true,
+    "depth": 2,
+    "hasEscapes": false
+  },
+  "platformToB": {
+    "status": 200,
+    "tokenReturned": true,
+    "audienceMatches": true,
+    "sameExpiryAsSource": true,
+    "actorAudience": "platform",
+    "nestedActor": false,
+    "signatureValid": true,
+    "keyBits": 2048,
+    "lengthBytes": 1334,
+    "segmentLengthsBytes": [
+      96,
+      894,
+      342
+    ],
+    "headerNames": [
+      "alg",
+      "typ",
+      "kid"
+    ],
+    "claimNames": [
+      "iss",
+      "owner",
+      "sub",
+      "scope",
+      "exp",
+      "deployment_id",
+      "plan",
+      "environment",
+      "nbf",
+      "project",
+      "project_id",
+      "owner_id",
+      "aud",
+      "iat",
+      "act"
+    ],
+    "algorithm": "RS256",
+    "issuerKind": "team",
+    "issuerMatches": true,
+    "environment": "production",
+    "audienceIsArray": false,
+    "lifetimeSeconds": 7200,
+    "notBeforeOffsetSeconds": 0,
+    "timesAreIntegers": true,
+    "depth": 2,
+    "hasEscapes": false
+  },
+  "reexchangePaths": {
+    "direct": {
+      "outcome": "refused",
+      "steps": [
+        {
+          "status": 401,
+          "tokenReturned": false
+        }
+      ]
+    },
+    "withoutAudience": {
+      "outcome": "refused",
+      "steps": [
+        {
+          "status": 400,
+          "tokenReturned": false
+        }
+      ]
+    },
+    "defaultAudience": {
+      "outcome": "refused",
+      "steps": [
+        {
+          "status": 400,
+          "tokenReturned": false
+        }
+      ]
+    }
+  }
+}

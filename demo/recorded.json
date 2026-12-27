@@ -3,35 +3,35 @@
     "step": "pay",
     "title": "The server pays 1 test USDC",
     "result": "accepted",
-    "transaction": "1aa37a7a9db3489fe036c3f34e14633f7c33a3da69d27e6d214b1b77fe412861",
-    "at": "2026-12-25T14:41:14Z",
-    "tokens": "test issuer"
+    "transaction": "091ea1e916913288ef2929fdcc2255de107585f451cf04b78684c57e8ccd1e07",
+    "at": "2026-12-27T12:58:10Z",
+    "tokens": "Vercel"
   },
   {
     "step": "steal",
     "title": "A payment without an identity token",
     "result": "refused, 10 MalformedToken",
     "because": "The identity token is malformed or lacks a claim.",
-    "transaction": "604dc53988c4fc3762ab27b4fd8ec472fed9c822c0ee20da0e5195160e20e6ba",
-    "at": "2026-12-25T14:41:34Z",
-    "tokens": "test issuer"
+    "transaction": "8a46fd74cd86abc999c21798c20bbc1cf0e671cbe29dd7c30107c54528805b5b",
+    "at": "2026-12-27T13:01:05Z",
+    "tokens": "Vercel"
   },
   {
     "step": "replay",
     "title": "A payment already made, sent again as it was",
     "result": "refused, 8 Replayed",
     "because": "This authorization was already used.",
-    "transaction": "ec83a0db6c4c235ebd96b1a2601209760b6286f07be4d2499eabd412b03afb90",
-    "at": "2026-12-25T14:41:29Z",
-    "tokens": "test issuer"
+    "transaction": "18fb9e932af357ba986cf5c55063ec2be7fdfc87342e588b2b485abe042d0436",
+    "at": "2026-12-27T13:01:10Z",
+    "tokens": "Vercel"
   },
   {
     "step": "preview",
-    "title": "The same payment, with a preview's token",
+    "title": "A new payment of 0.1 test USDC, asked by a preview deployment",
     "result": "refused, 18 WrongEnvironment",
     "because": "The identity token does not come from a production deployment.",
-    "transaction": "09239c70e9ccd4b7dffc85b35c5337afaf21847ab52187d66b1adf9d803337ed",
-    "at": "2026-12-25T14:41:39Z",
-    "tokens": "test issuer"
+    "transaction": "cd48dda87d9f620a75ca8dfd2dfce8b47f38687cc69b85ecd2c61e6d8af21491",
+    "at": "2026-12-27T12:58:50Z",
+    "tokens": "Vercel"
   }
 ]

@@ -1,8 +1,10 @@
 # Testnet evidence
 
-Run on 2026-12-25 on Stellar testnet (protocol 30), with throwaway keys, test XLM, and a software key as the passkey.
+**Real Vercel tokens: only in [Live site](#live-site)**, on 2026-12-27. Everything else used test tokens.
 
-**The tokens come from a local test issuer** (`https://test-issuer.invalid/emptyenv`), not from Vercel. The account was deployed to trust that issuer's key.
+The first run was on 2026-12-25 on Stellar testnet (protocol 30), with throwaway keys, test XLM, and a software key as the passkey.
+
+**Its tokens come from a local test issuer** (`https://test-issuer.invalid/emptyenv`), not from Vercel. The account was deployed to trust that issuer's key.
 
 - Account: [`CAINMJX34JEYG6G34OYRMILVUHT7R6O4YGMDHWS7RZTJKQYEJJWHTQSS`](https://stellar.expert/explorer/testnet/contract/CAINMJX34JEYG6G34OYRMILVUHT7R6O4YGMDHWS7RZTJKQYEJJWHTQSS)
 - Token: test XLM, `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
@@ -104,7 +106,7 @@ Refused in simulation, not sent:
 
 ## Demo site
 
-Run on 2026-12-25 with `npm run site`: the [demo site](demo-site.md) on a computer, paying Circle's test USDC. **Tokens come from the local test issuer**, not from Vercel. These four were the first content of [`demo/recorded.json`](../demo/recorded.json), which the page shows.
+Run on 2026-12-25 with `npm run site`: the [demo site](demo-site.md) on a computer, paying Circle's test USDC. **Tokens come from the local test issuer**, not from Vercel. These four were the first content of [`demo/recorded.json`](../demo/recorded.json); the page now shows those of the [live site](#live-site).
 
 - Account: [`CCNF2UM7ZD63IYMVJTMITA7K252LQ6FJCPQYVVXBFVW6XFDYTOR5CF6S`](https://stellar.expert/explorer/testnet/contract/CCNF2UM7ZD63IYMVJTMITA7K252LQ6FJCPQYVVXBFVW6XFDYTOR5CF6S)
 
@@ -155,8 +157,38 @@ The other results on those screens are simulations, not sent: the two calls sign
 ## Live site
 
 <!-- live-site -->
-Not deployed yet. [`npm run deploy`](deploy.md) writes its evidence here.
+Made by `npm run deploy` on https://emptyenv-demo.vercel.app. **Tokens come from Vercel.** Each result was read back from the ledger, refusal code included.
+
+- Account: [`CAYTSQRUJ4YWFZGDCH7OQEXPDVD4YY2KKJNIEWMQZ6GMRONGD4U53GD6`](https://stellar.expert/explorer/testnet/contract/CAYTSQRUJ4YWFZGDCH7OQEXPDVD4YY2KKJNIEWMQZ6GMRONGD4U53GD6)
+
+| What | Result | Ledger, date and time (UTC) |
+|---|---|---|
+| The production deployment pays 1 test USDC | [paid](https://stellar.expert/explorer/testnet/tx/091ea1e916913288ef2929fdcc2255de107585f451cf04b78684c57e8ccd1e07) | 6470526, 2026-12-27 12:58:10 |
+| A preview deployment asks for a new payment of 0.1 test USDC | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/cd48dda87d9f620a75ca8dfd2dfce8b47f38687cc69b85ecd2c61e6d8af21491) | 6470534, 2026-12-27 12:58:50 |
 <!-- /live-site -->
+
+### A visit to the live site
+
+Made by a visit to the live site, on the same account, two minutes after the deployment: someone pressed the buttons of steps 1 to 3. **Tokens come from Vercel.** Account, amount, result and refusal code were read from the ledger the same day, and so were the issuer and the `production` environment in the tokens.
+
+| What | Result | Ledger, date and time (UTC) |
+|---|---|---|
+| Step 1: the server pays 1 test USDC | [paid](https://stellar.expert/explorer/testnet/tx/8a1f367ea1a39e6c70e4977a2f3717761b02f51b318fe90afe53529d1d77e56d) | 6470560, 2026-12-27 13:01:00 |
+| Step 2: payment of 0.1 test USDC without an identity token | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/8a46fd74cd86abc999c21798c20bbc1cf0e671cbe29dd7c30107c54528805b5b) | 6470561, 2026-12-27 13:01:05 |
+| Step 3: the payment of step 1, sent again as it was, with the same token | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/18fb9e932af357ba986cf5c55063ec2be7fdfc87342e588b2b485abe042d0436) | 6470562, 2026-12-27 13:01:10 |
+
+The page also showed these refusals. They are simulations, so the ledger keeps no trace of them:
+
+| Call | Reason |
+|---|---|
+| Payment to the thief, and thief added to the recipients, both signed with the fee key | `Error(Auth, InvalidAction)` |
+| With a function token, as a thief would use it: payment to the thief | 6 `UnknownRecipient` |
+| With a function token, as a thief would use it: more than the daily cap | 7 `OverCap` |
+| The old token on a new payment | 16 `WrongAudience` |
+
+### The owner of the live account
+
+The person who deployed the site reports having created its passkey and approved with it during the deployment. The command [tests that approval in simulation](../scripts/deploy/account.ts) before it puts money in the account, and sends nothing. So no transaction here shows a person's passkey: every pause and withdrawal in this file was approved by a virtual passkey or a software key.
 
 ## Contract code
 
@@ -193,7 +225,7 @@ If testnet answers with an error, run the second command again.
 | Transaction size, bytes | 2336 | 5260 | 832 | 132,096 |
 | Fee charged, XLM | 0.0024 | 0.0031 | 0.0008 | |
 
-- The size of a real Vercel token is not known yet; 4096 bytes is the most the contract accepts. [This payment](https://stellar.expert/explorer/testnet/tx/eb080450719849d2b2056721274a064eb921b5bc4fa05bfbbc97a69519d1c6da) measured the longer one.
-- The first payment cost 0.0149 XLM, more than the next ones.
+- **With a real Vercel token**, 1,306 bytes, the [first payment](https://stellar.expert/explorer/testnet/tx/091ea1e916913288ef2929fdcc2255de107585f451cf04b78684c57e8ccd1e07) of the live site cost 0.0150 XLM and the [next one](https://stellar.expert/explorer/testnet/tx/8a1f367ea1a39e6c70e4977a2f3717761b02f51b318fe90afe53529d1d77e56d) 0.0025. The other figures come from test tokens. 4096 bytes is the most the contract accepts. [This payment](https://stellar.expert/explorer/testnet/tx/eb080450719849d2b2056721274a064eb921b5bc4fa05bfbbc97a69519d1c6da) measured the longer one.
+- With test tokens, the first payment cost 0.0149 XLM, more than the next ones.
 - Uploading the code cost 2.2 XLM, once for all accounts. Deploying an account cost 0.14 XLM.
 - Instructions and sizes come from the simulation, fees from the ledger. Limits were read from the network the same day.
