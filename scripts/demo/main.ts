@@ -2,7 +2,7 @@
  * One-command demo: `npm run demo` at the root of the repository. Exits with 1
  * if a result is not the expected one, or if testnet did not answer.
  */
-import { NoAnswer } from './ledger.ts';
+import { NoAnswer } from '../../cli/shared/patiently.ts';
 import { demo } from './scenario.ts';
 
 const start = Date.now();

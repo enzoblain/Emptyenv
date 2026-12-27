@@ -5,7 +5,8 @@ import { contractLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import { formatAmount, type Network } from '../../cli/src/network.ts';
 import type { AttackResult, EnvironmentList, Problem, Status } from '../../demo/lib/types.ts';
-import { patiently, refusal } from '../demo/ledger.ts';
+import { refusal } from '../../cli/shared/ledger.ts';
+import { patiently } from '../../cli/shared/patiently.ts';
 import type { Progress, Recorded } from './progress.ts';
 
 export const WRONG_ENVIRONMENT = 18;

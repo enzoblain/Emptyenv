@@ -6,11 +6,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Asset, Keypair, Networks, Operation, type rpc, SorobanDataBuilder } from '@stellar/stellar-sdk';
 import { EmptyenvError, toHex } from 'emptyenv';
-import type { Network, Pending } from '../../cli/src/network.ts';
-import { Store } from '../../cli/src/store.ts';
-import { fundAccount } from '../../cli/src/transfer.ts';
-import { NoAnswer, patiently, sendUnchecked, type Stage } from '../demo/ledger.ts';
-import { buyUsdc } from '../demo/usdc.ts';
+import type { Network, Pending } from '../src/network.ts';
+import { Store } from '../src/store.ts';
+import { fundAccount } from '../src/transfer.ts';
+import { sendUnchecked, type Stage } from '../shared/ledger.ts';
+import { NoAnswer, patiently } from '../shared/patiently.ts';
+import { buyUsdc } from '../shared/usdc.ts';
 
 const MINUTE = 60_000;
 const RUNNING = 'still running after an hour';

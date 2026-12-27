@@ -1,10 +1,15 @@
 import { AuthorizedCall, preparePayment, vercelSigner } from 'emptyenv';
-import { copyFromLedger } from '../../../scripts/demo/ledger.ts';
+import { copyFromLedger } from '../../../cli/shared/ledger.ts';
 import type { AttackResult } from '../types.ts';
 import { identity } from './identity.ts';
+import { inTurn } from './in-turn.ts';
+import { patient } from './patient.ts';
 import { Trouble } from './problem.ts';
+import { recentPayments } from './recent-payments.ts';
 import { open, seal } from './seal.ts';
-import { AMOUNT, forgetStatus, inTurn, patient, readySite, recentPayments, settings, type Site, site, status } from './stage.ts';
+import { AMOUNT, settings, type Site } from './settings.ts';
+import { readySite, site } from './site.ts';
+import { forgetStatus, status } from './status.ts';
 
 /** Payments looked at to find the one that an authorization made. */
 const LOOKED_AT = 10;

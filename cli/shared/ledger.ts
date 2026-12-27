@@ -1,5 +1,4 @@
-/** What the demo needs from testnet beyond the SDK, which never sends a refused call. */
-import { createHash } from 'node:crypto';
+/** What the demo and the site need from testnet beyond the SDK, which never sends a refused call. */
 import {
   Address,
   authorizeEntry,
@@ -16,21 +15,17 @@ import {
   EmptyenvError,
   hostError,
   readAccount,
-  type Receipt,
   refusalCode,
   REFUSALS,
 } from 'emptyenv';
-import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
-import { isServerStuck, type Network } from '../../cli/src/network.ts';
+import { CONTRACT_CODE } from '../src/deployment.ts';
+import type { Network } from '../src/network.ts';
 import { sendOnce } from './send-once.ts';
 
 const INCLUSION_FEE = '10000';
 const TRANSACTION_SECONDS = 60;
 /** The same as the SDK: about five minutes. */
 const VALID_FOR_LEDGERS = 60;
-const ATTEMPTS = 6;
-const PAUSE_MS = 3_000;
-const STILL_WAITING_MS = 20_000;
 
 /** What the host says when an account rejects a proof without a code of its own. */
 export const NOT_AUTHORIZED = 'Error(Auth, InvalidAction)';
@@ -50,62 +45,6 @@ export interface Outcome {
   because?: string | undefined;
   /** Transaction, if one was sent. */
   hash?: string | undefined;
-}
-
-/** Testnet did not answer, as opposed to answering something unexpected. */
-export class NoAnswer extends Error {}
-
-/**
- * Repeats `work` while testnet is slow or unreachable, and says so. `work` must
- * be harmless to repeat.
- *
- * @throws {NoAnswer} after the last attempt, or at once if the server is stuck
- */
-export async function patiently<T>(what: string, work: () => Promise<T>, say: (line: string) => void): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    const reminder = setInterval(() => say(`... still waiting for testnet: ${what}`), STILL_WAITING_MS);
-    try {
-      return await work();
-    } catch (error) {
-      // The message only: a network error carries its whole request.
-      const message = error instanceof Error ? error.message : 'no reason given';
-      // The next attempt would wait four minutes too. The duration alone does not
-      // tell: a computer that slept is not a server that is stuck.
-      if (attempt === ATTEMPTS || isServerStuck(error)) throw new NoAnswer(`Testnet did not complete this step: ${what}. Last answer: ${message}`);
-      say(`... testnet problem while trying to ${what}: ${message}`);
-      say(`    trying again (${attempt + 1} of ${ATTEMPTS})`);
-    } finally {
-      clearInterval(reminder);
-    }
-    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS * attempt));
-  }
-}
-
-/**
- * Makes a call that can safely be asked for again. The authorization is kept
- * before it is sent, and replaced only once the SDK knows that it never can be
- * used: an attempt never makes a second call.
- *
- * @param authorize - signs the call without sending it
- */
-export function submitOnce(authorize: () => Promise<AuthorizedCall>): () => Promise<Outcome> {
-  let call: AuthorizedCall | undefined;
-  return async () => {
-    call ??= await authorize();
-    let receipt: Receipt;
-    try {
-      receipt = await call.submit();
-    } catch (error) {
-      if (error instanceof EmptyenvError) {
-        if (error.refusal) return { ...refused(error.refusal.code), hash: error.hash };
-        if (error.kind === 'expired' && error.retry === 'new') call = undefined;
-      }
-      throw error;
-    }
-    if (receipt.hash) return { result: 'accepted', hash: receipt.hash };
-    // Made, but not known by which transaction. The next attempt only looks.
-    throw new Error('the call was made, but its transaction is not visible yet');
-  };
 }
 
 /** Arguments of a payment from the account. */
@@ -227,16 +166,13 @@ export async function isCodeInstalled({ server }: Network): Promise<boolean> {
   return entries.length > 0;
 }
 
-export function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex');
-}
-
 /** How the demo writes a refusal by the account. */
 export function refusal(code: number): string {
   return `refused, ${code} ${REFUSALS[code]?.name ?? 'Unknown'}`;
 }
 
-function refused(code: number): Outcome {
+/** A refusal by the account, with its reason. */
+export function refused(code: number): Outcome {
   return { result: refusal(code), because: REFUSALS[code]?.message };
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { vercelSigner } from 'emptyenv';
 import { createTestIssuer } from 'emptyenv/testing';
 import type { SpikeReport } from '../deploy/report.ts';
-import { authorizeTwice, sendUnchecked, type Stage } from '../demo/ledger.ts';
+import { authorizeTwice, sendUnchecked, type Stage } from '../../cli/shared/ledger.ts';
 
 export const SITE = 'https://emptyenv-demo.vercel.app';
 const ISSUER = 'https://oidc.vercel.com/my-team';

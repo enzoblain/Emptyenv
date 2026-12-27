@@ -1,4 +1,4 @@
-/** The contract's side of an Emptyenv account, for every testnet in memory: this one and that of `scripts/test/`. */
+/** The contract's side of an Emptyenv account, for every testnet in memory: this folder's and that of `shared/`. */
 import { Address, buildAuthorizationEntryPreimage, hash, nativeToScVal, Networks, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { callHash, readCall } from 'emptyenv';
 import type { Assertion } from '../src/owner.ts';

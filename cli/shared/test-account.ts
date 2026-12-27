@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import type { Keypair } from '@stellar/stellar-sdk';
 import type { TestIssuer } from 'emptyenv/testing';
-import { type AccountConfig, deployAccount } from '../../cli/src/deployment.ts';
-import { readKeySet } from '../../cli/src/issuer.ts';
-import type { Network } from '../../cli/src/network.ts';
-import { isCodeInstalled, patiently } from './ledger.ts';
+import { type AccountConfig, deployAccount } from '../src/deployment.ts';
+import { readKeySet } from '../src/issuer.ts';
+import type { Network } from '../src/network.ts';
+import { isCodeInstalled } from './ledger.ts';
+import { patiently } from './patiently.ts';
 
 const WASM = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 

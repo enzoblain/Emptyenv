@@ -62,7 +62,13 @@ export function usesToken(entry: xdr.SorobanAuthorizationEntry): boolean {
   return kind?.type === 'scvSymbol' && kind.value === SERVER_PROOF;
 }
 
-/** The token that `entry` holds, as anyone can read it on the public ledger. */
+/**
+ * The token that `entry` holds. Anyone can read it once the payment is on the
+ * ledger; before that, never log it: it still allows that payment.
+ *
+ * @returns undefined if the entry holds no token
+ * @throws {TypeError} if the entry has no credentials of its own
+ */
 export function tokenOf(entry: xdr.SorobanAuthorizationEntry): string | undefined {
   const { signature } = credentialsOf(entry);
   const token = usesToken(entry) && signature.type === 'scvVec' ? signature.vec?.[1] : undefined;

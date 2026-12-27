@@ -3,12 +3,10 @@
  * no application should be able to build one by accident.
  */
 import { createHash, createPrivateKey, type KeyObject, privateEncrypt, constants, sign } from 'node:crypto';
-import { type Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import type { Prover, TokenSource } from 'emptyenv';
 import type { TestIssuer } from 'emptyenv/testing';
 import { type Owner, ownerProof } from '../../cli/src/owner.ts';
 import { describeCall } from '../../cli/src/owner-action.ts';
-import { tokenOf } from '../../sdk/src/authorization-entry.ts';
 
 /** DER prefix of a SHA-256 `DigestInfo` (RFC 8017, section 9.2, note 1). */
 const DIGEST_INFO = Buffer.from('3031300d060960864801650304020105000420', 'hex');
@@ -56,36 +54,7 @@ export function badlyPadded(source: TokenSource, key: KeyObject): TokenSource {
   };
 }
 
-/** The server's proof with an empty token: what a server without Vercel can say. */
-export const noToken: Prover = async () =>
-  xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Server'), xdr.ScVal.scvBytes(new Uint8Array())]);
-
 /** An owner's approval, well formed whoever `owner` is. */
 export function approvedBy(owner: Owner): Prover {
   return async (callHash, call) => ownerProof(await owner.approve(callHash, describeCall(call, XLM_DECIMALS)));
-}
-
-/**
- * A signature by a Stellar key, in the form an ordinary account expects. An
- * Emptyenv account has no such proof, so it never gets to check the signature.
- */
-export function signedBy(key: Keypair): Prover {
-  return async (callHash) =>
-    nativeToScVal([
-      nativeToScVal(
-        { public_key: key.rawPublicKey(), signature: key.sign(callHash) },
-        { type: { public_key: ['symbol', 'bytes'], signature: ['symbol', 'bytes'] } },
-      ),
-    ]);
-}
-
-/**
- * Reads the token out of a server's proof, as anyone can on the public ledger.
- *
- * @throws {TypeError} if the entry holds none
- */
-export function tokenIn(entry: xdr.SorobanAuthorizationEntry): string {
-  const token = tokenOf(entry);
-  if (token === undefined) throw new TypeError('the entry holds no token');
-  return token;
 }

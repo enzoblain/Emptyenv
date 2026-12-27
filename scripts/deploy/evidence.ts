@@ -5,7 +5,7 @@ import { REFUSALS } from 'emptyenv';
 import { contractLink, transactionLink } from '../../cli/src/explorer.ts';
 import { CliError } from '../../cli/src/failure.ts';
 import type { Recorded as Shown } from '../../demo/lib/types.ts';
-import { refusal } from '../demo/ledger.ts';
+import { refusal } from '../../cli/shared/ledger.ts';
 import type { Recorded } from './progress.ts';
 import { type Measured, mismatches, publishable, stopReason, type SpikeReport } from './report.ts';
 import { WRONG_ENVIRONMENT } from './site.ts';

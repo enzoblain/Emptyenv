@@ -131,7 +131,7 @@ cd soroban && cargo test && stellar contract build
 ```
 soroban/    smart account contract
 sdk/        vercelSigner and payments
-cli/        account creation and owner command
+cli/        account creation and owner command, code shared by demo/ and scripts/
 contracts/  built contract and shared example data
 demo/       demo site
 scripts/    demo, deployment and problem count

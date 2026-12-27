@@ -2,8 +2,8 @@
 import { createPublicKey, verify } from 'node:crypto';
 import { Address, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { toHex } from 'emptyenv';
-import { readApproval, readSigned, rulesValue, signingKeyValue } from '../../cli/test/fake-contract.ts';
-import { isApprovedBy } from '../../cli/src/owner.ts';
+import { readApproval, readSigned, rulesValue, signingKeyValue } from '../fake-contract.ts';
+import { isApprovedBy } from '../../src/owner.ts';
 
 /** What the constructor received. */
 interface Config {

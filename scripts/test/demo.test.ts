@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
-import { NoAnswer } from '../demo/ledger.ts';
+import { NoAnswer } from '../../cli/shared/patiently.ts';
 import { demo } from '../demo/scenario.ts';
-import { FakeTestnet } from './fake-testnet.ts';
+import { FakeTestnet } from '../../cli/test/shared/fake-testnet.ts';
 
 const WASM_FILE = new URL('../../contracts/emptyenv_account.wasm', import.meta.url);
 const WASM = readFileSync(WASM_FILE);
@@ -185,7 +185,7 @@ for (const [what, setup, status, message] of [
   test(`the command exits with ${status} on ${what}`, () => {
     const fake = `
       import { readFileSync } from 'node:fs';
-      import { FakeTestnet } from ${JSON.stringify(import.meta.resolve('./fake-testnet.ts'))};
+      import { FakeTestnet } from ${JSON.stringify(import.meta.resolve('../../cli/test/shared/fake-testnet.ts'))};
       const testnet = new FakeTestnet();
       testnet.wasm = readFileSync(new URL(${JSON.stringify(WASM_FILE.href)}));
       ${setup}

@@ -13,9 +13,9 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { toHex } from 'emptyenv';
-import { accountAddress } from '../../cli/src/deployment.ts';
-import type { Network } from '../../cli/src/network.ts';
-import { bytesOf, unsignedEntry } from '../../cli/test/fake-contract.ts';
+import { accountAddress } from '../../src/deployment.ts';
+import type { Network } from '../../src/network.ts';
+import { bytesOf, unsignedEntry } from '../fake-contract.ts';
 import { FakeAccount, Refusal } from './fake-account.ts';
 
 /**

@@ -14,10 +14,10 @@ import { Progress, type Steps } from '../deploy/progress.ts';
 import { deployAll } from '../deploy/steps.ts';
 import type { Options } from '../deploy/tools.ts';
 import { Vercel } from '../deploy/vercel.ts';
-import type { Stage } from '../demo/ledger.ts';
-import { USDC } from '../demo/usdc.ts';
+import type { Stage } from '../../cli/shared/ledger.ts';
+import { USDC } from '../../cli/shared/usdc.ts';
 import { type Deployed, FakeSite } from './fake-site.ts';
-import { FakeTestnet } from './fake-testnet.ts';
+import { FakeTestnet } from '../../cli/test/shared/fake-testnet.ts';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FAKE = fileURLToPath(new URL('./fake-vercel.js', import.meta.url));

@@ -1,16 +1,18 @@
 /** The first step of the demo: a new account with money, on testnet. */
+import { createHash } from 'node:crypto';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
+import type { Stage } from '../../cli/shared/ledger.ts';
+import { patiently } from '../../cli/shared/patiently.ts';
+import { deployTestAccount } from '../../cli/shared/test-account.ts';
 import { CONTRACT_CODE } from '../../cli/src/deployment.ts';
 import { contractLink, transactionLink } from '../../cli/src/explorer.ts';
 import { ensureFunded, testnet } from '../../cli/src/network.ts';
 import type { Store } from '../../cli/src/store.ts';
 import { TestOwner } from '../../cli/src/test-keys.ts';
 import { fundAccount } from '../../cli/src/transfer.ts';
-import { patiently, sha256, type Stage } from './ledger.ts';
 import type { Report } from './report.ts';
 import { DAILY_CAP, FUNDS, PROJECT, Scene } from './scene.ts';
-import { deployTestAccount } from './test-account.ts';
 
 /**
  * Creates and funds the account, with keys made for this run only, and checks
@@ -53,4 +55,8 @@ export async function createScene(report: Report, store: Store): Promise<Scene> 
     evidence: transactionLink(deployment),
   });
   return new Scene(report, stage, { issuer, owner, shop });
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
 }

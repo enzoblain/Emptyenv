@@ -33,7 +33,7 @@ The attempts of steps 2 and 4, and the second one of step 3, are for 0.1 instead
 
 | Risk | Answer |
 |---|---|
-| A caller chooses the call | No route takes an amount, an address or a call. Both are fixed in [`stage.ts`](../demo/lib/server/stage.ts). |
+| A caller chooses the call | No route takes an amount, an address or a call. Both are fixed in [`settings.ts`](../demo/lib/server/settings.ts), the address by an environment variable. |
 | Double click, retry, reload | The payment is authorized once, encrypted, and kept by the browser. Sending it again never pays twice, on any instance of the server. |
 | Someone uses up the money | The contract's daily cap is the hard limit. One visitor gets 3 payments in ten minutes and 5 in 24 hours. |
 | Visitors use up the cap | Step 1 closes until midnight UTC and shows its recorded payment. Steps 2 to 4 [keep working](#the-daily-cap). |

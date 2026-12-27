@@ -88,7 +88,7 @@ On paper the present contract could read such a token without a change to its co
 | [`sdk/src/ledger-watch.ts`](../sdk/src/ledger-watch.ts) | notices an RPC server that answers but shows no new ledger, which ends the wait |
 | [`sdk/src/saved-call.ts`](../sdk/src/saved-call.ts) | text of a saved call, readable by later versions |
 | [`sdk/src/transaction.ts`](../sdk/src/transaction.ts) | the transaction of a call: building, second simulation, fee key's signature |
-| [`sdk/src/authorization-entry.ts`](../sdk/src/authorization-entry.ts) | reading a signed entry and its token, and comparing it with the requested call; the demo and the site import it too |
+| [`sdk/src/authorization-entry.ts`](../sdk/src/authorization-entry.ts) | reading a signed entry and its token, and comparing it with the requested call; three of its functions are [public](sdk.md#never-pay-twice), for the demo and the site |
 | [`sdk/src/network.ts`](../sdk/src/network.ts) | which RPC server, reading an account, describing a network failure without the token |
 | [`sdk/src/errors.ts`](../sdk/src/errors.ts) | `EmptyenvError`, and the account's reasons for a refusal |
 | [`sdk/src/hex.ts`](../sdk/src/hex.ts) | bytes in hexadecimal, for the audience of a token and transaction hashes |
@@ -105,15 +105,25 @@ On paper the present contract could read such a token without a change to its co
 | [`cli/src/owner.ts`](../cli/src/owner.ts), [`test-keys.ts`](../cli/src/test-keys.ts) | the owner's proof; software keys for automated runs |
 | [`cli/src/store.ts`](../cli/src/store.ts) | generated testnet keys, account records and the pending transfer, on disk |
 | [`cli/src/passkey.ts`](../cli/src/passkey.ts) | local page where the owner uses a passkey |
-| [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo, in order: a new account ([`setup.ts`](../scripts/demo/setup.ts), which shares [`test-account.ts`](../scripts/demo/test-account.ts) with the local site), a payment, the thief ([`theft.ts`](../scripts/demo/theft.ts)), what else is refused ([`refusals.ts`](../scripts/demo/refusals.ts)), the pause |
-| [`scripts/demo/ledger.ts`](../scripts/demo/ledger.ts) | sends refused calls on purpose, which the SDK never does |
-| [`scripts/demo/send-once.ts`](../scripts/demo/send-once.ts) | sends a transaction of the demo or the deployment, and follows it instead of sending it again |
-| [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | forged and malformed proofs; the site uses both files too |
+| [`cli/shared/ledger.ts`](../cli/shared/ledger.ts) | sends refused calls on purpose, which the SDK never does, and copies a public payment |
+| [`cli/shared/patiently.ts`](../cli/shared/patiently.ts), [`send-once.ts`](../cli/shared/send-once.ts) | repeats a step while testnet is unreachable; sends a transaction, and follows it instead of sending it again |
+| [`cli/shared/proofs.ts`](../cli/shared/proofs.ts) | the bad proofs that both the demo and the site try, and the token of a public payment |
+| [`cli/shared/test-account.ts`](../cli/shared/test-account.ts), [`usdc.ts`](../cli/shared/usdc.ts) | a new account that trusts a test issuer; test USDC bought for a new account |
+| [`scripts/demo/scenario.ts`](../scripts/demo/scenario.ts) | one-command demo, in order: a new account ([`setup.ts`](../scripts/demo/setup.ts)), a payment, the thief ([`theft.ts`](../scripts/demo/theft.ts)), what else is refused ([`refusals.ts`](../scripts/demo/refusals.ts)), the pause. [`submit-once.ts`](../scripts/demo/submit-once.ts) repeats a payment without making it twice |
+| [`scripts/demo/proofs.ts`](../scripts/demo/proofs.ts) | the forged and malformed proofs that only the demo tries |
 | [`scripts/deploy/steps.ts`](../scripts/deploy/steps.ts) | one-command deployment, in order: the team, the [token spike](token-spike.md) ([`spike.ts`](../scripts/deploy/spike.ts)), the site ([`publish.ts`](../scripts/deploy/publish.ts)) and its refused preview ([`preview.ts`](../scripts/deploy/preview.ts)) |
 | [`scripts/deploy/progress.ts`](../scripts/deploy/progress.ts) | what the deployment saves before each step, so that a repeated run never creates or pays twice |
 | [`scripts/deploy/preview-access.ts`](../scripts/deploy/preview-access.ts) | the temporary access to previews: revoked at the end of each run, or the user is told where to remove it |
-| [`demo/lib/server/`](../demo/lib/server) | server of the [demo site](demo-site.md): payment, attacks, limits, safe errors |
+| [`demo/components/demo.tsx`](../demo/components/demo.tsx) | layout of the [demo site](demo-site.md)'s steps, one file each: [`payment-step.tsx`](../demo/components/payment-step.tsx), [`steal-step.tsx`](../demo/components/steal-step.tsx), [`replay-step.tsx`](../demo/components/replay-step.tsx), [`preview-step.tsx`](../demo/components/preview-step.tsx); the last three share [`attack-step.tsx`](../demo/components/attack-step.tsx) |
+| [`demo/components/use-payment.ts`](../demo/components/use-payment.ts) | the visitor's payment in the browser: started once, kept until its result is known |
+| [`demo/lib/server/attacks.ts`](../demo/lib/server/attacks.ts), [`payment.ts`](../demo/lib/server/payment.ts) | what the site's server does for the visitor: the attacks, and the one payment |
+| [`demo/lib/server/settings.ts`](../demo/lib/server/settings.ts), [`site.ts`](../demo/lib/server/site.ts) | the site's variables and fixed amounts; the site once it can pay, or why it cannot |
+| [`demo/lib/server/account-state.ts`](../demo/lib/server/account-state.ts), [`status.ts`](../demo/lib/server/status.ts), [`recent-payments.ts`](../demo/lib/server/recent-payments.ts) | read from the ledger: the account's state, kept three seconds for close requests, and its latest payments |
+| [`demo/lib/server/patient.ts`](../demo/lib/server/patient.ts), [`in-turn.ts`](../demo/lib/server/in-turn.ts) | repeats a step while testnet is unreachable; sends one transaction after the other |
+| [`demo/lib/server/`](../demo/lib/server), other files | the site's identity and variables, usage limits, sealed payments, safe errors |
 | [`demo/local/`](../demo/local) | runs the site on a computer, with a new account and the test issuer |
+
+**Imports go one way:** `demo/` and `scripts/` use `cli/`, which uses the public exports of `sdk/`. What both need beyond the account command is in `cli/shared/`, which is not part of the built command, and their testnet in memory is in `cli/test/shared/`. `scripts/` takes only types from `demo/`: the deployment reads the site's answers with the types of [`types.ts`](../demo/lib/types.ts).
 
 ## Traps and answers
 

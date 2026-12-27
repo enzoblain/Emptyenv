@@ -1,3 +1,4 @@
+export { credentialsOf, expiryOf, tokenOf } from './authorization-entry.ts';
 export type { CallOptions, Payer } from './authorize.ts';
 export { AuthorizedCall } from './authorized-call.ts';
 export { callHash, callHashPreimage, readCall, type AuthorizedCallDetails } from './call-hash.ts';

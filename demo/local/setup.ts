@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Asset, Keypair } from '@stellar/stellar-sdk';
 import { createTestIssuer } from 'emptyenv/testing';
+import { patiently } from '../../cli/shared/patiently.ts';
+import { deployTestAccount } from '../../cli/shared/test-account.ts';
+import { buyUsdc, USDC } from '../../cli/shared/usdc.ts';
 import { contractLink } from '../../cli/src/explorer.ts';
 import { ensureFunded, formatAmount, testnet } from '../../cli/src/network.ts';
 import { Store } from '../../cli/src/store.ts';
 import { TestOwner } from '../../cli/src/test-keys.ts';
 import { fundAccount } from '../../cli/src/transfer.ts';
-import { patiently } from '../../scripts/demo/ledger.ts';
-import { deployTestAccount } from '../../scripts/demo/test-account.ts';
-import { buyUsdc, USDC } from '../../scripts/demo/usdc.ts';
 import { TEST_PROJECT } from '../lib/server/identity.ts';
 
 const UNIT = 10_000_000n;
