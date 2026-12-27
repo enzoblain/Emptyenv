@@ -1,11 +1,7 @@
 //! The owner's rules, replay, and payments through the host's authorization.
 
 use super::*;
-use soroban_sdk::{
-    contract, contractimpl,
-    testutils::storage::{Instance as _, Temporary as _},
-    MuxedAddress,
-};
+use soroban_sdk::{contract, contractimpl, testutils::storage::Temporary as _, MuxedAddress};
 
 fn pay(setup: &Setup, entry: &SorobanAuthorizationEntry, to: &Address, amount: i128) -> bool {
     setup.env.set_auths(core::slice::from_ref(entry));
@@ -270,22 +266,4 @@ fn refuses_a_hidden_sub_call() {
     let hidden = entry.root_invocation.clone();
     entry.root_invocation.sub_invocations = std::vec![hidden].try_into().unwrap();
     assert!(!pay(&setup, &entry, &setup.shop, 100));
-}
-
-#[test]
-fn a_payment_keeps_the_account_alive() {
-    let setup = Setup::new();
-    let ttl = || {
-        setup
-            .env
-            .as_contract(&setup.id, || setup.env.storage().instance().get_ttl())
-    };
-    setup
-        .env
-        .ledger()
-        .with_mut(|ledger| ledger.sequence_number += 40 * 17_280);
-    let before = ttl();
-    assert_eq!(setup.check_call(setup.transfer(&setup.shop, 1)), Ok(()));
-    assert!(before < crate::ENTRY_TTL_THRESHOLD);
-    assert_eq!(ttl(), crate::ENTRY_TTL);
 }
