@@ -47,7 +47,7 @@ test('a payment that expired without being used is replaced', async () => {
 
 test('a payment without a known result is never replaced', async () => {
   bench.site.instead = (path) => (path === '/api/payment/send' ? problem('unclear') : undefined);
-  await bench.stops(bench.run(), /no known result[\s\S]*before going on/);
+  await bench.stops(bench.run(), /no known result[\s\S]*never delete the folder/);
   const { sealed } = bench.steps;
   assert.ok(sealed);
   await bench.stops(bench.run(), /no known result/);
@@ -55,6 +55,50 @@ test('a payment without a known result is never replaced', async () => {
   bench.site.instead = () => undefined;
   await bench.run();
   bench.assertDeployedOnce();
+});
+
+test('a payment without a known result has a way out: not made, or made', async () => {
+  bench.site.instead = (path) => (path === '/api/payment/send' ? problem('unclear') : undefined);
+  let message = '';
+  await assert.rejects(bench.run(), (error: Error) => Boolean((message = error.message)));
+  assert.ok(message.includes(`in ${bench.progressFile}, delete the field "sealed"`));
+  bench.site.instead = () => undefined;
+  bench.editProgress((steps) => delete steps.sealed);
+  await bench.run();
+  bench.assertDeployedOnce();
+
+  // The same place, but the payment is on the ledger: written in the form that the message gives.
+  const { transaction, ledger, at, amount } = bench.steps.payment!;
+  const form = /by ("payment": \{.*\}), then/.exec(message)![1]!;
+  const filled = form
+    .replace('<hash>', transaction)
+    .replace('<number>', String(ledger))
+    .replace(/<UTC time[^>]*>/, at)
+    .replace(/<amount[^>]*>/, amount);
+  bench.editProgress((steps) => {
+    delete steps.payment;
+    Object.assign(steps, JSON.parse(`{${filled}}`));
+  });
+  await bench.run();
+  bench.assertDeployedOnce();
+});
+
+for (const code of ['cap', 'refused']) {
+  test(`a payment that the account refused (${code}) is said not to be made`, async () => {
+    bench.site.instead = (path) => (path === '/api/payment/send' ? problem(code) : undefined);
+    await bench.stops(bench.run(), new RegExp(`was not made: the problem ${code}\n.*never pays twice`));
+    assert.doesNotMatch(bench.printed.join('\n'), /no known result|not ready/);
+    assert.ok(bench.steps.sealed);
+    bench.site.instead = () => undefined;
+    await bench.run();
+    bench.assertDeployedOnce();
+  });
+}
+
+test('a cap that is used up stops before a payment is authorized', async () => {
+  bench.site.instead = (path) => (path === '/api/payment' ? problem('cap') : undefined);
+  await bench.stops(bench.run(), /did not authorize the payment: the problem cap/);
+  assert.equal(bench.steps.sealed, undefined);
 });
 
 test('a payment too old for the preview to copy is made again, a recent one is not', async () => {

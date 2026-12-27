@@ -40,6 +40,7 @@ If it stops, read the message and run `npm run deploy` again: it continues, and 
 | `... is not public: Vercel asks for a sign-in` | The team protects production too. Change the setting that the message names, then run the command again. |
 | `already has a project named ...` | That project was not made by this command, so it is left alone. Rename or delete it. |
 | `Nobody sells ... test USDC` | Try later, or add `-- --test-xlm`. |
+| `The payment has no known result`, or a purchase that `stays unknown` | Follow the message: look on the explorer, then change the one field it names in `.emptyenv/deploy/progress.json`. Never delete that folder. |
 | `A temporary access to the previews ... may remain` | Run the command again to remove it, or remove it where the message says. |
 | `The project ... was deleted or renamed` | The account only trusts that project. Follow the message. |
 | `do this step by hand` | The preview could not be reached. Follow the message: one click, then one command. |

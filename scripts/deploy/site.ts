@@ -124,9 +124,7 @@ export async function payOnce(tools: SiteTools, progress: Progress, url: string,
         progress.save({ sealed: undefined });
         continue;
       }
-      throw new CliError(
-        `The payment has no known result: ${answer.problem.message}\nLook for a payment at ${contractLink(account)} before going on.`,
-      );
+      throw new CliError(notPaid(answer.problem, progress.file, account));
     }
     const evidence = answer.checks[0]?.evidence;
     if (typeof evidence !== 'object') throw new CliError('The site did not name the transaction of the payment. Run the command again.');
@@ -134,6 +132,21 @@ export async function payOnce(tools: SiteTools, progress: Progress, url: string,
     progress.save({ payment, sealed: undefined });
     return payment;
   }
+}
+
+/** Says what is known of a payment that the site did not make, and how to go on. */
+function notPaid({ code, message }: Problem, file: string, account: string): string {
+  if (code === 'cap' || code === 'refused') {
+    return `The account refused the payment, so it was not made: ${message}\nRun the command again once the reason is gone. It never pays twice.`;
+  }
+  if (code !== 'unclear') {
+    return `The payment has no known result: ${message}\nSolve this, then run the command again: it follows the same payment, and never pays twice.`;
+  }
+  return `The payment has no known result: ${message}
+To go on, wait ten minutes, so that it can no longer be made. Then look for it among the payments of ${contractLink(account)}.
+- If it is not there: in ${file}, delete the field "sealed" and its value, then run the command again. It makes a new payment.
+- If it is there: in the same file, replace the field "sealed" and its value by "payment": {"transaction": "<hash>", "ledger": <number>, "at": "<UTC time, like 2026-01-31T12:00:00Z>", "amount": "<amount, like 1>"}, then run the command again. It does not pay again.
+Change nothing else, and never delete the folder: it holds the keys.`;
 }
 
 /** Reads a successful payment back from the ledger, without trusting the site. */

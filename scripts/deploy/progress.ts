@@ -65,7 +65,7 @@ export class Progress {
     this.folder = folder;
     let saved: string | undefined;
     try {
-      saved = readFileSync(this.#file, 'utf8');
+      saved = readFileSync(this.file, 'utf8');
     } catch {
       // First run.
     }
@@ -77,11 +77,12 @@ export class Progress {
     mkdirSync(this.folder, { recursive: true, mode: 0o700 });
     writeFileSync(join(this.folder, '.gitignore'), '*\n');
     // Replaced in one go: a half-written file would lose the keys.
-    writeFileSync(`${this.#file}.new`, `${JSON.stringify(this.steps, null, 2)}\n`, { mode: 0o600 });
-    renameSync(`${this.#file}.new`, this.#file);
+    writeFileSync(`${this.file}.new`, `${JSON.stringify(this.steps, null, 2)}\n`, { mode: 0o600 });
+    renameSync(`${this.file}.new`, this.file);
   }
 
-  get #file(): string {
+  /** Holds the keys too: a message may name it, never ask to delete it. */
+  get file(): string {
     return join(this.folder, 'progress.json');
   }
 }

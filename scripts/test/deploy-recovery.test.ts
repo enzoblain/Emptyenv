@@ -39,7 +39,8 @@ test('a project whose creation had no answer is found again, not made twice', as
 test('an account with other settings than the ones asked for gets no money', async () => {
   bench.testnet.account.cap = 1n;
   // The attempt that creates it must already notice: it is not repeated once it succeeds.
-  await bench.stops(bench.run(), /create the account[\s\S]*does not have the requested settings/);
+  await bench.stops(bench.run(), /^Account C\w+ does not have the requested settings\. Do not send money to it\.$/);
+  assert.doesNotMatch(bench.printed.join('\n'), /testnet problem|trying again/);
   assert.equal(bench.testnet.deployed, 1);
   assert.deepEqual([bench.steps.account, bench.steps.funded], [undefined, undefined]);
 });
@@ -53,7 +54,7 @@ test('a project of the same name made by someone else is left alone', async () =
 
 test('a rejected passkey stops before the money, and the next run asks again', async () => {
   bench.approve = () => {
-    throw new CliError('Rejected on the passkey page. Nothing was changed.');
+    throw new CliError('Rejected on the passkey page. This action was not done.');
   };
   await bench.stops(bench.run(), /Rejected/);
   assert.equal(bench.steps.funded, undefined);
@@ -95,6 +96,31 @@ test('a purchase whose result is unknown is looked for, not made again', async (
   assert.equal(bench.testnet.purchases, 1);
   bench.assertDeployedOnce();
 });
+
+for (const [what, change] of [
+  ['made', (steps: Record<string, unknown>) => (steps.token = 'USDC')],
+  ['not made', () => {}],
+] as const) {
+  test(`a purchase that testnet forgot, and that was ${what}, has a way out`, async () => {
+    bench.testnet.beforeAnswer = (method) => {
+      if (method === 'getTransaction') throw new Error('socket closed');
+    };
+    let message = '';
+    await assert.rejects(bench.run(), (error: Error) => Boolean((message = error.message)));
+    const { purchase, feeKey } = bench.steps;
+    assert.ok(message.includes(`/tx/${purchase!.hash}`) && message.includes(`in ${bench.progressFile}, delete the field "purchase"`));
+    assert.match(message, /by "token": "USDC"[\s\S]*never delete the folder/);
+    bench.testnet.beforeAnswer = () => {};
+    bench.editProgress((steps) => {
+      delete steps.purchase;
+      change(steps);
+    });
+    await bench.run();
+    assert.equal(bench.testnet.purchases, what === 'made' ? 1 : 2);
+    assert.equal(bench.steps.feeKey, feeKey);
+    bench.assertDeployedOnce();
+  });
+}
 
 test('an account that was created and funded just before a stop is found again', async () => {
   bench.setState({ fails: 'env list' });
