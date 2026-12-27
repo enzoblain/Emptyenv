@@ -34,7 +34,7 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 |---|---|---|
 | `soroban/` | smart account contract | Rust |
 | `sdk/` | `vercelSigner` package (`emptyenv`) | TypeScript |
-| `cli/` | account creation and owner command | TypeScript |
+| `cli/` | account creation and owner command; `cli/shared/` holds the code that `demo/` and `scripts/` share | TypeScript |
 | `demo/` | demo site | TypeScript, Next.js |
 | `scripts/` | one-command demo, one-command deployment and problem count | TypeScript |
 | `spike/` | Vercel function that measures OIDC tokens, deployed by `npm run deploy` | JavaScript |
@@ -44,7 +44,7 @@ One component per folder, created by its own task; the folder name is the commit
 
 ## Stack and commands
 
-- Stack: Rust (soroban-sdk 28, the version stellar CLI 28 builds), TypeScript SDK and CLI, Next.js demo site for Vercel (not deployed yet), Stellar testnet
+- Stack: Rust (soroban-sdk 28, the version stellar CLI 28 builds), TypeScript SDK and CLI, Next.js demo site on Vercel (https://emptyenv-demo.vercel.app), Stellar testnet
 - `spike/`: `cd spike && npm test` (Node 24, no dependencies); deployment in `docs/token-spike.md`
 - `soroban/` (Rust 1.97.1, stellar CLI 28.1.0): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `stellar contract build --locked`
 - `sdk/`, `cli/`, `scripts/` and `demo/` are npm workspaces, on Node 24. At the root:
@@ -53,7 +53,7 @@ One component per folder, created by its own task; the folder name is the commit
   - run the account command: `npm run emptyenv -- --help`
   - full run on testnet, never in CI: `npm run testnet`
   - one-command demo on testnet: `npm run demo`
-- `demo/`: run locally with `npm run site` (testnet and test tokens, http://localhost:3219); build with `npm run build -w demo`; its tests also run `next build`, and skip the browser visit when no Chrome is found (`CHROME_PATH`)
+- `demo/`: run locally with `npm run site` (testnet and test tokens, http://localhost:3219); build with `npm run build -w demo`; its tests also run `next build` and visit it in the first browser found: `CHROME_PATH`, installed Chrome, Playwright's cache ([`docs/sdk.md`](docs/sdk.md#browser-of-the-tests)); without one, the visit is skipped and says why
 - Deployment, run by the user only: `npm run deploy` ([`docs/deploy.md`](docs/deploy.md)); only `main` deploys (`demo/vercel.json`)
 - Problem count, 30 to 60 minutes of GitHub requests: `GITHUB_TOKEN="$(gh auth token)" node scripts/count/main.ts` ([`docs/problem.md`](docs/problem.md))
 
