@@ -20,9 +20,9 @@ Repository: https://github.com/enzoblain/Emptyenv
 
 ### Problem
 
-**For whom:** a Vercel app that sends money by itself: rewards, refunds, payouts. If the account's secret key is in an environment variable, whoever reads it once can send the money anywhere.
+**For whom:** a Vercel app that by itself pays recipients known in advance: contractors, partners, its own treasury. If the account's secret key is in an environment variable, whoever reads it once can send the money anywhere.
 
-- **Official guides show it.** Stellar's x402 quickstart reads the payer's key from `.env`, for testnet hot wallets only (https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide). The Stellar Disbursement Platform pays out with `DISTRIBUTION_SEED` (https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp). We have not tried Emptyenv with either.
+- **Official guides show the habit.** Stellar's x402 quickstart reads the payer's key from `.env`, for testnet hot wallets only (https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide). The Stellar Disbursement Platform pays out with `DISTRIBUTION_SEED` (https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp). Neither runs on Vercel by default, and we have not tried Emptyenv with either.
 - **Environment variables get stolen.** In April 2026 an attacker decrypted variables not marked "sensitive" of some Vercel customers (https://vercel.com/kb/bulletin/vercel-april-2026-security-incident). In November 2026 CloudSEK reported over 50,000 credentials stolen through the React2Shell flaw (https://www.cloudsek.com/blog/react2keys-react2shell-ai-powered-credential-theft). Neither names a Stellar key, and code running in production can pay within the rules.
 - **Public code does it.** Of 1,500 random results of a search for "stellar" or "soroban", 133 ask for a Stellar secret key in a variable. An AI agent read 50 matches of an earlier run, unchecked by a person: 6 were clearly a server that pays.
 
@@ -54,7 +54,7 @@ npm run site    # the same on a page, at http://localhost:3219
 | Working product | A preview's token refused, the same call with a test-issuer token that names the production environment paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
 | Working product | A replay refused | https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5 |
 | Innovation | A server's deployment identity (project, production and not preview) as the signature of a payment, with the payment rules in the contract | https://github.com/enzoblain/Emptyenv/tree/main/soroban/src/verifier |
-| Market fit | For Vercel apps that send money by themselves. Sourced facts on keys in environment variables; evidence of demand is weak, and we say so | https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md |
+| Market fit | For Vercel apps that pay recipients known in advance. Sourced facts on keys in environment variables; evidence of demand is weak, and we say so | https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md |
 | Code quality | Contract, SDK, command and site tests in CI; the deployed code is rebuilt and compared byte for byte | https://github.com/enzoblain/Emptyenv/blob/main/.github/workflows/ci.yml |
 
 Transactions are from 2026-12-25; their results are written in https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md. Explorer links work until testnet is reset. Account contract of one full demo run: `CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO` (https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
@@ -78,6 +78,7 @@ The source of each cell, read on 2026-12-26: https://github.com/enzoblain/Emptye
 
 ### Limits
 
+- Each new recipient needs the owner's passkey: not for paying unknown customers.
 - Malicious code in the server, or a stolen function token, pays within the rules. Trust the code of a production build too, dependencies included: we know of no way to tell its token from a function's.
 - A stolen function token works until it expires, also after `resume`: stay paused until tokens issued before the theft have expired. Vercel documents two hours, and Kilo, a third party, measured on 2026-11-25 that a token exchanged from it keeps the same expiry (https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md).
 - A burst of more than about 100 payments may fail: each needs an exchange, and the same measurement got about 100, then errors until the quota refilled, within about 65 seconds.

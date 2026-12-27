@@ -60,9 +60,9 @@ From 2026-12-25 on testnet, with tokens of the local test issuer. [Testnet evide
 
 ## The problem
 
-**For whom:** a Vercel app that sends money by itself: rewards, refunds, payouts. If the account's secret key is in an environment variable, whoever reads it once can send the money anywhere.
+**For whom:** a Vercel app that by itself pays recipients known in advance: contractors, partners, its own treasury. If the account's secret key is in an environment variable, whoever reads it once can send the money anywhere.
 
-- **Official guides show it.** Stellar's [x402 quickstart](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) reads the payer's key from `.env`, for testnet hot wallets only. The [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp) pays out with `DISTRIBUTION_SEED`. We have not tried Emptyenv with either.
+- **Official guides show the habit.** Stellar's [x402 quickstart](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) reads the payer's key from `.env`, for testnet hot wallets only. The [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/configuring-sdp) pays out with `DISTRIBUTION_SEED`. Neither runs on Vercel by default, and we have not tried Emptyenv with either.
 - **Environment variables get stolen.** In April 2026 an attacker [decrypted variables not marked "sensitive"](https://vercel.com/kb/bulletin/vercel-april-2026-security-incident) of some Vercel customers. In November 2026 CloudSEK [reported over 50,000 credentials](https://www.cloudsek.com/blog/react2keys-react2shell-ai-powered-credential-theft) stolen through the React2Shell flaw. Neither names a Stellar key, and code running in production can pay [within the rules](#limits).
 - **Public code does it.** Of 1,500 random results of a search for "stellar" or "soroban", 133 ask for a Stellar secret key in a variable. An AI agent read 50 matches of an earlier run, with no human check: only 6 were clearly a server that pays.
 
@@ -81,6 +81,7 @@ Full function: [`sdk/examples/payout.ts`](sdk/examples/payout.ts).
 
 ## Limits
 
+- **Each new recipient needs the owner's passkey:** not for paying unknown customers.
 - **Malicious code in the server, or a stolen function token, pays within the rules.** Trust the code of a production build too, dependencies included: we know of [no way to tell its token](docs/architecture.md#limits) from a function's.
 - **A stolen function token works until it expires, also after `resume`:** stay paused until tokens issued before the theft have expired. Vercel documents [two hours](https://vercel.com/docs/oidc/reference), and Kilo, a third party, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that a token exchanged from it keeps the same expiry.
 - **A burst of more than about 100 payments may fail:** each needs an exchange, and Kilo's [measurement (2026-11-25)](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) got about 100, then errors until the quota refilled, within about 65 seconds.

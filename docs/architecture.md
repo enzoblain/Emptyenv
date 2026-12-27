@@ -116,6 +116,7 @@ The contract does not renew its own code: that costs tens of XLM and would fall 
 
 ## Limits
 
+- **Each new recipient needs the owner's passkey.** The account refuses any other (6 `UnknownRecipient`), so it suits recipients known in advance, not unknown customers.
 - **Malicious code in the production function**, or a stolen function token, can pay within the rules.
 - **A stolen function token cannot be revoked.** It stays usable until it expires, and works again after `resume`: stay paused until the tokens issued before the theft have expired. A function token lasts [two hours](https://vercel.com/docs/oidc/reference). The thief can exchange it for payment tokens while it is valid. Vercel does not document how long those live; Kilo, a third party, [measured on 2026-11-25](https://github.com/Kilo-Org/cloud/blob/a8690df29ede2da822b1742dac28585fcc813408/services/sts/proof/vercel-exchange/README.md) that they keep the expiry of the function's token. We have not measured it, and the contract only refuses a token that has more than 24 hours left.
 - **A stolen fee key** cannot touch the account's money, but can spend its own balance and block payments until the server gets a new one.
