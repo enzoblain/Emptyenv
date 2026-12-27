@@ -57,13 +57,13 @@ npm run site    # the same on a page, at http://localhost:3219
 | Criterion | What we show | Proof |
 |---|---|---|
 | Working product | A payment from the account, on testnet | https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e |
-| Working product | A preview's token refused, the same call with a test-issuer token that names the production environment paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
-| Working product | A replay refused | https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5 |
+| Working product | A preview's token refused, the same call with a test-issuer token that names the production environment paid | https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e (18 `WrongEnvironment`) and https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a |
+| Working product | A replay refused | https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5 (8 `Replayed`) |
 | Innovation | A server's deployment identity (project, production and not preview) as the signature of a payment, with the payment rules in the contract | https://github.com/enzoblain/Emptyenv/tree/main/soroban/src/verifier |
 | Market fit | For Vercel apps that pay recipients known in advance. Sourced facts on keys in environment variables; evidence of demand is weak, and we say so | https://github.com/enzoblain/Emptyenv/blob/main/docs/problem.md |
 | Code quality | Contract, SDK, command and site tests in CI; the deployed code is rebuilt and compared byte for byte | https://github.com/enzoblain/Emptyenv/blob/main/.github/workflows/ci.yml |
 
-Transactions are from 2026-12-25; their results are written in https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md. Explorer links work until testnet is reset. Account contract of one full demo run: `CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO` (https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
+Transactions are from 2026-12-25. For a refusal the explorer only says "Failed"; the reason is in https://github.com/enzoblain/Emptyenv/blob/main/docs/testnet.md, and `npm run demo` prints it. Explorer links work until testnet is reset. Account contract of one full demo run: `CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO` (https://stellar.expert/explorer/testnet/contract/CC7ISCVCVAXP53AMQP2BGQUKI7CSKNR6S55ZWW4PTBKNJZ5EGKDIHUJO).
 
 ### Similar projects
 

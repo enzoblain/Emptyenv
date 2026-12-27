@@ -21,7 +21,9 @@ flowchart LR
 git clone https://github.com/enzoblain/Emptyenv.git && cd Emptyenv && npm run demo
 ```
 
-**Three proofs** on testnet, with test tokens: [a payment made](https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e), [a copied payment refused](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5), [a preview's token refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e). [All claims](#claims-and-proof), [architecture](docs/architecture.md), [contract interface](docs/api.md), [SDK](docs/sdk.md).
+**Three proofs** on testnet, with test tokens: [a payment made](https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e), [a copied payment refused](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5) (8 `Replayed`), [a preview's token refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e) (18 `WrongEnvironment`). The explorer only says "Failed"; the reason is in [our records](docs/testnet.md#one-command-demo), and `npm run demo` prints it.
+
+**More:** [all claims](#claims-and-proof), [architecture](docs/architecture.md), [contract interface](docs/api.md), [SDK](docs/sdk.md).
 
 **State:** **nothing has run on Vercel yet.** Every token so far comes from a local test issuer, and the site is not online.
 
@@ -55,11 +57,11 @@ From 2026-12-25 on testnet, with tokens of the local test issuer. [Testnet evide
 |---|---|
 | The account pays with a token made for that exact payment | [1 XLM paid](https://stellar.expert/explorer/testnet/tx/eb153ceb04105adb78d206f7cc1127b9e966be381b7d30a943090a4da3e4ee5e), [1 test USDC paid](https://stellar.expert/explorer/testnet/tx/1aa37a7a9db3489fe036c3f34e14633f7c33a3da69d27e6d214b1b77fe412861) |
 | The fee key, the only Stellar key on the server, authorizes nothing | [the demo's attempts](docs/testnet.md#one-command-demo), [`theft.ts`](scripts/demo/theft.ts) (simulation) |
-| A payment without a token is refused | [failed transaction](https://stellar.expert/explorer/testnet/tx/6378e481729feecd7f8b23ea80e41b6f6931e747beb9f61563f04f4bafcccfd3) |
-| A payment copied from the ledger cannot be sent again | [failed transaction](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5) |
-| A token cannot be used for another call | [failed transaction](https://stellar.expert/explorer/testnet/tx/b1c7837e03c99ccdb9e0771d66333edee01ed540b36e0a83147ecf80b3fd6cc9) |
-| A preview's token is refused; the same call with a test-issuer token that names production is paid | [refused](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
-| Daily cap, allow list, project and expiry hold | [payment tests](soroban/src/test/payment.rs), [token tests](soroban/src/test/token.rs), failed transactions [over the cap](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a) and [expired](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
+| A payment without a token is refused | [refused, 10 `MalformedToken`](https://stellar.expert/explorer/testnet/tx/6378e481729feecd7f8b23ea80e41b6f6931e747beb9f61563f04f4bafcccfd3) |
+| A payment copied from the ledger cannot be sent again | [refused, 8 `Replayed`](https://stellar.expert/explorer/testnet/tx/92a54de15a0a000d31f9b911567f8a1221f1c2558436d781eeddfd2ea73147f5) |
+| A token cannot be used for another call | [refused, 16 `WrongAudience`](https://stellar.expert/explorer/testnet/tx/b1c7837e03c99ccdb9e0771d66333edee01ed540b36e0a83147ecf80b3fd6cc9) |
+| A preview's token is refused; the same call with a test-issuer token that names production is paid | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/5c4ebc669785aad6ea05567bc9696290769a702ca8d16fe970f81f92466b5f4e), [paid](https://stellar.expert/explorer/testnet/tx/83e4b23b71fef8740204afc36deb15c87f57ecfb97d693913ddc65f9d03b5a1a) |
+| Daily cap, allow list, project and expiry hold | [payment tests](soroban/src/test/payment.rs), [token tests](soroban/src/test/token.rs), refused [7 `OverCap`](https://stellar.expert/explorer/testnet/tx/c750deb5b1b08bd982ddc69a4647b8aaef2cbd818fb9834a09c1581748823d5a) and [19 `Expired`](https://stellar.expert/explorer/testnet/tx/6115a94ade08bda8851b78be1443c5bca85109268033edaa17b60ef15b8e21b8) |
 | The owner stops and restarts payments with a passkey (a virtual one in Chrome here) | [paused](https://stellar.expert/explorer/testnet/tx/f75d7ee307b74a00788d69b1c4f7f6e1f4b56f81d7f75b816f0a2828b57679cc), [resumed](https://stellar.expert/explorer/testnet/tx/04e097ee27f0f8984c94324404e835007ede44e03ac47086f8aae9c2e74f7156) |
 | The SDK's own retries never pay twice; a new `pay` after an error [can](docs/sdk.md#never-pay-twice) | SDK tests: [retries](sdk/test/authorized-call.test.ts), [expiry](sdk/test/usage.test.ts), [saved payments](sdk/test/saved-call.test.ts) |
 | The code on testnet is this source | CI [rebuilds the contract and compares every byte](.github/workflows/ci.yml); `npm run demo` hashes the code of its account |
