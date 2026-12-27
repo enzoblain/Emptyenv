@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { request } from 'node:http';
 import { createServer, Server } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { afterEach, mock, test } from 'node:test';
 import { type Assertion, isApprovedBy } from '../src/owner.ts';
 import { PasskeyOwner, PasskeyPage } from '../src/passkey.ts';
@@ -10,6 +11,8 @@ import { findChrome, openTestBrowser } from './browser.ts';
 const REQUEST = { title: 'Pause server payments', details: [['Account', 'C<b>ABC</b>']] as [string, string][] };
 const HASH = createHash('sha256').update('call').digest();
 
+// Some containers have no ::1. CI has it.
+const onIpv6 = { skip: !Object.values(networkInterfaces()).flat().some((one) => one?.address === '::1') && 'no IPv6 here' };
 const pages: PasskeyPage[] = [];
 const servers: Server[] = [];
 // Also after a failure: an open server would keep the test run alive.
@@ -65,7 +68,7 @@ test('the page only answers itself', async () => {
   await assert.rejects(answer, /Rejected/);
 });
 
-test('the page holds both addresses that localhost can mean, until it closes', async () => {
+test('the page holds both addresses that localhost can mean, until it closes', onIpv6, async () => {
   const { page, url } = await openPage();
   assert.equal(new URL(url).hostname, 'localhost', 'the passkey belongs to localhost');
   for (const address of ['127.0.0.1', '::1']) assert.equal(await statusAt(address, url), 200, address);
@@ -82,7 +85,7 @@ test('the page only answers to its own name', async () => {
   }
 });
 
-test('a port that another program has on ::1 is not used', async (t) => {
+test('a port that another program has on ::1 is not used', onIpv6, async (t) => {
   const other = createServer();
   let taken = 0;
   const listening = beforeIpv6(async (_server, port) => {
