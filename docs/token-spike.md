@@ -3,7 +3,8 @@
 Can a Vercel function get a token bound to one exact payment, and is that token useless for any other payment? Emptyenv depends on it: the token is a transaction argument, so **everyone can read it on the ledger** once the payment is sent.
 
 <!-- live-result -->
-- **Live result: pending.** Nothing here was measured on Vercel yet. `npm run deploy` measures it and rewrites this line.
+- **Live result, 2026-12-27:** custom audience `yes`, re-exchange `no`, token of 1334 bytes that lives 7200 seconds; the contract can read it. All facts: [token-spike-2026-12-27-12-38-39.json](token-spike-2026-12-27-12-38-39.json).
+- **Conclusion:** OIDC is kept.
 <!-- /live-result -->
 - **Provisional choice: OIDC tokens.** The [switch rule](#choice-and-switch-rule) says when to abandon it.
 - Sources read on 2026-12-25: Vercel's documentation and the published source of [`@vercel/oidc` 6.0.8](https://www.npmjs.com/package/@vercel/oidc/v/6.0.8).

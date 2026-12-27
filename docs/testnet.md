@@ -155,7 +155,14 @@ The other results on those screens are simulations, not sent: the two calls sign
 ## Live site
 
 <!-- live-site -->
-Not deployed yet. [`npm run deploy`](deploy.md) writes its evidence here.
+Made by `npm run deploy` on https://emptyenv-demo.vercel.app. **Tokens come from Vercel.** Each result was read back from the ledger, refusal code included.
+
+- Account: [`CAYTSQRUJ4YWFZGDCH7OQEXPDVD4YY2KKJNIEWMQZ6GMRONGD4U53GD6`](https://stellar.expert/explorer/testnet/contract/CAYTSQRUJ4YWFZGDCH7OQEXPDVD4YY2KKJNIEWMQZ6GMRONGD4U53GD6)
+
+| What | Result | Ledger, date and time (UTC) |
+|---|---|---|
+| The production deployment pays 1 test USDC | [paid](https://stellar.expert/explorer/testnet/tx/091ea1e916913288ef2929fdcc2255de107585f451cf04b78684c57e8ccd1e07) | 6470526, 2026-12-27 12:58:10 |
+| A preview deployment asks for a new payment of 0.1 test USDC | [refused, 18 `WrongEnvironment`](https://stellar.expert/explorer/testnet/tx/cd48dda87d9f620a75ca8dfd2dfce8b47f38687cc69b85ecd2c61e6d8af21491) | 6470534, 2026-12-27 12:58:50 |
 <!-- /live-site -->
 
 ## Contract code
