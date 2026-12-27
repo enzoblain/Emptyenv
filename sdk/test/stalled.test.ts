@@ -52,6 +52,21 @@ test('pay ends as uncertain, and the same call then finds the payment', async ()
   assert.equal(network.tokensIssued, 1);
 });
 
+test('failed requests do not restart the wait for a new ledger', async () => {
+  network.onSend = [pending, pending, pending];
+  const read = network.getTransaction;
+  const failures = [100_000, 200_000];
+  network.getTransaction = async (hash) => {
+    if (elapsed < (failures[0] ?? Infinity)) return read(hash);
+    failures.shift();
+    throw new Error('socket closed');
+  };
+  await ends(pay(payment()));
+  assert.deepEqual(failures, []);
+  assert.equal(network.sent.length, 3);
+  assert.ok(elapsed < 5 * MINUTE, `within the time of a function, not ${elapsed / 1000} s`);
+});
+
 test('settle ends as uncertain, and works again with the network', async () => {
   const call = await preparePayment(payment());
   assert.equal((await ends(call.settle())).call, call);

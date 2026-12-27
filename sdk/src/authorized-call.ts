@@ -99,6 +99,8 @@ export class AuthorizedCall {
    */
   async submit(): Promise<Receipt> {
     let problem = '';
+    // One for all attempts: a failed request must not restart its count.
+    const watch = new LedgerWatch();
     for (let failures = 0; failures < MAX_FAILURES; failures += 1) {
       if (failures > 0) await sleep(POLL_MS * failures);
       try {
@@ -109,7 +111,7 @@ export class AuthorizedCall {
           });
         }
         if (usage !== 'open') return usage;
-        const result = await this.#attempt();
+        const result = await this.#attempt(watch);
         if (typeof result === 'object') return result;
         problem = result;
       } catch (error) {
@@ -120,7 +122,7 @@ export class AuthorizedCall {
         if (error.kind !== 'refused' && error.kind !== 'failed') throw error;
         // The call may have been made all the same: by an attempt whose answer
         // was lost, or by someone else with the same authorization.
-        const made = await this.#madeDespite(error);
+        const made = await this.#madeDespite(error, watch);
         if (typeof made === 'object') return made;
         problem = made;
       }
@@ -164,7 +166,7 @@ export class AuthorizedCall {
   }
 
   /** @returns the receipt, or the temporary problem that prevented the call */
-  async #attempt(): Promise<Receipt | string> {
+  async #attempt(watch: LedgerWatch): Promise<Receipt | string> {
     const transaction = await this.#prepare();
     const attempt: Attempt = {
       hash: toHex(transaction.hash()),
@@ -186,7 +188,7 @@ export class AuthorizedCall {
       attempt.over = true;
       return 'the network is busy';
     }
-    return (await this.#wait(attempt)) ?? 'the transaction was not included in time';
+    return (await this.#wait(attempt, watch)) ?? 'the transaction was not included in time';
   }
 
   /**
@@ -196,12 +198,12 @@ export class AuthorizedCall {
    * @throws {EmptyenvError} the rejection itself, once the call is known not to
    *   have been made
    */
-  async #madeDespite(rejection: EmptyenvError): Promise<Receipt | string> {
+  async #madeDespite(rejection: EmptyenvError, watch: LedgerWatch): Promise<Receipt | string> {
     try {
       for (const attempt of this.#attempts) {
         if (attempt.over) continue;
         try {
-          const receipt = await this.#wait(attempt);
+          const receipt = await this.#wait(attempt, watch);
           if (receipt) return receipt;
         } catch (error) {
           // An older attempt failed too: the first rejection still stands. If
@@ -245,8 +247,7 @@ export class AuthorizedCall {
    * @returns undefined if the transaction can no longer be included
    * @throws {EmptyenvError} if it failed on the ledger, or if the network is stuck
    */
-  async #wait(attempt: Attempt): Promise<Receipt | undefined> {
-    const watch = new LedgerWatch();
+  async #wait(attempt: Attempt, watch: LedgerWatch): Promise<Receipt | undefined> {
     for (;;) {
       await sleep(POLL_MS);
       const result = await this.#network.server.getTransaction(attempt.hash);
